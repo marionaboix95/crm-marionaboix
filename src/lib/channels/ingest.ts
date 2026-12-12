@@ -69,6 +69,64 @@ function isPlaceholderName(name: string | null | undefined): boolean {
 }
 
 /**
+ * Solo CRM (Mariona, dic 2026): en Instagram y Facebook (Messenger) el CRM NO crea contactos.
+ * Solo entra quien ya esta dado de alta (lo da de alta la tarea que abre las
+ * conversaciones, con su @). Si escribe alguien que no esta, no se guarda nada, no se
+ * le contesta y no se toca. Para desactivarlo: SOLO_CONTACTOS_CRM=false.
+ */
+export function soloContactosCrm(channel: Channel): boolean {
+  if (process.env.SOLO_CONTACTOS_CRM === "false") return false;
+  return channel === "instagram" || channel === "facebook";
+}
+
+/**
+ * Busca el contacto ya dado de alta para esta identidad: primero por id externo y, si
+ * no, por @ (la tarea lo apunta con externalId "pendiente:<handle>"); en ese caso se
+ * guarda el id real. Devuelve null si no esta en el CRM. Nunca crea nada.
+ */
+export async function findExistingContactByIdentity(
+  input: IdentityInput
+): Promise<string | null> {
+  const [identity] = await db
+    .select({ contactId: contactIdentities.contactId })
+    .from(contactIdentities)
+    .where(
+      and(
+        eq(contactIdentities.channel, input.channel),
+        eq(contactIdentities.externalId, input.externalId)
+      )
+    )
+    .limit(1);
+  if (identity) return identity.contactId;
+
+  const handle = input.handle?.replace(/^@/, "").trim().toLowerCase();
+  if (!handle) return null;
+
+  const [byHandle] = await db
+    .select({ id: contactIdentities.id, contactId: contactIdentities.contactId })
+    .from(contactIdentities)
+    .where(
+      and(
+        eq(contactIdentities.channel, input.channel),
+        sql`lower(regexp_replace(${contactIdentities.handle}, '^@', '')) = ${handle}`
+      )
+    )
+    .limit(1);
+  if (!byHandle) return null;
+
+  await db
+    .update(contactIdentities)
+    .set({ externalId: input.externalId })
+    .where(
+      and(
+        eq(contactIdentities.id, byHandle.id),
+        sql`${contactIdentities.externalId} like 'pendiente:%'`
+      )
+    );
+  return byHandle.contactId;
+}
+
+/**
  * Resuelve el contacto de una identidad social, creandolo si hace falta.
  *
  * En WhatsApp, ademas de `contact_identities`, se intenta matchear por telefono para

@@ -132,9 +132,16 @@ async function ejecutarEvento(conector: Conector, eventId: string, payload: unkn
       return;
     }
 
+    // Quien no esta en el CRM no deja rastro: se borra el mensaje guardado del evento.
+    const sinRastro = result.status === "ignored" && result.reason === "no esta en el CRM";
     await db
       .update(webhookEvents)
-      .set({ status: result.status, error: result.reason ?? null, processedAt: new Date() })
+      .set({
+        status: result.status,
+        error: result.reason ?? null,
+        processedAt: new Date(),
+        ...(sinRastro ? { payload: null } : {}),
+      })
       .where(eq(webhookEvents.eventId, eventId));
 
     if (result.jobIds.length > 0) {

@@ -4,7 +4,9 @@ import { hasZernioKey } from "@/lib/zernio/client";
 import { normalizePhone } from "@/lib/phone";
 import { getAccountByZernioId } from "./accounts";
 import {
+  findExistingContactByIdentity,
   findOrCreateContactByIdentity,
+  soloContactosCrm,
   ingestMessage,
   upsertConversation,
 } from "./ingest";
@@ -142,13 +144,18 @@ async function importConversation(
     : null;
   if (!participantId) return null;
 
-  const contactId = await findOrCreateContactByIdentity({
+  const identityInput = {
     tenantId: account.tenantId,
     channel,
     externalId: participantId,
     name: conv.participantName ?? null,
-    handle: null,
-  });
+    handle: (conv as { participantUsername?: string | null }).participantUsername ?? null,
+  };
+  // Solo CRM: el historial de Instagram no se importa salvo de quien ya esta dado de alta.
+  const contactId = soloContactosCrm(channel)
+    ? await findExistingContactByIdentity(identityInput)
+    : await findOrCreateContactByIdentity(identityInput);
+  if (!contactId) return null;
 
   const conversation = await upsertConversation({
     tenantId: account.tenantId,

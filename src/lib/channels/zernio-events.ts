@@ -1,8 +1,10 @@
 import "server-only";
 import { getAccountByZernioId, markAccountStatus, upsertZernioAccount } from "./accounts";
 import {
+  findExistingContactByIdentity,
   findOrCreateContactByIdentity,
   ingestMessage,
+  soloContactosCrm,
   linkExtraIdentity,
   updateMessageStatus,
   upsertConversation,
@@ -33,6 +35,9 @@ export interface ProcessResult {
   reason?: string;
   jobIds: string[];
 }
+
+/** Motivo de los eventos de gente que no esta en el CRM (webhook.ts borra su payload). */
+export const NO_EN_CRM = "no esta en el CRM";
 
 const ignored = (reason: string): ProcessResult => ({
   status: "ignored",
@@ -135,13 +140,22 @@ async function handleMessageEvent(
     return ignored("no se pudo resolver el participante");
   }
 
-  const contactId = await findOrCreateContactByIdentity({
+  const identityInput = {
     tenantId: account.tenantId,
     channel: platform,
     externalId: identity.externalId,
     handle: identity.handle,
     name: identity.name,
-  });
+  };
+  let contactId: string;
+  if (soloContactosCrm(platform)) {
+    const existing = await findExistingContactByIdentity(identityInput);
+    // No esta en el CRM: ni se guarda, ni se contesta, ni se toca.
+    if (!existing) return ignored(NO_EN_CRM);
+    contactId = existing;
+  } else {
+    contactId = await findOrCreateContactByIdentity(identityInput);
+  }
 
   // WhatsApp esta migrando a BSUID: un usuario con username puede escribir sin exponer
   // el telefono. Guardar el BSUID como segunda identidad hace que esos mensajes
