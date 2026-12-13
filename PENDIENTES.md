@@ -3,6 +3,20 @@
 Lista viva. Claude la sigue y guia a Mariona paso a paso (movil u ordenador).
 Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 
+## Para mañana (estado del 13 dic 2026 por la noche)
+
+Hecho hoy:
+- Instagram → CRM funciona (webhook de Zernio «Settervia CRM» activo, con comentarios). IA de IG/FB y seguimientos APAGADOS hasta las pruebas (decision de Mariona). Barrido de GitHub cada 30 min apagado.
+- Variables en Vercel: Zernio, avisos al movil, Calendly y Google. OpenRouter con 10 $ (tope de 50 $ en la clave «CRM»). Secrets de GitHub: APP_BASE_URL y AGENT_WORKER_SECRET.
+- Calendarios con un clic (specs/goodwood/calendarios.md): Calendly (app «Settervia» en la cuenta de empresa) y Google (proyecto «Settervia», astral-reef-517618-g6, publicado en produccion, sin verificar) YA DISPONIBLES.
+- Vista usuaria/administradora con un clic, panel de administradora con menu desplegable, Dashboard de setting, selector de cuenta, dispositivos de confianza 30 dias, guia de inicio reabierta para Mariona y su socio (los dos superadmins, plan interno).
+
+Pendiente con Mariona:
+1. GoHighLevel: la app «Settervia» del Marketplace (cuenta de desarrollador de mariona@socialseogrowth.com) ya tiene direccion de vuelta (…/api/calendarios/subcuenta/vuelta), permisos (calendars.readonly, calendars/events.readonly, contacts.readonly, locations.readonly) y webhook (…/api/webhooks/subcuenta-citas con AppointmentCreate/Update/Delete). Falta: generar las claves (Advanced Settings → Auth → Client Keys; el secreto se ve una vez) y pegarlas en Vercel como GHL_CLIENT_ID y GHL_CLIENT_SECRET; despues volver a publicar. Para que la instalen otras agencias hay que completar la ficha (logo, categoria, soporte, precio gratis) y enviarla a revision.
+2. Probar la conexion de Google y Calendly desde el Calendario con su cuenta.
+3. Pruebas del setter en el simulador → 5 conversaciones con seguidores nuevos en modo supervisado → seguimientos.
+4. Repaso de textos del panel a español de España (tildes y ñ).
+
 ## Estado del 14 dic 2026 (revision completa)
 - Vercel tiene: Supabase, DATABASE_URL, APP_BASE_URL, AGENT_WORKER_SECRET, LEADS_WEBHOOK_SECRET, OPENROUTER_API_KEY, AGENT_MODEL.
 - Faltan en Vercel: ZERNIO_API_KEY, ZERNIO_WEBHOOK_SECRET, NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
