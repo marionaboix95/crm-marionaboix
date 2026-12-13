@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, CalendarClock, CreditCard, Download, FileText, Gift, Info } from "lucide-react";
+import { AlertTriangle, CalendarClock, CreditCard, Download, FileText, Gift, Info, Moon, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BajaDialog } from "@/components/settings/BajaDialog";
@@ -35,6 +35,14 @@ export interface DatosFacturacion {
   diasPrueba: number;
   motivosBaja: ReadonlyArray<{ id: string; texto: string }>;
   puedeGestionar: boolean;
+  retencion: {
+    enPausa: boolean;
+    pausaDesde: string | null;
+    pausaHasta: string | null;
+    descuento: { porcentaje: number; hasta: string | null } | null;
+    usada: boolean;
+  };
+  ofertas: { descuento: { porcentaje: number; meses: number }; pausa: { precio: number; meses: number } };
 }
 
 const ESTADOS: Record<string, { texto: string; tono: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -67,6 +75,7 @@ export function Facturacion() {
   const [abriendo, setAbriendo] = useState(false);
   const [reactivando, setReactivando] = useState(false);
   const [bajaAbierta, setBajaAbierta] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
 
   const cargar = useCallback(async () => {
     const r = await fetch("/api/billing/resumen", { cache: "no-store" });
@@ -96,9 +105,21 @@ export function Facturacion() {
     void cargar();
   }
 
+  async function salirDePausa() {
+    setSaliendo(true);
+    const r = await fetch("/api/billing/retencion", { method: "DELETE" });
+    const body = await r.json().catch(() => ({}));
+    setSaliendo(false);
+    if (!r.ok) return toast.error(body.error ?? "No se pudo cambiar");
+    toast.success("¡Ya estás de vuelta! Tu setter vuelve a contestar.");
+    void cargar();
+  }
+
   if (!d) return <p className="text-sm text-muted-foreground">Cargando...</p>;
 
-  const estado = ESTADOS[d.estado] ?? { texto: d.estado, tono: "outline" as const };
+  const estado = d.retencion.enPausa && d.estado === "activa"
+    ? { texto: "En pausa", tono: "secondary" as const }
+    : ESTADOS[d.estado] ?? { texto: d.estado, tono: "outline" as const };
   const dias = diasHasta(d.hasta);
   const cada = d.periodo === "anual" ? "cada año" : "cada mes";
   const importe = d.proximoImporte !== null ? euros(d.proximoImporte) : null;
@@ -132,15 +153,21 @@ export function Facturacion() {
         </div>
 
         <ResumenEstado d={d} dias={dias} importe={importe} cada={cada} />
+        <AvisoRetencion d={d} />
 
         <div className="flex flex-wrap gap-2">
           {d.cancelaAlFinal && d.suscrita && d.puedeGestionar ? (
             <Button onClick={reactivar} disabled={reactivando}>
               {reactivando ? "Reactivando..." : "Seguir con mi plan"}
             </Button>
-          ) : (
+          ) : d.retencion.enPausa ? null : (
             <Button render={<Link href="/plan" />} variant={sinPlan ? "default" : "outline"}>
               {sinPlan ? "Ver planes" : "Cambiar de plan"}
+            </Button>
+          )}
+          {d.puedeGestionar && d.pagosActivos && (d.retencion.enPausa || d.retencion.pausaDesde) && (
+            <Button onClick={salirDePausa} disabled={saliendo}>
+              {saliendo ? "Un momento..." : d.retencion.enPausa ? "Volver ya a mi plan" : "Anular la pausa"}
             </Button>
           )}
           {d.puedeGestionar && d.pagosActivos && (d.tarjeta || d.facturas.length > 0) && (
@@ -247,6 +274,44 @@ export function Facturacion() {
       )}
     </div>
   );
+}
+
+/** Pausa o descuento para quedarse en marcha (ver OfertaRetencion). */
+function AvisoRetencion({ d }: { d: DatosFacturacion }) {
+  const r = d.retencion;
+  if (r.enPausa || r.pausaDesde) {
+    return (
+      <p className="flex items-start gap-2 rounded-lg bg-primary/5 p-3 text-sm">
+        <Moon className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
+        <span>
+          {r.enPausa ? (
+            <>Tu setter está en <strong>modo pausa</strong>: no contesta, pero todo sigue guardado y conectado.</>
+          ) : (
+            <>
+              Modo pausa programado desde el <strong>{fecha(r.pausaDesde)}</strong>: hasta entonces todo sigue igual.
+            </>
+          )}{" "}
+          {r.pausaHasta && (
+            <>
+              El <strong>{fecha(r.pausaHasta)}</strong> vuelve solo a tu plan.
+            </>
+          )}
+        </span>
+      </p>
+    );
+  }
+  if (r.descuento) {
+    return (
+      <p className="flex items-start gap-2 rounded-lg bg-primary/5 p-3 text-sm">
+        <Percent className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
+        <span>
+          Tienes un <strong>{r.descuento.porcentaje} % de descuento</strong>
+          {r.descuento.hasta ? <> hasta el {fecha(r.descuento.hasta)}</> : null}.
+        </span>
+      </p>
+    );
+  }
+  return null;
 }
 
 function ResumenEstado({ d, dias, importe, cada }: { d: DatosFacturacion; dias: number | null; importe: string | null; cada: string }) {

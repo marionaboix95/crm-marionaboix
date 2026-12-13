@@ -38,6 +38,12 @@ export async function POST(request: NextRequest) {
   if (uso.plan.id === "interno" || uso.facturacion.cortesia) {
     return NextResponse.json({ error: "Esta cuenta no necesita pagar" }, { status: 400 });
   }
+  if (uso.plan.id === "pausa") {
+    return NextResponse.json(
+      { error: "Estas en modo pausa: pulsa «Volver ya a mi plan» en Configuracion › Plan y facturacion" },
+      { status: 400 }
+    );
+  }
   if (["prueba", "activa", "impago"].includes(uso.facturacion.estado)) {
     return NextResponse.json(
       { error: "Ya tienes una suscripcion. Cambia de plan desde Gestionar pago." },

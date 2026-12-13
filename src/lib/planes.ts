@@ -37,6 +37,15 @@ const SIN_PLAN: Plan = {
   descripcion: "La IA no responde hasta tener un plan.",
   elegible: false,
 };
+/** Modo pausa (oferta para quedarse): la IA no contesta, todo se guarda. Ver config/planes.ts › RETENCION. */
+export const PLAN_PAUSA: Plan = {
+  id: "pausa",
+  nombre: "Modo pausa",
+  precio: 1.99,
+  mensajesMes: 0,
+  descripcion: "Tu setter descansa: no contesta, pero todo sigue guardado y conectado.",
+  elegible: false,
+};
 const INTERNO: Plan = {
   id: "interno",
   nombre: "Interno",
@@ -48,6 +57,7 @@ const INTERNO: Plan = {
 
 export function planPorId(id: string | null | undefined): Plan {
   if (id === "interno") return INTERNO;
+  if (id === "pausa") return PLAN_PAUSA;
   const p = PLANES_CATALOGO.find((x) => x.id === id);
   if (!p) return SIN_PLAN;
   return {
@@ -185,6 +195,7 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
 
   let motivoBloqueo: string | null = null;
   if (plan.id === "sin_plan") motivoBloqueo = "La cuenta no tiene plan";
+  else if (plan.id === "pausa") motivoBloqueo = "Modo pausa: tu setter no contesta hasta que vuelvas a tu plan";
   else if (facturacion.bloqueadaPorPago) motivoBloqueo = "IA pausada por falta de pago";
   else if (sinPlaza) motivoBloqueo = "Esta cuenta extra no esta incluida en el plan";
   else if (sinMensajes) motivoBloqueo = "Limite de mensajes del plan alcanzado";

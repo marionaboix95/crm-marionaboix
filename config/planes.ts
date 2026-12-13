@@ -168,3 +168,16 @@ export const RECARGA_ANALISIS = {
   precio: 10,
   nombre: "Analisis de conversaciones extra",
 };
+
+/**
+ * Ofertas para quedarse, en la baja (decision de Mariona, 13 dic 2026). Se ofrece UNA,
+ * segun el motivo que da la persona (como SetSmart, Zendesk, Google Workspace o HighLevel):
+ *   - Precio, resultados, configurar, otra herramienta u otro motivo -> descuento.
+ *   - No lo usa o es temporal -> modo pausa: la IA deja de contestar, todo se queda
+ *     guardado y conectado, y al acabar los meses vuelve sola a su plan.
+ * Una sola oferta por suscripcion (no se puede encadenar). Solo planes mensuales.
+ */
+export const RETENCION = {
+  descuento: { porcentaje: 30, meses: 3 },
+  pausa: { precio: 1.99, meses: 3 },
+};

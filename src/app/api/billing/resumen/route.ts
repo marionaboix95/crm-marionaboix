@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireMember } from "@/lib/api-auth";
 import { MOTIVOS_BAJA, resumenFacturacion } from "@/lib/facturacion";
-import { DIAS_PRUEBA } from "../../../../../config/planes";
+import { DIAS_PRUEBA, RETENCION } from "../../../../../config/planes";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,7 @@ export async function GET() {
     ...resumen,
     diasPrueba: DIAS_PRUEBA,
     motivosBaja: MOTIVOS_BAJA,
+    ofertas: RETENCION,
     // Solo la propietaria (admin) toca pagos; el resto del equipo lo ve en lectura.
     puedeGestionar: auth.member.role === "admin" && !auth.member.soloLectura,
   });

@@ -4,7 +4,8 @@ import { db } from "@/db";
 import { tenants } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { planPorId } from "@/lib/planes";
-import { stripe, stripeConfigurado } from "@/lib/stripe";
+import { precioDePlan, stripe, stripeConfigurado } from "@/lib/stripe";
+import { RETENCION } from "../../config/planes";
 
 /**
  * Configuracion > Plan y facturacion. Junta lo que guarda la base (estado de pago, plan,
@@ -63,6 +64,20 @@ export interface ResumenFacturacion {
   facturas: FacturaResumen[];
   /** No se pudo leer Stripe en este momento (la pantalla avisa sin romperse). */
   errorStripe: boolean;
+  /** Ofertas para quedarse: lo que ya tiene en marcha y lo que se le puede ofrecer. */
+  retencion: EstadoRetencion;
+}
+
+export interface EstadoRetencion {
+  /** La IA esta en modo pausa ahora mismo. */
+  enPausa: boolean;
+  /** Pausa programada o en curso: desde cuando y hasta cuando (vuelve sola a su plan). */
+  pausaDesde: string | null;
+  pausaHasta: string | null;
+  /** Descuento para quedarse en curso: porcentaje y hasta cuando. */
+  descuento: { porcentaje: number; hasta: string | null } | null;
+  /** Ya uso su oferta (una por suscripcion): no se le vuelve a ofrecer. */
+  usada: boolean;
 }
 
 const SUSCRITA = ["prueba", "activa", "impago", "pausada"];
@@ -100,13 +115,14 @@ export async function resumenFacturacion(tenantId: string): Promise<ResumenFactu
     tarjeta: null,
     facturas: [],
     errorStripe: false,
+    retencion: { enPausa: plan.id === "pausa", pausaDesde: null, pausaHasta: null, descuento: null, usada: false },
   };
   if (!base.pagosActivos || !c?.customer) return base;
 
   try {
     const s = stripe();
     const [sub, cliente, facturas] = await Promise.all([
-      c.sub ? s.subscriptions.retrieve(c.sub, { expand: ["default_payment_method"] }).catch(() => null) : null,
+      c.sub ? s.subscriptions.retrieve(c.sub, { expand: ["default_payment_method", "schedule", "discounts"] }).catch(() => null) : null,
       s.customers.retrieve(c.customer, { expand: ["invoice_settings.default_payment_method"] }).catch(() => null),
       s.invoices.list({ customer: c.customer, limit: 12 }).catch(() => null),
     ]);
@@ -121,6 +137,7 @@ export async function resumenFacturacion(tenantId: string): Promise<ResumenFactu
       base.proximoImporte = precio?.unit_amount != null ? total / 100 : null;
       base.periodo = precio?.recurring?.interval === "year" ? "anual" : precio?.recurring ? "mensual" : null;
       base.tarjeta = tarjetaDe(sub.default_payment_method);
+      base.retencion = leerRetencion(sub, base.retencion.enPausa);
     }
     if (!base.tarjeta && cliente && !("deleted" in cliente && cliente.deleted)) {
       base.tarjeta = tarjetaDe((cliente as Stripe.Customer).invoice_settings?.default_payment_method);
@@ -205,4 +222,180 @@ function feedbackStripe(m: MotivoBaja): Stripe.SubscriptionUpdateParams.Cancella
     default:
       return "other";
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Ofertas para quedarse (decision de Mariona, 13 dic 2026; ver specs/goodwood/retencion.md)
+//
+// Al pedir la baja se ofrece UNA cosa segun el motivo, como hacen las apps del sector:
+//   - "no lo uso" o "es temporal" -> MODO PAUSA: la IA deja de contestar y todo se guarda,
+//     por 1,99 €/mes durante 3 meses como maximo; despues vuelve SOLA a su plan.
+//   - el resto (precio, resultados, configurar, otra herramienta, otro) -> 30 % de
+//     descuento durante 3 meses. Para el precio se ofrece tambien bajar de plan.
+// Una sola oferta por suscripcion: se apunta en los metadatos de Stripe
+// (`retencion_usada`), asi no hace falta tocar la base y vale tambien si cambia de plan.
+// Solo para planes mensuales (el anual ya lleva 2 meses gratis).
+// ---------------------------------------------------------------------------------------
+
+const CUPON_RETENCION = `settervia_quedate_${RETENCION.descuento.porcentaje}_${RETENCION.descuento.meses}m`;
+
+function leerRetencion(sub: Stripe.Subscription, enPausa: boolean): EstadoRetencion {
+  const r: EstadoRetencion = { enPausa, pausaDesde: null, pausaHasta: null, descuento: null, usada: Boolean(sub.metadata?.retencion_usada) };
+  const desc = (sub.discounts ?? []).find(
+    (d): d is Stripe.Discount => typeof d !== "string" && couponDe(d) === CUPON_RETENCION
+  );
+  if (desc) r.descuento = { porcentaje: RETENCION.descuento.porcentaje, hasta: desc.end ? new Date(desc.end * 1000).toISOString() : null };
+  const sch = sub.schedule && typeof sub.schedule !== "string" ? sub.schedule : null;
+  if (sch && sch.metadata?.retencion === "pausa" && ["not_started", "active"].includes(sch.status)) {
+    const fase = sch.phases.find((f) => f.metadata?.fase === "pausa");
+    if (fase) {
+      r.pausaDesde = new Date(fase.start_date * 1000).toISOString();
+      r.pausaHasta = new Date(fase.end_date * 1000).toISOString();
+    }
+  }
+  return r;
+}
+
+function couponDe(d: Stripe.Discount): string | null {
+  const src = (d as unknown as { source?: { coupon?: string | { id: string } } }).source;
+  const c = src?.coupon ?? (d as unknown as { coupon?: string | { id: string } }).coupon;
+  return typeof c === "string" ? c : c?.id ?? null;
+}
+
+type SubDe =
+  | { error: string }
+  | { c: { sub: string | null; estado: string; cortesia: boolean; plan: string }; sub: Stripe.Subscription };
+
+async function suscripcionDe(tenantId: string): Promise<SubDe> {
+  const [c] = await db
+    .select({ sub: tenants.stripeSubscriptionId, estado: tenants.estadoPago, cortesia: tenants.cortesia, plan: tenants.plan })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .limit(1);
+  if (!c || c.cortesia) return { error: "Este plan no tiene suscripcion" };
+  if (!c.sub || !SUSCRITA.includes(c.estado)) return { error: "No tienes ninguna suscripcion activa" };
+  if (!stripeConfigurado()) return { error: "Los pagos todavia no estan activos" };
+  const sub = await stripe().subscriptions.retrieve(c.sub);
+  return { c, sub };
+}
+
+function lineaDelPlan(sub: Stripe.Subscription) {
+  return sub.items.data.find((i) => i.price?.metadata?.plan && i.price.metadata.plan !== "cuenta_extra") ?? sub.items.data[0];
+}
+
+/** Comprueba que se le puede hacer una oferta (una por suscripcion, plan mensual, sin baja pedida). */
+function puedeOferta(sub: Stripe.Subscription): string | null {
+  if (sub.metadata?.retencion_usada) return "Ya usaste tu oferta para quedarte";
+  if (lineaDelPlan(sub)?.price?.recurring?.interval === "year") return "El pago anual ya lleva 2 meses gratis";
+  if (sub.schedule) return "Tu suscripcion ya tiene un cambio programado";
+  return null;
+}
+
+async function asegurarCupon(): Promise<string> {
+  const s = stripe();
+  try {
+    await s.coupons.retrieve(CUPON_RETENCION);
+  } catch {
+    await s.coupons.create({
+      id: CUPON_RETENCION,
+      name: `Quédate: ${RETENCION.descuento.porcentaje} % durante ${RETENCION.descuento.meses} meses`,
+      percent_off: RETENCION.descuento.porcentaje,
+      duration: "repeating",
+      duration_in_months: RETENCION.descuento.meses,
+    });
+  }
+  return CUPON_RETENCION;
+}
+
+/**
+ * Acepta el descuento: 30 % en los 3 proximos cobros (o los 3 primeros, si esta en la
+ * prueba). Si habia pedido la baja, se anula: aceptar la oferta es quedarse.
+ */
+export async function aceptarDescuento(tenantId: string): Promise<{ ok: true } | { error: string }> {
+  const r = await suscripcionDe(tenantId);
+  if ("error" in r) return { error: r.error };
+  const no = puedeOferta(r.sub);
+  if (no) return { error: no };
+  const cupon = await asegurarCupon();
+  await stripe().subscriptions.update(r.sub.id, {
+    discounts: [{ coupon: cupon }],
+    cancel_at_period_end: false,
+    metadata: { retencion_usada: "descuento", retencion_fecha: new Date().toISOString().slice(0, 10) },
+  });
+  return { ok: true };
+}
+
+/**
+ * Modo pausa: hasta el final del periodo ya pagado todo sigue igual; despues, `meses`
+ * meses a 1,99 € con la IA parada y todo guardado; al acabar, vuelve sola a su plan
+ * (con el precio que tenia). Se hace con un calendario de Stripe (subscription schedule),
+ * asi el cambio lo ejecuta Stripe aunque nadie entre en la app.
+ */
+export async function activarPausa(tenantId: string, meses: number): Promise<{ ok: true; desde: string; hasta: string } | { error: string }> {
+  const n = Math.max(1, Math.min(Math.round(meses), RETENCION.pausa.meses));
+  const r = await suscripcionDe(tenantId);
+  if ("error" in r) return { error: r.error };
+  if (r.c.estado !== "activa") return { error: "La pausa se puede activar cuando tu plan ya esta en marcha" };
+  const no = puedeOferta(r.sub);
+  if (no) return { error: no };
+  const precioPausa = await precioDePlan("pausa");
+  if (!precioPausa) return { error: "El modo pausa todavia no esta disponible (sincroniza los precios)" };
+
+  const s = stripe();
+  const linea = lineaDelPlan(r.sub);
+  const fin = (linea as unknown as { current_period_end?: number })?.current_period_end;
+  if (!linea?.price || !fin) return { error: "No se pudo leer tu periodo actual" };
+  const actuales = r.sub.items.data.map((i) => ({ price: i.price.id, quantity: i.quantity ?? 1 }));
+
+  const sch = await s.subscriptionSchedules.create({ from_subscription: r.sub.id });
+  const inicio = sch.phases[0]?.start_date ?? Math.floor(Date.now() / 1000);
+  await s.subscriptionSchedules.update(sch.id, {
+    end_behavior: "release",
+    metadata: { retencion: "pausa", tenant: tenantId },
+    phases: [
+      { items: actuales, start_date: inicio, end_date: fin, metadata: { fase: "actual" } },
+      {
+        items: [{ price: precioPausa, quantity: 1 }],
+        duration: { interval: "month", interval_count: n },
+        proration_behavior: "none",
+        metadata: { fase: "pausa" },
+      },
+      // Vuelta: su plan de antes (las cuentas extra tambien), un periodo y luego sigue sola.
+      { items: actuales, duration: { interval: "month", interval_count: 1 }, proration_behavior: "none", metadata: { fase: "vuelta" } },
+    ],
+  });
+  await s.subscriptions.update(r.sub.id, {
+    cancel_at_period_end: false,
+    metadata: { retencion_usada: "pausa", retencion_fecha: new Date().toISOString().slice(0, 10) },
+  });
+  const hasta = new Date(fin * 1000);
+  hasta.setUTCMonth(hasta.getUTCMonth() + n);
+  return { ok: true, desde: new Date(fin * 1000).toISOString(), hasta: hasta.toISOString() };
+}
+
+/**
+ * Salir de la pausa ya (o anularla antes de que empiece). Si ya estaba en pausa, vuelve a
+ * su plan desde hoy y Stripe cobra la parte proporcional; si aun no habia empezado, no
+ * cambia nada del cobro.
+ */
+export async function salirDePausa(tenantId: string): Promise<{ ok: true } | { error: string }> {
+  const r = await suscripcionDe(tenantId);
+  if ("error" in r) return { error: r.error };
+  const s = stripe();
+  const schId = typeof r.sub.schedule === "string" ? r.sub.schedule : r.sub.schedule?.id;
+  if (!schId) return { error: "No tienes ninguna pausa programada" };
+  const sch = await s.subscriptionSchedules.retrieve(schId);
+  if (sch.metadata?.retencion !== "pausa") return { error: "No tienes ninguna pausa programada" };
+  const vuelta = sch.phases.find((f) => f.metadata?.fase === "vuelta" || f.metadata?.fase === "actual");
+  await s.subscriptionSchedules.release(schId);
+  const lineaPausa = r.sub.items.data.find((i) => i.price?.metadata?.plan === "pausa");
+  if (lineaPausa && vuelta) {
+    // Esta en pausa: se cambia la linea por su plan de antes, cobrando la parte proporcional.
+    const items: Stripe.SubscriptionUpdateParams.Item[] = [
+      ...r.sub.items.data.map((i) => ({ id: i.id, deleted: true as const })),
+      ...vuelta.items.map((i) => ({ price: typeof i.price === "string" ? i.price : i.price.id, quantity: i.quantity ?? 1 })),
+    ];
+    await s.subscriptions.update(r.sub.id, { items, proration_behavior: "always_invoice" });
+  }
+  return { ok: true };
 }

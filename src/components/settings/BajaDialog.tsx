@@ -8,13 +8,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { DatosFacturacion } from "@/components/settings/Facturacion";
+import { OfertaRetencion, ofertaPara } from "@/components/settings/OfertaRetencion";
 
 const fechaLarga = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" }).format(new Date(iso)) : "el final del periodo";
 
 /**
- * Baja en dos pasos, como en la mayoria de aplicaciones: primero se explica que pasa
- * (y se ofrece bajar de plan), despues se pide el motivo. Nunca se corta en el momento:
+ * Baja en tres pasos, como en la mayoria de aplicaciones: primero se explica que pasa
+ * (y se ofrece bajar de plan), despues se pide el motivo y, segun el motivo, una sola oferta
+ * para quedarse (pausa o descuento, ver OfertaRetencion). Nunca se corta en el momento:
  * sigue hasta el final de la prueba o del periodo pagado y no se vuelve a cobrar.
  */
 export function BajaDialog({
@@ -28,12 +30,13 @@ export function BajaDialog({
   onHecho: () => void;
   datos: DatosFacturacion;
 }) {
-  const [paso, setPaso] = useState<1 | 2>(1);
+  const [paso, setPaso] = useState<1 | 2 | 3>(1);
   const [motivo, setMotivo] = useState<string | null>(null);
   const [comentario, setComentario] = useState("");
   const [enviando, setEnviando] = useState(false);
   const enPrueba = datos.estado === "prueba";
   const hasta = fechaLarga(datos.hasta);
+  const oferta = motivo ? ofertaPara(motivo, datos) : null;
 
   function cerrar() {
     setPaso(1);
@@ -54,6 +57,14 @@ export function BajaDialog({
     setEnviando(false);
     if (!r.ok) return toast.error(body.error ?? "No se pudo cancelar");
     toast.success(enPrueba ? "Cancelado: no se te cobrará nada." : `Cancelado: sigues teniendo tu plan hasta el ${fechaLarga(body.hasta ?? datos.hasta)}.`);
+    setPaso(1);
+    setMotivo(null);
+    setComentario("");
+    onHecho();
+  }
+
+  function aceptada(mensaje: string) {
+    toast.success(mensaje);
     setPaso(1);
     setMotivo(null);
     setComentario("");
@@ -94,7 +105,7 @@ export function BajaDialog({
               <Button onClick={cerrar}>Mantener mi plan</Button>
             </DialogFooter>
           </>
-        ) : (
+        ) : paso === 2 ? (
           <>
             <DialogHeader>
               <DialogTitle>¿Por qué te vas?</DialogTitle>
@@ -125,12 +136,29 @@ export function BajaDialog({
               rows={3}
             />
             <DialogFooter className="gap-2 sm:gap-2">
-              <Button variant="outline" className="text-destructive" onClick={confirmar} disabled={enviando || !motivo}>
-                {enviando ? "Cancelando..." : "Cancelar suscripción"}
-              </Button>
+              {oferta ? (
+                <Button variant="outline" onClick={() => setPaso(3)} disabled={!motivo}>
+                  Continuar
+                </Button>
+              ) : (
+                <Button variant="outline" className="text-destructive" onClick={confirmar} disabled={enviando || !motivo}>
+                  {enviando ? "Cancelando..." : "Cancelar suscripción"}
+                </Button>
+              )}
               <Button onClick={cerrar}>Mantener mi plan</Button>
             </DialogFooter>
           </>
+        ) : null}
+        {paso === 3 && oferta && motivo && (
+          <OfertaRetencion
+            oferta={oferta}
+            motivo={motivo}
+            datos={datos}
+            cancelando={enviando}
+            onCancelarIgual={confirmar}
+            onAceptada={aceptada}
+            onCerrar={cerrar}
+          />
         )}
       </DialogContent>
     </Dialog>

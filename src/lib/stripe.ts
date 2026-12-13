@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { db } from "@/db";
 import { billingEventos, billingPrecios, cobros, tenants } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
-import { ACOMPANAMIENTO, CUENTA_EXTRA, DIAS_PRUEBA, MONTAJE_EXPRESS, PLANES_CATALOGO, RECARGA_ANALISIS, RECARGA_RESPUESTAS, precioAnual, type Periodo } from "../../config/planes";
+import { RETENCION, ACOMPANAMIENTO, CUENTA_EXTRA, DIAS_PRUEBA, MONTAJE_EXPRESS, PLANES_CATALOGO, RECARGA_ANALISIS, RECARGA_RESPUESTAS, precioAnual, type Periodo } from "../../config/planes";
 
 /**
  * Cobros con Stripe Billing (como SetSmart, ManyChat o CloseBot):
@@ -65,6 +65,14 @@ export function articulos(): Articulo[] {
       nombre: `Settervia ${p.nombre}`,
       descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes`,
     })),
+    // Modo pausa (oferta para quedarse en la baja): cuota pequena mientras la IA descansa.
+    {
+      plan: "pausa",
+      tipo: "mensual" as const,
+      importeCentimos: Math.round(RETENCION.pausa.precio * 100),
+      nombre: "Settervia · Modo pausa",
+      descripcion: "Tu setter no contesta, pero todo sigue guardado y conectado",
+    },
     // Pago anual: 2 meses gratis (config/planes.ts › MESES_PAGADOS_ANUAL).
     ...PLANES_CATALOGO.map((p) => ({
       plan: p.id,
@@ -487,6 +495,11 @@ export function esDeAcompanamiento(sub: Pick<Stripe.Subscription, "metadata" | "
   return sub.items.data.some((i) => i.price?.metadata?.plan === "acompanamiento");
 }
 
+/** Planes que puede llevar la linea del plan: los del catalogo y el modo pausa. */
+export function esPlanDeSuscripcion(plan: string | null | undefined): plan is string {
+  return Boolean(plan) && (plan === "pausa" || PLANES_CATALOGO.some((p) => p.id === plan));
+}
+
 export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<string | null> {
   const customer = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
   const tenantId = await cuentaDeCliente(customer, sub.metadata);
@@ -510,7 +523,7 @@ export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<stri
   }
 
   // La linea del plan (la suscripcion puede llevar tambien la de cuentas extra).
-  const item = sub.items.data.find((i) => PLANES_CATALOGO.some((p) => p.id === i.price?.metadata?.plan)) ?? sub.items.data[0];
+  const item = sub.items.data.find((i) => esPlanDeSuscripcion(i.price?.metadata?.plan)) ?? sub.items.data[0];
   const plan = item?.price?.metadata?.plan ?? sub.metadata?.plan;
   const fin = (item as unknown as { current_period_end?: number })?.current_period_end;
   const lineaExtra = sub.items.data.find((i) => i.price?.metadata?.plan === "cuenta_extra");
@@ -528,7 +541,7 @@ export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<stri
       estadoPago: estado,
       stripeCustomerId: customer,
       stripeSubscriptionId: sub.id,
-      ...(plan && PLANES_CATALOGO.some((p) => p.id === plan) ? { plan } : {}),
+      ...(esPlanDeSuscripcion(plan) ? { plan } : {}),
       cuentasExtra,
       periodo,
       pagoFallidoDesde: estado === "impago" ? antes?.desde ?? new Date() : null,
@@ -536,7 +549,7 @@ export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<stri
       updatedAt: new Date(),
     })
     .where(eq(tenants.id, tenantId));
-  if (plan && PLANES_CATALOGO.some((p) => p.id === plan)) {
+  if (esPlanDeSuscripcion(plan)) {
     const { propagarPlan } = await import("@/lib/multicuenta");
     await propagarPlan(tenantId, plan);
   }
