@@ -122,6 +122,7 @@ export function cssVariablesMarca(): string {
   const sidebar = colorSidebar;
   const sobreSidebar = textoSobre(sidebar);
   const sidebarTexto = sobreSidebar === "#FFFFFF" ? "#E8EDF5" : "#0A1628";
+  const oscuroPrimario = mezclar(primario, [255, 255, 255], 0.25);
   return [
     ":root:root{",
     `--primary:${primario};`,
@@ -136,6 +137,16 @@ export function cssVariablesMarca(): string {
     `--sidebar-primary:${claro};`,
     `--sidebar-ring:${claro};`,
     "}",
-    `:root:root *:focus-visible{outline-color:${primario};}`,
+    // Modo oscuro: el primario se aclara para que se lea sobre fondo oscuro.
+    ":root:root.dark{",
+    `--primary:${oscuroPrimario};`,
+    `--primary-foreground:${textoSobre(oscuroPrimario)};`,
+    `--ring:${oscuroPrimario};`,
+    `--accent:${mezclar(primario, [11, 18, 32], 0.72)};`,
+    `--accent-foreground:${mezclar(primario, [255, 255, 255], 0.65)};`,
+    `--chart-1:${oscuroPrimario};`,
+    `--sidebar:${mezclar(sidebar, [0, 0, 0], 0.45)};`,
+    "}",
+    `:root:root *:focus-visible{outline-color:var(--ring);}`,
   ].join("");
 }

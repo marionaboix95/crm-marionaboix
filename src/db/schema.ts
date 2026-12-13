@@ -707,3 +707,16 @@ export const billingEventos = pgTable("billing_eventos", {
   tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "set null" }),
   procesadoEn: timestamp("procesado_en", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Pagos hechos desde la web: la persona crea su cuenta despues en /bienvenida. */
+export const altasWeb = pgTable("altas_web", {
+  sessionId: text("session_id").primaryKey(),
+  email: text("email").notNull(),
+  nombre: text("nombre"),
+  plan: text("plan").notNull(),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "set null" }),
+  creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  usadaEn: timestamp("usada_en", { withTimezone: true }),
+});

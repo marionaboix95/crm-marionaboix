@@ -22,6 +22,7 @@ import { NuevoUsuarioDialog } from "./NuevoUsuarioDialog";
 import { ClaveTemporalDialog } from "./ClaveTemporalDialog";
 import { PlanCuentaDialog } from "./PlanCuentaDialog";
 import { EstadoStripe } from "./EstadoStripe";
+import { AltasPendientes } from "./AltasPendientes";
 import { ACOMPANAMIENTO } from "../../../config/planes";
 import { cn } from "@/lib/utils";
 
@@ -185,6 +186,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         />
       </div>
 
+      <AltasPendientes />
       <EstadoStripe />
 
       {usuarios === null ? (

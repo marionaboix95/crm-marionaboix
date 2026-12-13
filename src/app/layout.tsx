@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { SCRIPT_TEMA } from "@/lib/tema";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
@@ -43,8 +44,10 @@ export default function RootLayout({
 }>) {
   const { idioma } = getConfig();
   return (
-    <html lang={idioma} className="h-full antialiased">
+    <html lang={idioma} className="h-full antialiased" suppressHydrationWarning>
       <head>
+        {/* Modo claro u oscuro antes de pintar (lo elige cada persona). */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
         {/* Colores de la marca en SSR: sin flash del color por defecto. */}
         <style dangerouslySetInnerHTML={{ __html: cssVariablesMarca() }} />
         {/* Config publica en tiempo de ejecucion: ver src/lib/config-publica.ts. */}

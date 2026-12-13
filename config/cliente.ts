@@ -21,9 +21,9 @@ export default definirConfig({
     descripcion: "CRM y setter de IA de Instagram de GoodWood MJ.",
     logo: "/marca/logo.png",
     icono: "/marca/icono.png",
-    // Colores del panel GoodWood MJ: dorado sobre azul noche.
-    colorPrimario: "#E8B43C",
-    colorSidebar: "#14104A",
+    // Paleta GoodWood: turquesa de la puerta del logo sobre azul noche (modo claro y oscuro).
+    colorPrimario: "#0A7E9C",
+    colorSidebar: "#0F1B2D",
   },
 
   idioma: "es",

@@ -8,9 +8,9 @@ export const metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; creada?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, creada } = await searchParams;
   const externos = await proveedoresExternos();
   const proveedores = externos.map((id) => ({ id, nombre: NOMBRE_PROVEEDOR[id] }));
 
@@ -24,6 +24,11 @@ export default async function LoginPage({
           Inicia sesion para gestionar tu pipeline
         </p>
       </div>
+      {creada && (
+        <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 text-center">
+          Tu cuenta esta creada. Entra con tu correo y la contrasena que acabas de elegir.
+        </p>
+      )}
       <AuthForm mode="login" proveedores={proveedores} errorInicial={error ?? null} />
     </>
   );

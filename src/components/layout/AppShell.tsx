@@ -8,7 +8,7 @@ import Image from "next/image";
 import { marca } from "@/lib/config";
 import { etiquetaVersion } from "@/lib/version";
 
-const AUTH_PATHS = ["/login", "/signup", "/cambiar-clave"];
+const AUTH_PATHS = ["/login", "/signup", "/cambiar-clave", "/bienvenida"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -20,10 +20,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (isAuthRoute) {
     return (
       <div className="min-h-screen flex">
-        <aside className="hidden md:flex md:w-1/2 lg:w-2/5 bg-[#0A1628] text-[#E8EDF5] p-12 flex-col justify-between relative overflow-hidden">
+        <aside className="hidden md:flex md:w-1/2 lg:w-2/5 bg-sidebar text-sidebar-foreground p-12 flex-col justify-between relative overflow-hidden">
           <div
             aria-hidden
-            className="absolute inset-0 bg-gradient-to-br from-[#0A1628] via-[#0A1628] to-[#1E3A5F] opacity-90"
+            className="absolute inset-0 bg-gradient-to-br from-sidebar via-sidebar to-primary/40 opacity-90"
           />
           <div
             aria-hidden
@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="relative space-y-6 max-w-md">
             <p className="text-3xl lg:text-[34px] font-heading font-semibold tracking-tight leading-[1.15] text-balance">
-              Tu pipeline de ventas, ordenado y conectado a WhatsApp.
+              Tu setter de IA en Instagram y Facebook, con tu CRM de ventas.
             </p>
             <p className="text-sm text-white/60 leading-relaxed">
               {m.descripcion}

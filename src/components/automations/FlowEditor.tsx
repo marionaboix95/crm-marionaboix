@@ -156,7 +156,7 @@ export function FlowEditor({ catalog, initial, isAdmin }: Props) {
       </div>
 
       {/* Lienzo */}
-      <div className="rounded-2xl border border-border bg-[#F6F8FB] bg-[radial-gradient(circle,#c9d0dc_1px,transparent_1px)] bg-size-[20px_20px] px-4 py-8 md:py-10">
+      <div className="rounded-2xl border border-border bg-muted/40 bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] bg-size-[20px_20px] px-4 py-8 md:py-10">
         <div className="mx-auto w-full max-w-xl">
           <TriggerCard
             triggers={catalog.triggers}

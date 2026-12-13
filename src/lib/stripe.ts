@@ -162,6 +162,11 @@ async function precioActual(plan: string, tipo: "mensual" | "alta"): Promise<str
   return fila?.id ?? null;
 }
 
+/** Precio mensual vigente de un plan en Stripe (null si aun no se sincronizo). */
+export function precioDePlan(plan: string): Promise<string | null> {
+  return precioActual(plan, "mensual");
+}
+
 // ---------------------------------------------------------------------------
 // Checkout y portal
 // ---------------------------------------------------------------------------
@@ -321,7 +326,7 @@ export function esDeAcompanamiento(sub: Pick<Stripe.Subscription, "metadata" | "
   return sub.items.data.some((i) => i.price?.metadata?.plan === "acompanamiento");
 }
 
-async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<string | null> {
+export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<string | null> {
   const customer = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
   const tenantId = await cuentaDeCliente(customer, sub.metadata);
   if (!tenantId) return null;
@@ -431,6 +436,11 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
   switch (evento.type) {
     case "checkout.session.completed": {
       const sesion = evento.data.object as Stripe.Checkout.Session;
+      if (sesion.metadata?.origen === "web") {
+        // Pago desde la web: la cuenta se crea cuando la persona pone su contrasena.
+        const { registrarAltaDesdeSesion } = await import("./altas-web");
+        await registrarAltaDesdeSesion(sesion);
+      }
       if (sesion.subscription) {
         const id = typeof sesion.subscription === "string" ? sesion.subscription : sesion.subscription.id;
         tenantId = await aplicarSuscripcion(await s.subscriptions.retrieve(id));

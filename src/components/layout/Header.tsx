@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { MobileNav } from "./MobileNav";
 import { NotificationBell } from "./NotificationBell";
+import { SelectorTema } from "./SelectorTema";
 
 export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -41,6 +42,7 @@ export function Header() {
         </div>
       </div>
 
+      <SelectorTema />
       <NotificationBell />
     </header>
   );
