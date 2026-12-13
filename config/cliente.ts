@@ -1,5 +1,6 @@
 import { definirConfig } from "@/lib/config/schema";
 import modulos from "./modulos.json";
+import cerebro from "./cerebro";
 
 /**
  * CONFIGURACION DEL CLIENTE — zona del cliente, no del nucleo.
@@ -15,36 +16,40 @@ import modulos from "./modulos.json";
  */
 export default definirConfig({
   marca: {
-    nombre: "Builder CRM",
-    nombreCorto: "Builder",
-    descripcion: "El CRM multicanal con agente de IA de la comunidad IA Builder Lab.",
+    nombre: "GoodWood MJ · Setter de IA",
+    nombreCorto: "GoodWood",
+    descripcion: "CRM y setter de IA de Instagram de GoodWood MJ.",
     logo: "/marca/logo.png",
     icono: "/marca/icono.png",
-    // Medidos del logo de IA Builder Lab: el cian del anillo sobre el carbon del fondo.
-    colorPrimario: "#3CF5F5",
-    colorSidebar: "#171E21",
+    // Colores del panel GoodWood MJ: dorado sobre azul noche.
+    colorPrimario: "#E8B43C",
+    colorSidebar: "#14104A",
   },
 
   idioma: "es",
-  moneda: "USD",
+  moneda: "EUR",
   // La del negocio del cliente, no la tuya: decide el dia que el agente le nombra a
   // quien escribe de noche. America/Mexico_City, America/Bogota, Europe/Madrid...
-  zonaHoraria: "America/Santiago",
+  zonaHoraria: "Europe/Madrid",
 
   roles: {
     etiquetaAsesor: "Asesor",
   },
 
   pipeline: {
-    nombre: "Ventas",
+    nombre: "Setter Instagram",
     etapas: [
-      { clave: "nuevo", nombre: "Nuevo lead", color: "#64748b" },
-      { clave: "contactado", nombre: "Contactado", color: "#2563eb" },
-      { clave: "calificado", nombre: "Calificado", color: "#8b5cf6" },
-      { clave: "propuesta", nombre: "Propuesta", color: "#f59e0b" },
-      { clave: "negociacion", nombre: "Negociacion", color: "#ea580c" },
-      { clave: "ganado", nombre: "Cerrado ganado", color: "#16a34a", ganada: true },
-      { clave: "perdido", nombre: "Cerrado perdido", color: "#dc2626", perdida: true },
+      { clave: "mensaje_enviado", nombre: "Mensaje enviado", color: "#94a3b8" },
+      { clave: "ha_contestado", nombre: "Ha contestado", color: "#6366f1" },
+      { clave: "en_conversacion", nombre: "En conversación", color: "#8b5cf6" },
+      { clave: "cualificado", nombre: "Cualificado", color: "#0ea5e9" },
+      { clave: "enlace_enviado", nombre: "Enlace enviado", color: "#f59e0b" },
+      { clave: "pendiente_agendar", nombre: "Pendiente de agendar", color: "#f97316" },
+      { clave: "agendado", nombre: "Agendado", color: "#10b981", ganada: true },
+      { clave: "hablo_equipo", nombre: "Ya habló con el equipo", color: "#14b8a6" },
+      { clave: "sin_respuesta", nombre: "Sin respuesta", color: "#64748b" },
+      { clave: "no_encaja", nombre: "No encaja", color: "#ef4444", perdida: true },
+      { clave: "no_contesta", nombre: "No contesta", color: "#be123c", perdida: true },
     ],
   },
 
@@ -56,7 +61,11 @@ export default definirConfig({
   },
 
   agente: {
-    nombre: "Asistente",
+    nombre: "Mariona",
+    // El cerebro del panel GoodWood MJ (config/cerebro.ts).
+    prompt: cerebro,
+    modelo: "anthropic/claude-haiku-5.5",
+    mensajeDerivacion: "Dame un momentito que lo miro y te digo 🥰",
   },
 
   modulos: {
