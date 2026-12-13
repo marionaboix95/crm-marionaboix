@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Check, CreditCard, Gauge, Gift, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -166,15 +167,10 @@ export function MiPlan() {
             );
           })}
         </div>
-        {datos.pagosActivos && datos.tieneCliente && datos.puedeGestionar && !f.cortesia && (
-          <Button
-            variant="outline"
-            className="cursor-pointer"
-            disabled={cargando !== null}
-            onClick={() => ir("/api/billing/portal")}
-          >
+        {!interno && !f.cortesia && (
+          <Button variant="outline" render={<Link href="/settings/facturacion" />}>
             <CreditCard className="h-4 w-4 mr-1.5" />
-            {cargando === "/api/billing/portal" ? "Abriendo..." : "Gestionar pago y facturas"}
+            Tarjeta, facturas y suscripción
           </Button>
         )}
       </div>
@@ -267,7 +263,7 @@ export function MiPlan() {
                       <Check className="h-4 w-4" /> Tu plan
                     </p>
                   ) : !datos.puedeGestionar ? null : suscrita ? (
-                    <p className="text-xs text-muted-foreground">Para cambiar de plan usa Gestionar pago.</p>
+                    <p className="text-xs text-muted-foreground">Para cambiar de plan usa «Gestionar pago» en Plan y facturación.</p>
                   ) : datos.pagosActivos ? (
                     <Button
                       onClick={() => ir("/api/billing/checkout", { plan: p.id, periodo }, p.id)}
@@ -288,7 +284,13 @@ export function MiPlan() {
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            Precios para profesionales y empresas, sin IVA: al pagar se pide tu NIF o numero de IVA. Puedes cancelar cuando quieras desde Gestionar pago.
+            {datos.diasPrueba > 0 && `Pones la tarjeta hoy y no se cobra nada hasta que acaban los ${datos.diasPrueba} días gratis; después se renueva sola. `}
+            Precios para profesionales y empresas, sin IVA: al pagar se pide tu NIF o numero de IVA. Tu tarjeta, tus facturas y la
+            baja están en{" "}
+            <Link href="/settings/facturacion" className="underline underline-offset-2">
+              Configuración › Plan y facturación
+            </Link>
+            .
           </p>
         </>
       )}

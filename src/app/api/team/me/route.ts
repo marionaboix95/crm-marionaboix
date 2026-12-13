@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { tenants } from "@/db/schema";
+import { teamMembers, tenants } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { cuentasDeUsuario, getCurrentMember, getUsuarioSesion } from "@/lib/team";
 
@@ -35,4 +35,17 @@ export async function GET() {
     nombreCuenta,
     cuentaActiva: cuentas.find((c) => c.tenantId === member.tenantId) ?? null,
   });
+}
+
+/** Configuracion > Mi cuenta: cada persona cambia su propio nombre (y nada mas). */
+export async function PATCH(request: NextRequest) {
+  const member = await getCurrentMember();
+  if (!member || member.vistaAdministradora) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  }
+  const body = (await request.json().catch(() => null)) as { name?: unknown } | null;
+  const name = typeof body?.name === "string" ? body.name.trim().slice(0, 80) : "";
+  if (name.length < 2) return NextResponse.json({ error: "Escribe tu nombre" }, { status: 400 });
+  await db.update(teamMembers).set({ name, updatedAt: new Date() }).where(eq(teamMembers.id, member.id));
+  return NextResponse.json({ ok: true, name });
 }

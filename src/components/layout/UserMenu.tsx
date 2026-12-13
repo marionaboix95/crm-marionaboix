@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Check, ChevronsUpDown, LogOut, Settings, ShieldCheck, User as UserIcon } from "lucide-react";
+import { Check, ChevronsUpDown, CreditCard, LogOut, Settings, ShieldCheck, User as UserIcon } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "@/app/login/actions";
 import { leerConfigPublica } from "@/lib/config-publica";
@@ -161,9 +161,13 @@ export function UserMenu() {
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuItem render={<Link href="/settings" />}>
+        <DropdownMenuItem render={<Link href="/settings/cuenta" />}>
           <UserIcon className="h-4 w-4" />
-          Mi perfil
+          Mi cuenta
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/settings/facturacion" />}>
+          <CreditCard className="h-4 w-4" />
+          Plan y facturacion
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings" />}>
           <Settings className="h-4 w-4" />

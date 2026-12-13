@@ -230,8 +230,14 @@ export async function crearCheckout(input: {
     tax_id_collection: { enabled: true, required: "if_supported" },
     customer_update: { name: "auto", address: "auto" },
     automatic_tax: { enabled: process.env.STRIPE_TAX === "true" },
+    // La tarjeta se pide siempre, tambien con prueba: el primer cobro sale solo al acabar
+    // los dias de prueba. Si por lo que sea no hubiera tarjeta, la suscripcion se cancela
+    // en vez de quedarse impagada.
+    payment_method_collection: "always",
     subscription_data: {
-      ...(DIAS_PRUEBA > 0 ? { trial_period_days: DIAS_PRUEBA } : {}),
+      ...(DIAS_PRUEBA > 0
+        ? { trial_period_days: DIAS_PRUEBA, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } }
+        : {}),
       metadata: { tenantId: input.tenantId, plan: input.plan, tipo: "plan", periodo },
     },
     metadata: { tenantId: input.tenantId, plan: input.plan, tipo: "plan", periodo },
