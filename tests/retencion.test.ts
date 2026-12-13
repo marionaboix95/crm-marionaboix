@@ -32,3 +32,41 @@ describe("ofertas para quedarse", () => {
     expect(p.elegible).toBe(false);
   });
 });
+
+import { debeBorrarse, fechaDeBorrado } from "../src/lib/retencion";
+import { DIAS_CONSERVAR_CANCELADAS } from "../config/planes";
+
+describe("borrado de cuentas canceladas", () => {
+  const DIA = 86_400_000;
+  const fin = new Date("2027-01-01T00:00:00Z");
+  const cancelada = {
+    estadoPago: "cancelada",
+    cortesia: false,
+    plan: "pro",
+    stripeSubscriptionId: "sub_1",
+    suscripcionHasta: fin,
+    cuentaPrincipalId: null,
+  };
+
+  it("se guardan 90 dias desde el fin del plan", () => {
+    expect(DIAS_CONSERVAR_CANCELADAS).toBe(90);
+    expect(fechaDeBorrado(fin, 90).toISOString()).toBe("2027-04-01T00:00:00.000Z");
+    expect(debeBorrarse(cancelada, 90, new Date(fin.getTime() + 89 * DIA))).toBe(false);
+    expect(debeBorrarse(cancelada, 90, new Date(fin.getTime() + 90 * DIA))).toBe(true);
+  });
+
+  it("si vuelve (ya no esta cancelada) no se borra nunca", () => {
+    for (const estadoPago of ["prueba", "activa", "impago", "pausada", "sin_suscripcion"]) {
+      expect(debeBorrarse({ ...cancelada, estadoPago }, 90, new Date(fin.getTime() + 400 * DIA))).toBe(false);
+    }
+  });
+
+  it("nunca borra regaladas, la interna, cuentas adicionales sueltas ni cancelaciones sin Stripe", () => {
+    const tarde = new Date(fin.getTime() + 400 * DIA);
+    expect(debeBorrarse({ ...cancelada, cortesia: true }, 90, tarde)).toBe(false);
+    expect(debeBorrarse({ ...cancelada, plan: "interno" }, 90, tarde)).toBe(false);
+    expect(debeBorrarse({ ...cancelada, cuentaPrincipalId: "otra" }, 90, tarde)).toBe(false);
+    expect(debeBorrarse({ ...cancelada, stripeSubscriptionId: null }, 90, tarde)).toBe(false);
+    expect(debeBorrarse({ ...cancelada, suscripcionHasta: null }, 90, tarde)).toBe(false);
+  });
+});

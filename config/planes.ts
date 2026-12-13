@@ -181,3 +181,11 @@ export const RETENCION = {
   descuento: { porcentaje: 30, meses: 3 },
   pausa: { precio: 1.99, meses: 3 },
 };
+
+/**
+ * Cuentas canceladas (decision de Mariona, 13 dic 2026, como HighLevel): al terminar el plan
+ * los datos se guardan estos dias por si vuelve; si vuelve antes, todo sigue tal cual.
+ * Pasado ese plazo se borran (contactos, conversaciones, cerebro, equipo). Las facturas y
+ * los cobros se conservan por obligacion contable.
+ */
+export const DIAS_CONSERVAR_CANCELADAS = 90;

@@ -20,3 +20,29 @@ export function ofertaParaBaja(input: {
   if ((input.motivo === "no_uso" || input.motivo === "temporal") && input.estado === "activa") return "pausa";
   return "descuento";
 }
+
+/** Dia en que se borran los datos de una cuenta cancelada: fin del plan + dias de conservacion. */
+export function fechaDeBorrado(finDelPlan: Date, dias: number): Date {
+  return new Date(finDelPlan.getTime() + dias * 86_400_000);
+}
+
+/**
+ * Si una cuenta se borra ya. Solo cuentas principales canceladas de verdad en Stripe (con
+ * suscripcion y fecha de fin), nunca regaladas ni la interna, y pasado el plazo.
+ */
+export function debeBorrarse(
+  c: {
+    estadoPago: string;
+    cortesia: boolean;
+    plan: string;
+    stripeSubscriptionId: string | null;
+    suscripcionHasta: Date | null;
+    cuentaPrincipalId: string | null;
+  },
+  dias: number,
+  ahora = new Date()
+): boolean {
+  if (c.estadoPago !== "cancelada" || c.cortesia || c.plan === "interno") return false;
+  if (!c.stripeSubscriptionId || !c.suscripcionHasta || c.cuentaPrincipalId) return false;
+  return ahora.getTime() >= fechaDeBorrado(c.suscripcionHasta, dias).getTime();
+}

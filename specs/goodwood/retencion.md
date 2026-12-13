@@ -34,7 +34,17 @@ Cifras en `config/planes.ts › RETENCION`.
 - Sin cambios en la base: todo vive en Stripe y llega por el webhook (`aplicarSuscripcion` acepta `pausa`).
 - Precio de la pausa: se crea con «Sincronizar precios» del panel de administración.
 
+## Cuentas canceladas: 90 días y se borran (13 dic 2026, Mariona: «sí, hagámoslo así»)
+- Al terminar un plan cancelado, los datos se guardan 90 días (`DIAS_CONSERVAR_CANCELADAS`). Si vuelve antes
+  (contrata otra vez), el estado deja de ser «cancelada» y todo sigue tal cual.
+- Pasado el plazo, el barrido diario (`/api/seguimientos/process` → `src/lib/borrado-canceladas.ts`) borra la
+  cuenta principal y sus adicionales (todo en cascada) y las personas del equipo que no estén en otra cuenta,
+  con su usuario de acceso. Los cobros y eventos de facturación se conservan (obligación contable).
+- Nunca: cuentas regaladas, la interna, ni cancelaciones sin suscripción de Stripe (las que pone la administradora a mano).
+- Avisos: en la baja, en la oferta de pausa, en Plan y facturación y una franja arriba en toda la app con la fecha.
+- Así la pausa tiene sentido de verdad: 1,99 € para no perder nada.
+
 ## Pendiente
 - Probar en modo test de Stripe cuando haya claves (descuento, pausa, vuelta antes y vuelta sola).
-- Datos: hoy no se borra nada al cancelar (se guarda; borrado solo a petición, máx. 30 días). Si Mariona decide
-  borrar las cuentas canceladas tras X días, el argumento «no pierdes nada» de la pausa gana fuerza.
+- Correo de aviso 7 días antes del borrado: cuando estén activos los correos.
+- La conexión de Instagram/Facebook en Zernio de una cuenta borrada se queda en Zernio: desconectarla allí.

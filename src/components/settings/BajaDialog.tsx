@@ -88,7 +88,10 @@ export function BajaDialog({
               <p>Cuando termine:</p>
               <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                 <li>Tu setter deja de contestar los mensajes de Instagram y Facebook.</li>
-                <li>Tus contactos, conversaciones y el cerebro se guardan por si vuelves.</li>
+                <li>
+                  Tus contactos, conversaciones y el cerebro se guardan {datos.diasConservar} días por si vuelves. Si vuelves
+                  antes, lo encuentras todo tal cual; después se borran.
+                </li>
               </ul>
               <p className="rounded-lg bg-muted/60 p-3">
                 ¿Es por el precio o porque te sobran respuestas? Puedes{" "}

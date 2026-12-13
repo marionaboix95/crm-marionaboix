@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 
 interface Facturacion {
   estado: string;
   cortesia: boolean;
   diasParaPausa: number | null;
   bloqueadaPorPago: boolean;
+  borradoEl?: string | null;
 }
 
 /**
@@ -29,6 +30,20 @@ export function AvisoPago() {
     };
   }, []);
 
+  if (f && !f.cortesia && f.estado === "cancelada" && f.borradoEl) {
+    const dia = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" }).format(new Date(f.borradoEl));
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-900 dark:text-amber-200">
+        <Clock className="h-4 w-4 shrink-0" />
+        <span className="flex-1">
+          Tu plan terminó. Guardamos todos tus datos hasta el {dia}: si vuelves antes, lo encuentras todo tal cual.
+        </span>
+        <Link href="/plan" className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
+          Volver a activar
+        </Link>
+      </div>
+    );
+  }
   if (!f || f.cortesia || !(f.estado === "impago" || f.estado === "pausada")) return null;
   const pausada = f.bloqueadaPorPago || f.estado === "pausada";
   return (

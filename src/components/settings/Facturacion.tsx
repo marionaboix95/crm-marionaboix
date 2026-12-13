@@ -42,6 +42,7 @@ export interface DatosFacturacion {
     descuento: { porcentaje: number; hasta: string | null } | null;
     usada: boolean;
   };
+  diasConservar: number;
   ofertas: { descuento: { porcentaje: number; meses: number }; pausa: { precio: number; meses: number } };
 }
 
@@ -67,6 +68,7 @@ export const fecha = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)) : "";
 const euros = (n: number, moneda = "eur") =>
   new Intl.NumberFormat("es-ES", { style: "currency", currency: moneda.toUpperCase() }).format(n);
+const enDias = (iso: string, dias: number) => new Date(new Date(iso).getTime() + dias * 86_400_000).toISOString();
 const diasHasta = (iso: string | null) => (iso ? Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)) : null);
 
 /** Configuracion > Plan y facturacion: como en cualquier aplicacion de pago. */
@@ -328,7 +330,8 @@ function ResumenEstado({ d, dias, importe, cada }: { d: DatosFacturacion; dias: 
         <CalendarClock className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
         <span>
           Has cancelado tu plan. Puedes seguir usándolo hasta el <strong>{fecha(d.hasta)}</strong> y no se te volverá a
-          cobrar. Si cambias de idea, pulsa «Seguir con mi plan».
+          cobrar. Después guardamos tus datos {d.diasConservar} días por si vuelves; pasado ese plazo se borran. Si cambias
+          de idea, pulsa «Seguir con mi plan».
         </span>
       </p>
     );
@@ -376,7 +379,18 @@ function ResumenEstado({ d, dias, importe, cada }: { d: DatosFacturacion; dias: 
         </p>
       );
     case "cancelada":
-      return <p className="text-sm text-muted-foreground">Tu plan terminó. Elige uno para volver a encender tu setter.</p>;
+      return (
+        <p className="text-sm text-muted-foreground">
+          Tu plan terminó. Elige uno para volver a encender tu setter.
+          {d.hasta && (
+            <>
+              {" "}
+              Tus datos se guardan hasta el <strong>{fecha(enDias(d.hasta, d.diasConservar))}</strong>: si vuelves antes,
+              lo encontrarás todo tal cual. Después se borran.
+            </>
+          )}
+        </p>
+      );
     default:
       return (
         <p className="text-sm text-muted-foreground">

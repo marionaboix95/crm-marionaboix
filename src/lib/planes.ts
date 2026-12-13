@@ -2,8 +2,10 @@ import "server-only";
 import { db } from "@/db";
 import { messages, tenants } from "@/db/schema";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { fechaDeBorrado } from "@/lib/retencion";
 import {
   ACOMPANAMIENTO,
+  DIAS_CONSERVAR_CANCELADAS,
   DIAS_GRACIA_IMPAGO,
   INCLUIDO_EN_PLANES,
   PLANES_CATALOGO,
@@ -105,6 +107,8 @@ export interface Facturacion {
   diasParaPausa: number | null;
   /** true si la IA esta parada por el pago. */
   bloqueadaPorPago: boolean;
+  /** Cuenta cancelada: dia en que se borran sus datos si no vuelve (ISO). */
+  borradoEl?: string | null;
 }
 
 /**
@@ -172,6 +176,8 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
       estadoPago: tenants.estadoPago,
       pagoFallidoDesde: tenants.pagoFallidoDesde,
       cuentasExtra: tenants.cuentasExtra,
+      stripeSubscriptionId: tenants.stripeSubscriptionId,
+      suscripcionHasta: tenants.suscripcionHasta,
     })
     .from(tenants)
     .where(eq(tenants.id, principalId))
@@ -183,6 +189,9 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
     estadoPago: cuenta?.estadoPago ?? "sin_suscripcion",
     pagoFallidoDesde: cuenta?.pagoFallidoDesde ?? null,
   });
+  if (cuenta?.estadoPago === "cancelada" && cuenta.stripeSubscriptionId && cuenta.suscripcionHasta && !cuenta.cortesia) {
+    facturacion.borradoEl = fechaDeBorrado(cuenta.suscripcionHasta, DIAS_CONSERVAR_CANCELADAS).toISOString();
+  }
   const { extrasDelMes } = await import("@/lib/recargas");
   const ids = await idsDelGrupo(principalId);
   const [usados, { extra }, sinPlaza] = await Promise.all([

@@ -108,6 +108,7 @@ export function OfertaRetencion({
             <li>Empieza cuando acabe el periodo que ya has pagado.</li>
             <li>Al terminar vuelve solo a tu plan {datos.plan.nombre}, con tu precio de ahora.</li>
             <li>Puedes volver antes cuando quieras desde esta misma página.</li>
+            <li>Si cancelas, en cambio, tus datos se borran a los {datos.diasConservar} días de terminar tu plan.</li>
           </ul>
         </div>
       ) : (
