@@ -13,12 +13,12 @@ export async function pedirEnlaceDeAcceso(
   formData: FormData
 ): Promise<{ ok?: true; error?: string }> {
   if (!correoDeAccesoActivo()) {
-    return { error: "Esta instancia no manda correos: pedile el acceso a un administrador." };
+    return { error: "Ahora mismo no podemos mandar correos: pídele una contraseña nueva a la propietaria de la cuenta." };
   }
 
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    return { error: "Escribi un email valido." };
+    return { error: "Escribe un email válido." };
   }
 
   const { error } = await enviarEnlaceDeAcceso(email);
@@ -27,7 +27,7 @@ export async function pedirEnlaceDeAcceso(
     // boton pensando que no paso nada.
     const m = error.toLowerCase();
     if (m.includes("rate") || m.includes("security purposes") || m.includes("seconds")) {
-      return { error: "Ya se mando uno hace poco. Espera un minuto y volve a intentar." };
+      return { error: "Ya te mandamos uno hace poco. Espera un minuto y vuelve a intentarlo." };
     }
     return { error };
   }

@@ -11,6 +11,7 @@ import { leerConfigPublica } from "@/lib/config-publica";
 import { validarClave } from "@/lib/clave";
 import { guardarTema, leerTema, type Tema } from "@/lib/tema";
 import { cn } from "@/lib/utils";
+import { pedirEnlaceDeAcceso } from "@/app/auth/recuperar/actions";
 
 const TEMAS: Array<{ id: Tema; label: string; icon: typeof Sun }> = [
   { id: "claro", label: "Claro", icon: Sun },
@@ -135,7 +136,22 @@ function CambiarClave({ email, desactivado }: { email: string; desactivado: bool
   const [nueva, setNueva] = useState("");
   const [repetir, setRepetir] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const local = leerConfigPublica().modoLocal;
+  const [pidiendo, setPidiendo] = useState(false);
+  const [correoEnviado, setCorreoEnviado] = useState(false);
+  const { modoLocal: local, authEnviaCorreos } = leerConfigPublica();
+
+  // Si no recuerda la actual: el mismo correo de "olvide mi contrasena" de la pantalla de
+  // acceso, con un enlace para crear una nueva.
+  async function pedirCorreo() {
+    setPidiendo(true);
+    const datos = new FormData();
+    datos.set("email", email);
+    const r = await pedirEnlaceDeAcceso(datos);
+    setPidiendo(false);
+    if (r.error) return toast.error(r.error);
+    setCorreoEnviado(true);
+    toast.success(`Te hemos enviado un correo a ${email}`);
+  }
 
   async function cambiar(e: React.FormEvent) {
     e.preventDefault();
@@ -186,6 +202,33 @@ function CambiarClave({ email, desactivado }: { email: string; desactivado: bool
             <span className="text-xs text-muted-foreground">Mínimo 12 caracteres.</span>
           </div>
         </form>
+      )}
+      {!local && (
+        <div className="border-t pt-3 text-sm">
+          {correoEnviado ? (
+            <p className="text-muted-foreground">
+              Te hemos enviado un correo a <strong className="text-foreground">{email}</strong> con un enlace para crear una
+              contraseña nueva. Si no lo ves en unos minutos, mira en la carpeta de spam.
+            </p>
+          ) : authEnviaCorreos ? (
+            <p className="text-muted-foreground">
+              ¿No recuerdas tu contraseña actual?{" "}
+              <button
+                type="button"
+                onClick={pedirCorreo}
+                disabled={pidiendo || !email || desactivado}
+                className="font-medium text-primary underline underline-offset-2 cursor-pointer disabled:opacity-50"
+              >
+                {pidiendo ? "Enviando..." : "Envíame un correo para crear una nueva"}
+              </button>
+            </p>
+          ) : (
+            <p className="text-muted-foreground">
+              ¿No recuerdas tu contraseña actual? Pídele a la propietaria de la cuenta que te dé una nueva desde
+              Configuración › Equipo.
+            </p>
+          )}
+        </div>
       )}
     </Tarjeta>
   );
