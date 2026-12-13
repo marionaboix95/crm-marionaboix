@@ -31,3 +31,26 @@ describe("texto de documentos", () => {
     expect(limpiarTexto("Hola\u0000 mundo  \n\n\n\nadios")).toBe("Hola mundo\n\nadios");
   });
 });
+
+import { estrategiaBase, esObjetivo } from "@/lib/estrategia";
+
+describe("estrategia base", () => {
+  it("call setting no habla de dinero; closing cualifica con la pregunta del dinero", () => {
+    const cs = estrategiaBase("call_setting");
+    const cl = estrategiaBase("closing");
+    expect(cs).toContain("AGENDAR CALL SETTING");
+    expect(cs).toContain("No hables de dinero");
+    expect(cl).toContain("AGENDAR CLOSING");
+    expect(cl).toContain("invertir en ti");
+  });
+  it("no lleva datos personales de Mariona", () => {
+    const todo = estrategiaBase("call_setting") + estrategiaBase("closing");
+    for (const dato of ["Mariona", "Bali", "Marta", "Social Growth", "GoodWood"]) {
+      expect(todo).not.toContain(dato);
+    }
+  });
+  it("solo acepta los dos objetivos", () => {
+    expect(esObjetivo("closing")).toBe(true);
+    expect(esObjetivo("otro")).toBe(false);
+  });
+});

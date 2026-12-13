@@ -29,7 +29,12 @@ interface Documento {
   createdAt: string;
 }
 
+type Objetivo = "call_setting" | "closing";
+
 interface Datos {
+  objetivo: Objetivo;
+  objetivos: Record<Objetivo, { titulo: string; nota: string }>;
+  esOriginal: boolean;
   instrucciones: string;
   instruccionesActuales: string;
   negocio: string;
@@ -60,7 +65,7 @@ Lo que NUNCA hay que decir o prometer:
 `;
 
 const IDEAS_INSTRUCCIONES = [
-  { titulo: "Objetivo", texto: "Tu objetivo es llevar cada conversacion a agendar una llamada, sin presionar." },
+  { titulo: "Nombre", texto: "Te llamas [nombre] y eres parte del equipo de [negocio]." },
   { titulo: "Tono", texto: "Habla cercano y natural, como una persona por WhatsApp: mensajes cortos, sin parecer un robot." },
   { titulo: "Preguntas", texto: "Haz una sola pregunta por mensaje y escucha antes de proponer nada." },
   { titulo: "Precios", texto: "Si preguntan el precio, explica que depende de su caso y que se ve en la llamada." },
@@ -91,6 +96,7 @@ export function CerebroEditor() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [instrucciones, setInstrucciones] = useState("");
   const [negocio, setNegocio] = useState("");
+  const [objetivo, setObjetivo] = useState<Objetivo>("call_setting");
   const [guardando, setGuardando] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const [verHistorial, setVerHistorial] = useState(false);
@@ -106,6 +112,7 @@ export function CerebroEditor() {
     setDatos(d);
     setInstrucciones(d.instrucciones || d.instruccionesActuales);
     setNegocio(d.negocio);
+    setObjetivo(d.objetivo);
   }, []);
 
   useEffect(() => {
@@ -114,14 +121,16 @@ export function CerebroEditor() {
 
   const cambios =
     datos !== null &&
-    (instrucciones !== (datos.instrucciones || datos.instruccionesActuales) || negocio !== datos.negocio);
+    (instrucciones !== (datos.instrucciones || datos.instruccionesActuales) ||
+      negocio !== datos.negocio ||
+      objetivo !== datos.objetivo);
 
   async function guardar() {
     setGuardando(true);
     const r = await fetch("/api/cerebro", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ instrucciones, negocio }),
+      body: JSON.stringify({ instrucciones, negocio, objetivo }),
     });
     setGuardando(false);
     const body = await r.json().catch(() => ({}));
@@ -186,7 +195,7 @@ export function CerebroEditor() {
       />
 
       <div className="grid grid-cols-3 gap-2">
-        <Paso numero={1} titulo="Como habla" hecho={Boolean(datos.instrucciones.trim())} />
+        <Paso numero={1} titulo="Como habla" hecho={!datos.esOriginal || Boolean(datos.instrucciones.trim())} />
         <Paso numero={2} titulo="Tu negocio" hecho={Boolean(datos.negocio.trim())} />
         <Paso numero={3} titulo="Documentos" hecho={docsActivos > 0} />
       </div>
@@ -197,6 +206,43 @@ export function CerebroEditor() {
         </p>
       )}
 
+      {/* Objetivo */}
+      <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3">
+        <div>
+          <h2 className="font-semibold">Objetivo de tu IA</h2>
+          <p className="text-sm text-muted-foreground">
+            A que llamada lleva cada conversacion.{" "}
+            {datos.esOriginal
+              ? "En tu cuenta lo marcan tus propias instrucciones."
+              : "Tu IA usa la estrategia de setting GoodWood de base; lo que escribas abajo la completa."}
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {(Object.keys(datos.objetivos) as Objetivo[]).map((clave) => {
+            const o = datos.objetivos[clave];
+            const elegido = objetivo === clave;
+            return (
+              <button
+                key={clave}
+                type="button"
+                disabled={!editable}
+                onClick={() => setObjetivo(clave)}
+                className={cn(
+                  "rounded-xl border p-3 text-left transition-colors cursor-pointer disabled:cursor-default",
+                  elegido ? "border-primary bg-primary/10 ring-1 ring-primary" : "hover:bg-muted/60"
+                )}
+              >
+                <p className="flex items-center gap-2 font-medium text-sm">
+                  {elegido ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
+                  {o.titulo}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{o.nota}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* 1. Instrucciones */}
       <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3">
         <div className="flex items-start gap-3">
@@ -204,10 +250,11 @@ export function CerebroEditor() {
             <MessageCircleHeart className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-semibold">1. Como habla tu IA</h2>
+            <h2 className="font-semibold">1. Como habla tu IA{datos.esOriginal ? "" : " (opcional)"}</h2>
             <p className="text-sm text-muted-foreground">
-              Escribele como si formaras a una persona nueva del equipo: que objetivo tiene, como habla y que
-              no puede hacer nunca.
+              {datos.esOriginal
+                ? "Escribele como si formaras a una persona nueva del equipo: que objetivo tiene, como habla y que no puede hacer nunca."
+                : "Lo que quieras que haga distinto o ademas de la estrategia base: su nombre, tu tono, palabras que usas, lo que no puede decir nunca."}
             </p>
           </div>
         </div>

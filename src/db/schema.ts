@@ -636,6 +636,8 @@ export const cerebros = pgTable("cerebros", {
     .references(() => tenants.id, { onDelete: "cascade" }),
   instrucciones: text("instrucciones").notNull().default(""),
   negocio: text("negocio").notNull().default(""),
+  /** call_setting | closing: a que llamada lleva la IA la conversacion. */
+  objetivo: text("objetivo").notNull().default("call_setting"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });

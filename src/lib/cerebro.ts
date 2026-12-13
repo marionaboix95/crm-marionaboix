@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/db";
 import { cerebroDocumentos, cerebros, cerebrosHistorial } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
+import { esObjetivo, type Objetivo } from "@/lib/estrategia";
 
 /**
  * Cerebro de cada cuenta: lo que la IA sabe y como habla.
@@ -22,6 +23,7 @@ export const MAX_DOCUMENTOS = 20;
 export interface Cerebro {
   instrucciones: string;
   negocio: string;
+  objetivo: Objetivo;
   actualizado: string | null;
 }
 
@@ -30,24 +32,26 @@ export async function leerCerebro(tenantId: string): Promise<Cerebro> {
   return {
     instrucciones: fila?.instrucciones ?? "",
     negocio: fila?.negocio ?? "",
+    objetivo: esObjetivo(fila?.objetivo) ? fila.objetivo : "call_setting",
     actualizado: fila?.updatedAt?.toISOString() ?? null,
   };
 }
 
 export async function guardarCerebro(
   tenantId: string,
-  datos: { instrucciones: string; negocio: string },
+  datos: { instrucciones: string; negocio: string; objetivo?: Objetivo },
   por: string
 ): Promise<void> {
   const instrucciones = datos.instrucciones.slice(0, MAX_CARACTERES_CAMPO);
   const negocio = datos.negocio.slice(0, MAX_CARACTERES_CAMPO);
   const ahora = new Date();
+  const objetivo = datos.objetivo ? { objetivo: datos.objetivo } : {};
   await db
     .insert(cerebros)
-    .values({ tenantId, instrucciones, negocio, updatedAt: ahora, updatedBy: por })
+    .values({ tenantId, instrucciones, negocio, ...objetivo, updatedAt: ahora, updatedBy: por })
     .onConflictDoUpdate({
       target: cerebros.tenantId,
-      set: { instrucciones, negocio, updatedAt: ahora, updatedBy: por },
+      set: { instrucciones, negocio, ...objetivo, updatedAt: ahora, updatedBy: por },
     });
   await db.insert(cerebrosHistorial).values({ tenantId, instrucciones, negocio, createdBy: por });
 }

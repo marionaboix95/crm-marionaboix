@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { resolveDefaultTenantId } from "@/lib/tenants";
+import { esObjetivo, estrategiaBase, type Objetivo } from "@/lib/estrategia";
 import { cerebros, contacts, crmSettings, deals, pipelineStages, pipelines } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { camposContacto, getConfig } from "@/lib/config";
@@ -63,18 +64,31 @@ export function getDefaultSystemPromptTemplate(): string {
  * placeholders. Cae al default de la instancia.
  */
 export async function getSystemPromptTemplate(tenantId: string): Promise<string> {
-  // 1. Las instrucciones del Cerebro de la cuenta (lo que escribe la propietaria).
+  let propias = "";
+  let objetivo: Objetivo = "call_setting";
   try {
     const [cerebro] = await db
-      .select({ instrucciones: cerebros.instrucciones })
+      .select({ instrucciones: cerebros.instrucciones, objetivo: cerebros.objetivo })
       .from(cerebros)
       .where(eq(cerebros.tenantId, tenantId))
       .limit(1);
-    const propias = cerebro?.instrucciones?.trim();
-    if (propias) return propias;
+    propias = cerebro?.instrucciones?.trim() ?? "";
+    if (esObjetivo(cerebro?.objetivo)) objetivo = cerebro.objetivo;
   } catch (err) {
     console.error("[prompt] error leyendo el cerebro, sigo con el resto", err);
   }
+
+  // Cuentas de clientes: la estrategia GoodWood segun su objetivo, y encima lo que ellas
+  // escriban (que manda si contradice algo).
+  if (tenantId !== (await resolveDefaultTenantId())) {
+    const base = estrategiaBase(objetivo);
+    return propias
+      ? `${base}\n\n# INSTRUCCIONES PROPIAS DEL NEGOCIO (mandan si contradicen lo anterior)\n${propias}`
+      : base;
+  }
+
+  // Cuenta original (Mariona): sus instrucciones del Cerebro, y si no, su cerebro de config.
+  if (propias) return propias;
   try {
     const [row] = await db
       .select()
