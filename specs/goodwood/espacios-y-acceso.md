@@ -173,3 +173,38 @@ Venta (mas adelante)
 - F2 toca casi todas las consultas: hay que cubrirla con tests de aislamiento (un usuario
   de un espacio nunca ve datos de otro) antes de usarla con datos reales.
 - Mientras no exista F2, cada cuenta va en su propia instalacion (aislamiento total).
+
+## Estado (13 dic 2026, rama `espacios`)
+
+Hecho y probado (typecheck, lint, 57 tests, build, y prueba de aislamiento en modo local
+con dos cuentas: listados, fichas, conversaciones, envio, operaciones, actividades,
+exportacion, prompt y cookie manipulada; todo lo ajeno responde 404):
+
+- FR-010/011/012/013: cuentas, `tenant_members`, `tenant_id NOT NULL` en todas las tablas
+  de negocio, RLS de lectura por membresia, cuenta activa en cookie validada en cada peticion.
+- FR-014 (parcial): pipeline, agente, ajustes, automatizaciones y plantillas por cuenta. Las
+  cuentas nuevas reciben el pipeline de config, agente apagado y prompt generico; el cerebro
+  de config/cliente.ts solo vale para la cuenta original.
+- FR-040/041/042/043/044: superadmin, panel de administradora (usuarios, cuentas, plan,
+  estado, ultimo acceso, Instagram, IA, numero de contactos sin ver datos), nuevo usuario
+  con su cuenta, clave temporal de 7 dias con cambio obligatorio, nueva clave temporal,
+  activar/desactivar (desactivar cierra sus sesiones).
+- FR-080: enlace al panel de administradora y selector de cuenta en el menu.
+- FR-004: contrasenas de 12+ caracteres comprobadas en el servidor.
+- Huecos previos cerrados: `POST /api/deals`, `POST /api/activities` y `PUT /api/pipeline`
+  no exigian sesion; pipelines, etapas, ajustes del agente, canales y plantillas pasan a
+  ser solo de admin de la cuenta; el webhook de leads ya no queda abierto sin secreto.
+
+Pendiente:
+
+- FR-015: perfil de Zernio por cuenta. Hoy una cuenta de Instagram se registra a nombre de
+  la cuenta que la conecta (callback); si el evento `account.connected` llega antes que el
+  callback, la adopta la cuenta original. Hasta tener perfil por cuenta, conectar canales en
+  cuentas de clientes no se habilita.
+- FR-016: registro de auditoria. FR-005/006: 2FA obligatorio para admins (AAL2).
+- FR-017: cerebro por cuenta editable con historial en la app.
+- FR-050..074: canales TikTok/Facebook por cuenta, fuente con filtros, palabras clave,
+  aperturas con modo conservador.
+- Modulos (visitas, propiedades): sus tablas no tienen `tenant_id`; estan inactivos y no se
+  activan en una cuenta de cliente hasta migrarlos.
+- Rol `lectura`: hoy ve como `equipo`; falta bloquear escrituras.
