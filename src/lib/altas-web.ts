@@ -18,8 +18,9 @@ import { DIAS_PRUEBA, PLANES_CATALOGO } from "../../config/planes";
  * volver al mismo enlace, y la administradora lo ve en su panel como alta pendiente.
  */
 
+/** Web de venta. WEB_URL la cambia cuando haya dominio propio. */
 export function urlWeb(): string {
-  return (process.env.WEB_URL || "").replace(/\/$/, "");
+  return (process.env.WEB_URL || "https://goodwood-setter.pages.dev").replace(/\/$/, "");
 }
 
 export function esPlanDeWeb(plan: unknown): plan is string {
