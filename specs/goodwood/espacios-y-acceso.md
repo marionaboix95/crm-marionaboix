@@ -24,6 +24,15 @@ persona pueda tener acceso a varios espacios (por ejemplo Marta en "Mariona Boix
   entra en un espacio si no le han invitado.
 - D4 Una persona puede tener acceso a varios espacios y cambia entre ellos desde la app.
 
+- D5 (13 dic) Dos paneles: el de **administradora de la plataforma** (solo Mariona) y el
+  de **usuario** (cada cuenta). En el de administradora ve todas las cuentas y usuarios de la
+  app, su estado y su plan (por ahora ningun plan; mas adelante cada uno tendra el suyo).
+- D6 (13 dic) Alta de usuarios desde el panel de administradora: nombre, correo y una
+  contrasena temporal. Se le envia por correo y, al entrar la primera vez, la app le obliga
+  a crear una contrasena nueva antes de hacer nada. Al darle de alta se le crea su propio
+  panel de usuario (su cuenta), igual al de Mariona y vacio, donde conecta su Instagram,
+  tiene su cerebro y puede anadir a su equipo.
+
 ## Escenarios
 
 1. **Entrar** — Marta abre la app, escribe correo y contrasena (o la rellena el llavero con
@@ -36,7 +45,12 @@ persona pueda tener acceso a varios espacios (por ejemplo Marta en "Mariona Boix
    enlace, define su contrasena y activa la verificacion en dos pasos.
 5. **Cerebro propio** — en cada espacio, quien tenga permiso edita su cerebro; el setter de
    ese espacio solo lee el suyo.
-6. **Sin acceso** — alguien sin invitacion a un espacio no lo ve en la lista y cualquier
+6. **Alta por la administradora** — Mariona abre Administracion > Usuarios > Nuevo, pone
+   nombre, correo y contrasena temporal. Al usuario le llega un correo con el acceso; entra,
+   la app le pide una contrasena nueva y despues ve su panel vacio con "Conectar Instagram".
+7. **Ver la plataforma** — en Administracion, Mariona ve la lista de cuentas: nombre,
+   propietario, correo, fecha de alta, ultimo acceso, Instagram conectado, IA activa, plan.
+8. **Sin acceso** — alguien sin invitacion a un espacio no lo ve en la lista y cualquier
    peticion a sus datos responde 404.
 
 ## Requisitos
@@ -67,6 +81,16 @@ Espacios
 - FR-016 Conexion de Instagram por espacio con un perfil de Zernio por espacio; el webhook
   identifica el espacio por la cuenta conectada.
 - FR-017 Registro de actividad (quien entro, quien cambio el cerebro, quien activo la IA).
+
+Administracion de la plataforma
+- FR-040 Rol de plataforma "superadmin" (solo Mariona), distinto de los roles dentro de una cuenta.
+- FR-041 Pantalla Administracion > Usuarios y cuentas: listado, alta, desactivar, plan.
+- FR-042 Alta con contrasena temporal enviada por correo; marca "debe cambiar contrasena";
+  hasta cambiarla, la app solo muestra la pantalla de nueva contrasena. La temporal caduca a
+  los 7 dias si no se usa.
+- FR-043 Envio de correos con un proveedor (p. ej. Resend) desde el dominio de la marca.
+- FR-044 El superadmin no lee conversaciones de cuentas ajenas por defecto; ve datos de
+  gestion (estado, plan, uso). Acceso al contenido solo si el cliente lo autoriza (soporte).
 
 Panel
 - FR-020 El panel GoodWood (inicio, pipeline, mensajes, contactos, calendario, informes,
