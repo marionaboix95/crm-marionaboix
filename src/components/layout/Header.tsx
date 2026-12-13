@@ -8,12 +8,22 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { MobileNav } from "./MobileNav";
 import { NotificationBell } from "./NotificationBell";
 import { SelectorTema } from "./SelectorTema";
+import { CambioVista } from "./CambioVista";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { esVistaAdmin } from "@/lib/vista";
 
 export function Header() {
   const [searchQuery, setSearchQuery] = useState("");
+  const admin = esVistaAdmin(usePathname());
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 box-content pt-[env(safe-area-inset-top)] items-center gap-3 border-b border-border bg-card/95 backdrop-blur-md shadow-sm px-4 md:px-8">
+    <header
+      className={cn(
+        "sticky top-0 z-30 flex h-14 box-content pt-[env(safe-area-inset-top)] items-center gap-3 border-b border-border bg-card/95 backdrop-blur-md shadow-sm px-4 md:px-8",
+        admin && "border-t-[3px] border-t-primary"
+      )}
+    >
       <Sheet>
         <SheetTrigger
           render={
@@ -28,7 +38,7 @@ export function Header() {
       </Sheet>
 
       <div className="flex-1 flex items-center gap-3">
-        <div className="relative w-full max-w-[440px]">
+        <div className={cn("relative w-full max-w-[440px]", admin && "invisible")}>
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
           <Input
             placeholder="Buscar contactos, conversaciones..."
@@ -42,6 +52,7 @@ export function Header() {
         </div>
       </div>
 
+      <CambioVista />
       <SelectorTema />
       <NotificationBell />
     </header>

@@ -30,6 +30,7 @@ interface EstadoConector {
 interface ChannelsPayload {
   accounts: ChannelAccount[];
   conectores: EstadoConector[];
+  tecnico?: boolean;
   config: {
     hasApiKey: boolean;
     hasWebhookSecret: boolean;
@@ -215,7 +216,7 @@ export function ChannelsSettings() {
 
   return (
     <div className="space-y-4">
-      {!config.hasApiKey && (
+      {data.tecnico && !config.hasApiKey && (
         <Warning>
           Falta <code className="bg-muted px-1 rounded">ZERNIO_API_KEY</code> en las
           variables de la instancia (en Coolify, Environment Variables; en desarrollo,{" "}
@@ -224,7 +225,7 @@ export function ChannelsSettings() {
           valor nuevo.
         </Warning>
       )}
-      {!config.hasWebhookSecret && (
+      {data.tecnico && !config.hasWebhookSecret && (
         <Warning>
           Falta <code className="bg-muted px-1 rounded">ZERNIO_WEBHOOK_SECRET</code> en
           las variables de la instancia. El webhook rechaza todo hasta que este
@@ -235,9 +236,10 @@ export function ChannelsSettings() {
         </Warning>
       )}
 
+      {data.tecnico && (data.conectores ?? []).length > 0 && (
       <div className="space-y-1.5">
         <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          Conectores
+          Conectores (solo lo ves tú, como administradora de Settervia)
         </p>
         {(data.conectores ?? []).map((c) => (
           <div
@@ -268,6 +270,7 @@ export function ChannelsSettings() {
           </div>
         ))}
       </div>
+      )}
 
       <div className="space-y-2">
         {/* GoodWood: solo Instagram y Facebook (TikTok y YouTube no permiten DMs por la API). */}

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Check, ChevronsUpDown, CreditCard, LogOut, Settings, ShieldCheck, User as UserIcon } from "lucide-react";
+import { ArrowRightLeft, Check, ChevronsUpDown, CreditCard, LogOut, Settings, ShieldCheck, User as UserIcon } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { esVistaAdmin } from "@/lib/vista";
 import { signOut } from "@/app/login/actions";
 import { leerConfigPublica } from "@/lib/config-publica";
 import {
@@ -37,6 +39,7 @@ function initials(name: string | null, email: string | null) {
 }
 
 export function UserMenu() {
+  const vistaAdmin = esVistaAdmin(usePathname());
   const [user, setUser] = useState<SessionUser | null>(null);
   const [cuentas, setCuentas] = useState<Cuenta[]>([]);
   const [activa, setActiva] = useState<string | null>(null);
@@ -73,7 +76,7 @@ export function UserMenu() {
 
   if (!user && !cargando) {
     return (
-      <div className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-white/50">
+      <div className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-sidebar-foreground/50">
         Sesion no disponible
       </div>
     );
@@ -82,10 +85,10 @@ export function UserMenu() {
   if (!user) {
     return (
       <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
-        <div className="h-8 w-8 rounded-full bg-white/10 animate-pulse" />
+        <div className="h-8 w-8 rounded-full bg-sidebar-foreground/10 animate-pulse" />
         <div className="flex-1 space-y-1.5">
-          <div className="h-2.5 w-20 rounded bg-white/10 animate-pulse" />
-          <div className="h-2 w-28 rounded bg-white/5 animate-pulse" />
+          <div className="h-2.5 w-20 rounded bg-sidebar-foreground/10 animate-pulse" />
+          <div className="h-2 w-28 rounded bg-sidebar-foreground/5 animate-pulse" />
         </div>
       </div>
     );
@@ -109,7 +112,7 @@ export function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button className="w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-white/5 transition-colors cursor-pointer" />
+          <button className="w-full flex items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-sidebar-accent/60 transition-colors cursor-pointer" />
         }
       >
         <div className="relative shrink-0">
@@ -145,9 +148,9 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         {esSuperadmin && (
           <>
-            <DropdownMenuItem render={<Link href="/admin" />}>
-              <ShieldCheck className="h-4 w-4" />
-              Panel de administradora
+            <DropdownMenuItem render={<Link href={vistaAdmin ? "/" : "/admin"} />}>
+              <ArrowRightLeft className="h-4 w-4" />
+              {vistaAdmin ? "Cambiar a vista de usuaria" : "Cambiar a administradora"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>

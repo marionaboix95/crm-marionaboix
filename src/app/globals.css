@@ -222,3 +222,28 @@
     text-wrap: balance;
   }
 }
+
+/*
+ * Vista de administradora de Settervia: la barra lateral se invierte (crema con texto
+ * azul noche en vez de azul noche con texto claro) para que siempre se vea en que vista
+ * se esta. Las variables se ponen en el propio <aside>, asi ganan a las de la marca.
+ */
+.vista-admin {
+  --sidebar: #FFF6F1;
+  --sidebar-foreground: #141C33;
+  --sidebar-foreground-muted: rgba(20, 28, 51, 0.6);
+  --sidebar-primary: #D23E1A;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: rgba(242, 84, 45, 0.14);
+  --sidebar-accent-foreground: #8A2A12;
+  --sidebar-border: rgba(20, 28, 51, 0.1);
+  --sidebar-ring: #D23E1A;
+}
+.dark .vista-admin {
+  --sidebar: #2B1611;
+  --sidebar-foreground: #FFF6F1;
+  --sidebar-foreground-muted: rgba(255, 246, 241, 0.6);
+  --sidebar-accent: rgba(242, 84, 45, 0.24);
+  --sidebar-accent-foreground: #FFE4DA;
+  --sidebar-border: rgba(255, 246, 241, 0.1);
+}

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { administradoraVerificada } from "@/lib/dos-pasos";
 import { getUsuarioSesion } from "@/lib/team";
@@ -14,5 +15,9 @@ export default async function AdminPage() {
   if (!usuario || !usuario.esSuperadmin || usuario.debeCambiarClave) notFound();
   // Obligatoria para las administradoras: sin ella, primero la activan.
   if (!(await administradoraVerificada())) redirect("/settings/seguridad?obligatorio=1");
-  return <PanelAdministradora miId={usuario.id} />;
+  return (
+    <Suspense>
+      <PanelAdministradora miId={usuario.id} />
+    </Suspense>
+  );
 }

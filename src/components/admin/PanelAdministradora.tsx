@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { vistaAdminDe } from "@/lib/vista";
 import { toast } from "sonner";
 import {
   ArrowRightLeft,
@@ -131,7 +133,8 @@ const PESTANAS: Array<[VistaVentas | "usuarios", string, typeof Users]> = [
 ];
 
 export function PanelAdministradora({ miId }: { miId: string }) {
-  const [pestana, setPestana] = useState<VistaVentas | "usuarios">("inicio");
+  // La seccion sale de la URL (?vista=...): la elige la barra lateral de administradora.
+  const pestana: VistaVentas | "usuarios" = vistaAdminDe(useSearchParams().get("vista"));
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[] | null>(null);
   const [correoActivo, setCorreoActivo] = useState(false);
   const [nuevo, setNuevo] = useState(false);
@@ -210,25 +213,10 @@ export function PanelAdministradora({ miId }: { miId: string }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Panel de administradora" subtitle="Ventas, productos, clientes y usuarios de Settervia" />
-
-      <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Secciones del panel">
-        {PESTANAS.map(([id, nombre, Icono]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setPestana(id)}
-            aria-current={pestana === id ? "page" : undefined}
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium cursor-pointer transition-colors",
-              pestana === id ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"
-            )}
-          >
-            <Icono className="h-4 w-4" />
-            {nombre}
-          </button>
-        ))}
-      </nav>
+      <PageHeader
+        title={PESTANAS.find(([id]) => id === pestana)?.[1] ?? "Panel de administradora"}
+        subtitle="Panel de administradora de Settervia"
+      />
 
       {pestana !== "usuarios" && <PanelVentas vista={pestana} />}
 
@@ -245,7 +233,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         </Button>
         <Button variant="outline" nativeButton={false} render={<Link href="/" />}>
           <ArrowRightLeft className="h-4 w-4 mr-1.5" />
-          Ir a mi panel de usuaria
+          Cambiar a vista de usuaria
         </Button>
       </div>
 
