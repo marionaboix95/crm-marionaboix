@@ -250,7 +250,7 @@ export function lineaMontaje(): Stripe.Checkout.SessionCreateParams.LineItem {
       currency: "eur",
       unit_amount: MONTAJE_EXPRESS.precio * 100,
       tax_behavior: "exclusive",
-      product_data: { name: `GoodWood · ${MONTAJE_EXPRESS.nombre}`, description: MONTAJE_EXPRESS.descripcion },
+      product_data: { name: `Settervia · ${MONTAJE_EXPRESS.nombre}`, description: MONTAJE_EXPRESS.descripcion },
     },
   };
 }
@@ -288,7 +288,7 @@ export async function crearCheckoutRespuestas(input: { tenantId: string; email: 
           currency: "eur",
           unit_amount: RECARGA_RESPUESTAS.precio * 100,
           tax_behavior: "exclusive",
-          product_data: { name: `GoodWood · ${RECARGA_RESPUESTAS.cantidad.toLocaleString("es")} respuestas extra`, description: "Para el mes en curso" },
+          product_data: { name: `Settervia · ${RECARGA_RESPUESTAS.cantidad.toLocaleString("es")} respuestas extra`, description: "Para el mes en curso" },
         },
       },
     ],
