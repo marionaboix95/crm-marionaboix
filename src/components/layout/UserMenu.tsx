@@ -8,6 +8,7 @@ import { leerConfigPublica } from "@/lib/config-publica";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -133,10 +134,14 @@ export function UserMenu() {
         <ChevronsUpDown className="h-3.5 w-3.5 text-sidebar-foreground/50 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="top" className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <p className="text-sm font-medium truncate">{displayName}</p>
-          <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-        </DropdownMenuLabel>
+        {/* Base UI exige que GroupLabel vaya dentro de un Group: sin el, abrir el menu
+            lanzaba "MenuGroupRootContext is missing" y la pagina caia en error. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="font-normal">
+            <p className="text-sm font-medium truncate">{displayName}</p>
+            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         {esSuperadmin && (
           <>
@@ -149,15 +154,17 @@ export function UserMenu() {
         )}
         {cuentas.length > 1 && (
           <>
-            <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">
-              Cambiar de cuenta
-            </DropdownMenuLabel>
-            {cuentas.map((c) => (
-              <DropdownMenuItem key={c.tenantId} onClick={() => cambiarCuenta(c.tenantId)}>
-                {c.tenantId === activa ? <Check className="h-4 w-4" /> : <span className="w-4" />}
-                <span className="truncate">{c.nombre}</span>
-              </DropdownMenuItem>
-            ))}
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">
+                Cambiar de cuenta
+              </DropdownMenuLabel>
+              {cuentas.map((c) => (
+                <DropdownMenuItem key={c.tenantId} onClick={() => cambiarCuenta(c.tenantId)}>
+                  {c.tenantId === activa ? <Check className="h-4 w-4" /> : <span className="w-4" />}
+                  <span className="truncate">{c.nombre}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
           </>
         )}
