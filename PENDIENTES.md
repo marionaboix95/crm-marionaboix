@@ -3,6 +3,16 @@
 Lista viva. Claude la sigue y guia a Mariona paso a paso (movil u ordenador).
 Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 
+## Estado del 14 dic 2026 (revision completa)
+- Vercel tiene: Supabase, DATABASE_URL, APP_BASE_URL, AGENT_WORKER_SECRET, LEADS_WEBHOOK_SECRET, OPENROUTER_API_KEY, AGENT_MODEL.
+- Faltan en Vercel: ZERNIO_API_KEY, ZERNIO_WEBHOOK_SECRET, NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+  (las VAPID ya generadas y entregadas a Mariona). Resend y Stripe van con el dominio y la cuenta de Stripe.
+- OpenRouter: saldo 0 $ (la IA no puede contestar hasta que haya saldo).
+- Zernio: Instagram @marionaboix95 conectado (Facebook no). Webhook «CRM GoodWood (setter)» INACTIVO (26 fallos: sin
+  las claves en Vercel respondia 401). Al pegar las claves: reactivarlo, renombrarlo a Settervia y comprobar comment.received.
+- Formulario de la web -> CRM: probado el 14 dic 2026, funciona (contacto «Prueba de Claude (borrar)»).
+- Botones de contratar sin Stripe: llevan a /contacto?pronto=1 («Avisadme cuando pueda empezar»). Correcto.
+
 ## Para que la IA conteste de verdad
 - [ ] (Mariona) Pegar en Vercel las dos claves de Zernio, marcadas como Sensitive:
       ZERNIO_API_KEY (Zernio > Connections > API > Create API key) y
@@ -14,9 +24,7 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
       El setter ya reconoce que se ayuda de un asistente si se lo preguntan.
 
 ## Palabras clave con lead magnet (14 dic 2026)
-- [ ] Aplicar en la base de produccion la migracion 20261214140000_campanas_lead_magnet.sql.
-- [ ] Aplicar en la base de produccion la migracion 20261214150000_impagos_trimestral.sql (plan de precios: avisos de
-      cobro fallido y oferta trimestral). Sin ella, crear cuentas nuevas puede fallar.
+- [x] Migraciones 20261214140000 (campanas) y 20261214150000 (impagos y trimestral) aplicadas en Supabase el 14 dic 2026.
 - [ ] Bucket de archivos (S3/R2) para subir documentos; mientras, las campanas usan enlace (Drive, Canva...).
 - [ ] Con el dominio propio: APP_BASE_URL para que el enlace salga como settervia.com/d/...
 - [ ] Probar con un post real de Instagram y de Facebook (comentario, datos, entrega, apertura).
@@ -129,5 +137,5 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - Va en todas las cuentas, también la de Mariona: sección IDIOMA que se añade al renderizar el prompt
   (src/lib/idiomas.ts, bloqueIdiomaDeCuenta en src/lib/agent/prompt.ts), en respuestas y en seguimientos.
 - Base: columnas cerebros.idioma y cerebros.adaptar_idioma (migración 20261214130000, aplicada en Supabase).
-- Nota: el registro _migraciones de Supabase no tiene apuntadas las migraciones 20261213000000 y de 20261214030000 a
-  20261214120000, pero sus tablas y columnas sí existen (comprobado el 14 dic 2026 contra src/db/schema.ts).
+- 14 dic 2026: las 22 migraciones estan apuntadas en _migraciones de Supabase (las que se aplicaron a mano se
+  registraron; la 20261213000000 de permisos se volvio a ejecutar, es idempotente). Base comprobada contra el esquema.
