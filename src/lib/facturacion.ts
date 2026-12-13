@@ -116,7 +116,9 @@ export async function resumenFacturacion(tenantId: string): Promise<ResumenFactu
       base.hasta = fin ? new Date(fin * 1000).toISOString() : base.hasta;
       base.cancelaAlFinal = Boolean(sub.cancel_at_period_end || sub.cancel_at);
       const precio = item?.price;
-      base.proximoImporte = precio?.unit_amount != null ? (precio.unit_amount * (item.quantity ?? 1)) / 100 : null;
+      // Suma de todas las lineas: el plan y, si las hay, las cuentas extra.
+      const total = sub.items.data.reduce((t, i) => t + (i.price?.unit_amount ?? 0) * (i.quantity ?? 1), 0);
+      base.proximoImporte = precio?.unit_amount != null ? total / 100 : null;
       base.periodo = precio?.recurring?.interval === "year" ? "anual" : precio?.recurring ? "mensual" : null;
       base.tarjeta = tarjetaDe(sub.default_payment_method);
     }
