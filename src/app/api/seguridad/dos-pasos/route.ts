@@ -28,6 +28,16 @@ export async function POST(request: NextRequest) {
   }
   const codigo = (cuerpo.codigo ?? "").replace(/\D/g, "").slice(0, 6);
 
+  // El middleware deja pasar esta ruta sin el codigo (si no, no se podria poner). Asi que
+  // aqui: quien tiene la verificacion activada y aun no ha puesto el codigo solo puede
+  // verificar o salir; nada de quitarla ni de dar de alta otra.
+  if (cuerpo.accion !== "verificar" && cuerpo.accion !== "salir") {
+    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (nivel?.nextLevel === "aal2" && nivel.currentLevel !== "aal2") {
+      return NextResponse.json({ error: "Falta el código de verificación" }, { status: 401 });
+    }
+  }
+
   switch (cuerpo.accion) {
     case "estado": {
       const { data } = await supabase.auth.mfa.listFactors();

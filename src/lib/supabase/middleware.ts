@@ -80,7 +80,11 @@ export async function updateSession(request: NextRequest) {
   // Verificacion en dos pasos: quien la tiene activada pone el codigo antes de entrar.
   if (user && !isPublicPath && !isPublicApi) {
     const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (nivel && nivel.nextLevel === "aal2" && nivel.currentLevel !== "aal2") {
+    // La ruta que recibe el codigo tiene que poder llamarse ANTES de tener el codigo
+    // (si no, nadie con la verificacion activada podria entrar). Ella misma comprueba
+    // que sin el codigo solo se puede verificar o salir.
+    const rutaDelCodigo = pathname === "/api/seguridad/dos-pasos";
+    if (nivel && nivel.nextLevel === "aal2" && nivel.currentLevel !== "aal2" && !rutaDelCodigo) {
       if (pathname.startsWith("/api/")) {
         return NextResponse.json({ error: "Falta el codigo de verificacion" }, { status: 401 });
       }
