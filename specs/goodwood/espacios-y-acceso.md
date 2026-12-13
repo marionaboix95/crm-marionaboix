@@ -33,6 +33,11 @@ persona pueda tener acceso a varios espacios (por ejemplo Marta en "Mariona Boix
   panel de usuario (su cuenta), igual al de Mariona y vacio, donde conecta su Instagram,
   tiene su cerebro y puede anadir a su equipo.
 
+- D7 (13 dic) Cada cuenta puede conectar Instagram, Facebook (Messenger) y TikTok. Cada
+  contacto muestra su fuente (Instagram, Facebook, TikTok) en el pipeline y en su ficha, y
+  hay filtros e informes por fuente: cuantos entran, cuantos contestan y cuantas llamadas
+  agendadas de cada red.
+
 ## Escenarios
 
 1. **Entrar** — Marta abre la app, escribe correo y contrasena (o la rellena el llavero con
@@ -81,6 +86,18 @@ Espacios
 - FR-016 Conexion de Instagram por espacio con un perfil de Zernio por espacio; el webhook
   identifica el espacio por la cuenta conectada.
 - FR-017 Registro de actividad (quien entro, quien cambio el cerebro, quien activo la IA).
+
+Canales y fuente
+- FR-050 Pantalla "Canales" por cuenta con botones Conectar Instagram, Conectar Facebook y
+  Conectar TikTok (via Zernio, un perfil por cuenta).
+- FR-051 Instagram y Facebook: mensajes directos completos (el setter conversa).
+- FR-052 TikTok: Zernio solo permite responder comentarios en publico, no mensajes directos.
+  El setter no conversa por TikTok; los comentarios con palabra clave crean el contacto con
+  fuente TikTok y se le invita a seguir la conversacion por Instagram o la agenda.
+- FR-053 Cada contacto guarda su fuente (canal por el que entro) y se muestra como icono en
+  el pipeline, la lista y la ficha.
+- FR-054 Filtros por fuente en pipeline, contactos e informes; informe de llamadas agendadas
+  por fuente y por miembro del equipo.
 
 Administracion de la plataforma
 - FR-040 Rol de plataforma "superadmin" (solo Mariona), distinto de los roles dentro de una cuenta.
