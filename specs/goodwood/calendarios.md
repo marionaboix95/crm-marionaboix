@@ -29,7 +29,7 @@ Calendly, se revoca el token de Google y se borran los tokens.
 
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CALENDLY_CLIENT_ID`, `CALENDLY_CLIENT_SECRET`,
 `GHL_CLIENT_ID`, `GHL_CLIENT_SECRET`. Sin ellas el boton sale como «Muy pronto».
-Direcciones de vuelta a registrar en cada app: `<APP>/api/calendarios/<proveedor>/vuelta`.
+Direcciones de vuelta: `<APP>/api/calendarios/<proveedor>/vuelta` (GoHighLevel: `subcuenta` en vez de `ghl`, y webhook `<APP>/api/webhooks/subcuenta-citas`, porque GHL no admite «ghl» en sus URLs).
 
 ## Limites conocidos
 

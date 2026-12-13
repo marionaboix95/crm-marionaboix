@@ -10,7 +10,9 @@ const COOKIE_NONCE = "sv_cal_nonce";
 
 /** Vuelta del OAuth: comprueba el state, guarda la conexion y prepara los avisos de citas. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ proveedor: string }> }) {
-  const { proveedor } = await params;
+  const { proveedor: enUrl } = await params;
+  // «subcuenta» es el alias de GoHighLevel (no admite «ghl» en la direccion de vuelta).
+  const proveedor = enUrl === "subcuenta" ? "ghl" : enUrl;
   const volver = (q: string) => {
     const r = NextResponse.redirect(new URL(`/calendario?${q}`, request.url));
     r.cookies.delete(COOKIE_NONCE);

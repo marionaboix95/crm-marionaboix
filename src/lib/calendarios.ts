@@ -28,8 +28,14 @@ export function urlBaseApp(): string {
   return (process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
 }
 
+/**
+ * GoHighLevel no acepta direcciones de vuelta que contengan «ghl», «highlevel» ni
+ * «leadconnector» (apps de marca blanca), asi que la suya usa el alias «subcuenta».
+ */
+export const ALIAS_URL: Partial<Record<Proveedor, string>> = { ghl: "subcuenta" };
+
 export function urlVuelta(p: Proveedor): string {
-  return `${urlBaseApp()}/api/calendarios/${p}/vuelta`;
+  return `${urlBaseApp()}/api/calendarios/${ALIAS_URL[p] ?? p}/vuelta`;
 }
 
 async function pedir(url: string, init: RequestInit & { form?: Record<string, string> } = {}) {
