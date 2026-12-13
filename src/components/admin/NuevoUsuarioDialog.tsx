@@ -22,6 +22,8 @@ interface Props {
   correoActivo: boolean;
   onCerrar: () => void;
   onCreado: () => void;
+  /** Alta de otra administradora de la plataforma (sin cuenta propia, con el panel de administradora). */
+  administradora?: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ interface Props {
  * la administradora y se la pasa al usuario; caduca a los 7 dias y el usuario la cambia
  * al entrar. Si la instancia manda correos, se puede invitar por correo en su lugar.
  */
-export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }: Props) {
+export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado, administradora = false }: Props) {
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [nombreCuenta, setNombreCuenta] = useState("");
@@ -50,7 +52,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }
   async function crear(e: React.FormEvent) {
     e.preventDefault();
     setGuardando(true);
-    const r = await fetch("/api/admin/usuarios", {
+    const r = await fetch(administradora ? "/api/admin/administradoras" : "/api/admin/usuarios", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ nombre, email, nombreCuenta, clave: invitar ? "" : clave, invitar }),
@@ -62,7 +64,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }
       return;
     }
     if (body.usuarioExistente) {
-      toast.success("Ese correo ya tenia usuario: se le ha creado una cuenta nueva.");
+      toast.success(administradora ? "Ese correo ya tenia usuario: ahora es administradora con su contrasena de siempre." : "Ese correo ya tenia usuario: se le ha creado una cuenta nueva.");
       limpiar();
       onCreado();
       return;
@@ -77,7 +79,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }
   }
 
   const textoParaEnviar = creado
-    ? `Hola! Ya tienes acceso a GoodWood.\n\nEntra en ${typeof window !== "undefined" ? window.location.origin : ""}/login\nCorreo: ${creado.email}\nContrasena temporal: ${creado.clave}\n\nAl entrar te pedira crear tu propia contrasena. La temporal caduca en 7 dias.`
+    ? `Hola! Ya tienes acceso a GoodWood${administradora ? " como administradora" : ""}.\n\nEntra en ${typeof window !== "undefined" ? window.location.origin : ""}/login\nCorreo: ${creado.email}\nContrasena temporal: ${creado.clave}\n\nAl entrar te pedira crear tu propia contrasena. La temporal caduca en 7 dias.${administradora ? `\n\nEl panel de administradora esta en ${typeof window !== "undefined" ? window.location.origin : ""}/admin` : ""}`
     : "";
 
   return (
@@ -95,7 +97,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }
         {creado ? (
           <>
             <DialogHeader>
-              <DialogTitle>Usuario creado</DialogTitle>
+              <DialogTitle>{administradora ? "Administradora creada" : "Usuario creado"}</DialogTitle>
               <DialogDescription>
                 Copia este mensaje y envialo tu al usuario (WhatsApp o correo). La contrasena no se
                 vuelve a mostrar.
@@ -128,10 +130,11 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }
         ) : (
           <form onSubmit={crear} className="space-y-4">
             <DialogHeader>
-              <DialogTitle>Nuevo usuario</DialogTitle>
+              <DialogTitle>{administradora ? "Nueva administradora" : "Nuevo usuario"}</DialogTitle>
               <DialogDescription>
-                Se crea su usuario y su propio panel (vacio, con la IA apagada). Al entrar por primera
-                vez tendra que cambiar la contrasena.
+                {administradora
+                  ? "Tendra acceso a todo: tu panel como Administrador, este panel de administradora y ver por dentro cualquier cuenta de cliente en solo lectura. Al entrar por primera vez tendra que cambiar la contrasena."
+                  : "Se crea su usuario y su propio panel (vacio, con la IA apagada). Al entrar por primera vez tendra que cambiar la contrasena."}
               </DialogDescription>
             </DialogHeader>
 
@@ -150,7 +153,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }
                 required
               />
             </div>
-            <div className="space-y-1.5">
+            {!administradora && (<div className="space-y-1.5">
               <Label htmlFor="nu-cuenta">Nombre de su cuenta (opcional)</Label>
               <Input
                 id="nu-cuenta"
@@ -158,7 +161,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }
                 value={nombreCuenta}
                 onChange={(e) => setNombreCuenta(e.target.value)}
               />
-            </div>
+            </div>)}
 
             {correoActivo && (
               <label className="flex items-center gap-2 text-sm">
@@ -196,7 +199,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado }
 
             <DialogFooter>
               <Button type="submit" disabled={guardando} className="cursor-pointer">
-                {guardando ? "Creando..." : "Crear usuario"}
+                {guardando ? "Creando..." : administradora ? "Crear administradora" : "Crear usuario"}
               </Button>
             </DialogFooter>
           </form>

@@ -41,7 +41,7 @@ export default async function ConversationPage({ params }: Props) {
     : member.role === "admin";
   if (!accesible) notFound();
 
-  await markConversationAsRead(conversationId, member.tenantId);
+  if (!member.soloLectura) await markConversationAsRead(conversationId, member.tenantId);
 
   const [conversations, contactThreads] = await Promise.all([
     listConversations(member.tenantId, { ownerId: visibleOwnerId(member) }),

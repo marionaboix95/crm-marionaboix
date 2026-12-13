@@ -14,6 +14,7 @@ export const dynamic = "force-dynamic";
  *   { activo }            activar o desactivar (no puede entrar en ninguna cuenta)
  *   { plan }              plan de las cuentas de las que es propietaria
  *   { claveTemporal }     nueva contrasena temporal (7 dias, cambio obligatorio)
+ *   { esSuperadmin }      dar o quitar el acceso de administradora de la plataforma
  * La superadmin no se puede desactivar a si misma.
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +29,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     activo?: unknown;
     plan?: unknown;
     claveTemporal?: unknown;
+    esSuperadmin?: unknown;
   } | null;
+
+  if (typeof body?.esSuperadmin === "boolean") {
+    if (id === auth.usuario.id && !body.esSuperadmin) {
+      return NextResponse.json({ error: "No puedes quitarte a ti misma el acceso de administradora." }, { status: 400 });
+    }
+    await db.update(teamMembers).set({ esSuperadmin: body.esSuperadmin, updatedAt: new Date() }).where(eq(teamMembers.id, id));
+  }
 
   if (typeof body?.activo === "boolean") {
     if (id === auth.usuario.id && !body.activo) {

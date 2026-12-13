@@ -36,7 +36,14 @@ export interface TeamMember {
   /** Superadmin de la plataforma: puede abrir el panel de administradora. */
   esSuperadmin: boolean;
   debeCambiarClave: boolean;
+  /** No puede cambiar nada en esta cuenta (rol lectura, o una administradora mirando por dentro). */
+  soloLectura: boolean;
+  /** Administradora de la plataforma viendo una cuenta que no es suya (solo lectura). */
+  vistaAdministradora: boolean;
 }
+
+/** Rol interno para una administradora que mira una cuenta ajena: ve todo, no cambia nada. */
+const ROL_VISTA = "vista_administradora";
 
 /** Cookie con la cuenta activa. Se valida contra tenant_members en cada peticion. */
 export const COOKIE_CUENTA = "gw_cuenta";
@@ -53,17 +60,21 @@ function toMember(
   row: typeof teamMembers.$inferSelect,
   cuenta: { tenantId: string; role: string }
 ): TeamMember {
-  const rc = rolCuenta(cuenta.role);
+  const vista = cuenta.role === ROL_VISTA;
+  const rc = vista ? "lectura" : rolCuenta(cuenta.role);
   return {
     id: row.id,
     email: row.email,
     name: row.name,
-    role: rc === "propietaria" || rc === "administrador" ? "admin" : "asesor",
+    // La vista de administradora ve todo como una admin (sin filtro por asignacion), pero en solo lectura.
+    role: vista || rc === "propietaria" || rc === "administrador" ? "admin" : "asesor",
     active: row.active,
     tenantId: cuenta.tenantId,
     rolCuenta: rc,
     esSuperadmin: row.esSuperadmin,
     debeCambiarClave: row.debeCambiarClave,
+    soloLectura: rc === "lectura",
+    vistaAdministradora: vista,
   };
 }
 
@@ -95,16 +106,23 @@ export async function cuentasDeUsuario(userId: string): Promise<CuentaDeUsuario[
  * la que es propietaria; si no, la primera a la que pertenece. null = ninguna.
  */
 async function resolverCuenta(
-  userId: string
+  userId: string,
+  esSuperadmin = false
 ): Promise<{ tenantId: string; role: string } | null> {
   const lista = await cuentasDeUsuario(userId);
-  if (lista.length === 0) return null;
   let pedida: string | undefined;
   try {
     pedida = (await cookies()).get(COOKIE_CUENTA)?.value;
   } catch {
     pedida = undefined; // fuera de una peticion (no deberia pasar aca)
   }
+  // Administradora de la plataforma mirando una cuenta ajena: solo lectura, y solo si existe y esta activa.
+  if (esSuperadmin && pedida && UUID.test(pedida) && !lista.some((c) => c.tenantId === pedida)) {
+    const [t] = await db.select({ id: tenants.id }).from(tenants)
+      .where(and(eq(tenants.id, pedida), eq(tenants.status, "activa"))).limit(1);
+    if (t) return { tenantId: t.id, role: ROL_VISTA };
+  }
+  if (lista.length === 0) return null;
   const elegida =
     (pedida && UUID.test(pedida) && lista.find((c) => c.tenantId === pedida)) ||
     lista.find((c) => c.role === "propietaria") ||
@@ -131,7 +149,7 @@ export async function getCurrentMember(): Promise<TeamMember | null> {
       .where(eq(teamMembers.id, ID_MIEMBRO_LOCAL))
       .limit(1);
     if (!row) return null;
-    const cuenta = await resolverCuenta(row.id);
+    const cuenta = await resolverCuenta(row.id, row.esSuperadmin && !row.debeCambiarClave);
     return cuenta ? toMember(row, cuenta) : null;
   }
 
@@ -150,7 +168,7 @@ export async function getCurrentMember(): Promise<TeamMember | null> {
   if (!row || !row.active) return null;
   // Con contrasena temporal no se entra a nada hasta cambiarla (/cambiar-clave).
   if (row.debeCambiarClave) return null;
-  const cuenta = await resolverCuenta(row.id);
+  const cuenta = await resolverCuenta(row.id, row.esSuperadmin && !row.debeCambiarClave);
   if (!cuenta) return null;
   await marcarAcceso(row);
   return toMember(row, cuenta);

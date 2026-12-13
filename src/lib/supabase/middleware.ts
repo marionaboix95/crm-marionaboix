@@ -22,12 +22,17 @@ const PUBLIC_API_PREFIXES = [
 ];
 
 export async function updateSession(request: NextRequest) {
+  // Metodo real de la peticion para la regla de solo lectura (src/lib/api-auth.ts).
+  // Se sobrescribe siempre: lo que mande el navegador en esta cabecera no cuenta.
+  const cabeceras = new Headers(request.headers);
+  cabeceras.set("x-gw-metodo", request.method);
+  const siguiente = () => NextResponse.next({ request: { headers: cabeceras } });
   // Modo local: no hay servidor de autenticacion al que preguntarle. Sin esta salida,
   // `createServerClient` recibe undefined y TODA peticion muere antes de renderizar;
   // eso es lo que hacia que el CRM no abriera sin un proyecto de Supabase.
-  if (modoLocal()) return NextResponse.next({ request });
+  if (modoLocal()) return siguiente();
 
-  let supabaseResponse = NextResponse.next({ request });
+  let supabaseResponse = siguiente();
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -42,7 +47,7 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value),
           );
-          supabaseResponse = NextResponse.next({ request });
+          supabaseResponse = siguiente();
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options),
           );

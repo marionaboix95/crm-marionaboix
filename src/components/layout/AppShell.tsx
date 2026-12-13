@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { AvisoPago } from "@/components/layout/AvisoPago";
+import { AvisoVista } from "@/components/layout/AvisoVista";
 import Image from "next/image";
 import { marca } from "@/lib/config";
 import { etiquetaVersion } from "@/lib/version";
@@ -92,6 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex-1 flex flex-col min-h-screen min-w-0">
         <Header />
+        <AvisoVista />
         <AvisoPago />
         <main className="flex-1 overflow-y-auto overflow-x-hidden">
           <div className="mx-auto max-w-[1480px] px-4 py-6 md:px-8 md:py-8 lg:px-10 lg:py-10 min-w-0">

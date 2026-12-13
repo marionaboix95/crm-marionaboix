@@ -1,5 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { getCurrentMember, getUsuarioSesion, type TeamMember } from "@/lib/team";
 import type { teamMembers } from "@/db/schema";
 
@@ -23,6 +24,24 @@ export async function requireMember(): Promise<Guard> {
         { status: 403 }
       ),
     };
+  }
+  // Solo lectura: se puede mirar todo, pero nada que cambie datos. El metodo lo pone el
+  // middleware en x-gw-metodo (lo sobrescribe siempre); si falta, se trata como escritura.
+  if (member.soloLectura) {
+    let metodo = "";
+    try {
+      metodo = (await headers()).get("x-gw-metodo") ?? "";
+    } catch {
+      metodo = "";
+    }
+    if (metodo !== "GET" && metodo !== "HEAD") {
+      return {
+        response: NextResponse.json(
+          { error: member.vistaAdministradora ? "Estas viendo esta cuenta en modo solo lectura." : "Tu acceso a esta cuenta es de solo lectura." },
+          { status: 403 }
+        ),
+      };
+    }
   }
   return { member };
 }

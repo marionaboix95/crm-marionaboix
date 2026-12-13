@@ -8,7 +8,9 @@ import {
   AtSign,
   CreditCard,
   Gift,
+  Eye,
   KeyRound,
+  ShieldCheck,
   Sparkles,
   UserCheck,
   UserPlus,
@@ -112,6 +114,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[] | null>(null);
   const [correoActivo, setCorreoActivo] = useState(false);
   const [nuevo, setNuevo] = useState(false);
+  const [nuevaAdmin, setNuevaAdmin] = useState(false);
   const [claveDe, setClaveDe] = useState<UsuarioAdmin | null>(null);
   const [planDe, setPlanDe] = useState<CuentaAdmin | null>(null);
 
@@ -130,6 +133,29 @@ export function PanelAdministradora({ miId }: { miId: string }) {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  async function verPorDentro(c: CuentaAdmin) {
+    const r = await fetch("/api/admin/ver-cuenta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tenantId: c.tenantId }),
+    });
+    if (!r.ok) return toast.error("No se pudo abrir la cuenta");
+    window.location.assign("/pipeline");
+  }
+
+  async function cambiarAdministradora(u: UsuarioAdmin) {
+    if (u.esSuperadmin && !window.confirm(`¿Quitar a ${u.nombre || u.email} el acceso de administradora?`)) return;
+    const r = await fetch(`/api/admin/usuarios/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ esSuperadmin: !u.esSuperadmin }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return toast.error(body.error ?? "No se pudo cambiar");
+    toast.success(u.esSuperadmin ? "Ya no es administradora" : "Ahora es administradora");
+    void cargar();
+  }
 
   async function cambiarActivo(u: UsuarioAdmin) {
     const r = await fetch(`/api/admin/usuarios/${u.id}`, {
@@ -163,6 +189,10 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         <Button onClick={() => setNuevo(true)} className="cursor-pointer">
           <UserPlus className="h-4 w-4 mr-1.5" />
           Nuevo usuario
+        </Button>
+        <Button variant="outline" onClick={() => setNuevaAdmin(true)} className="cursor-pointer">
+          <ShieldCheck className="h-4 w-4 mr-1.5" />
+          Nueva administradora
         </Button>
         <Button variant="outline" nativeButton={false} render={<Link href="/" />}>
           <ArrowRightLeft className="h-4 w-4 mr-1.5" />
@@ -259,11 +289,18 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                         IA este mes: {c.mensajesIaMes.toLocaleString("es")}
                         {c.limiteMes === null ? "" : ` / ${c.limiteMes.toLocaleString("es")}`} · ~{c.costeEstimadoMes.toLocaleString("es", { style: "currency", currency: "EUR" })}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => verPorDentro(c)}
+                        className="ml-auto inline-flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 font-medium cursor-pointer hover:bg-muted"
+                      >
+                        <Eye className="h-3 w-3" /> Ver por dentro
+                      </button>
                       {c.plan !== "interno" && (
                         <button
                           type="button"
                           onClick={() => setPlanDe(c)}
-                          className="ml-auto rounded-md border bg-background px-2 py-0.5 font-medium cursor-pointer hover:bg-muted"
+                          className="rounded-md border bg-background px-2 py-0.5 font-medium cursor-pointer hover:bg-muted"
                         >
                           Cambiar plan
                         </button>
@@ -275,7 +312,11 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[11px] text-muted-foreground">Ultimo acceso: {hace(u.ultimoAcceso)}</p>
                   {u.id !== miId && (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={() => cambiarAdministradora(u)} className="cursor-pointer">
+                        <ShieldCheck className="h-3.5 w-3.5 mr-1" />
+                        {u.esSuperadmin ? "Quitar administradora" : "Hacer administradora"}
+                      </Button>
                       <Button size="sm" variant="outline" onClick={() => setClaveDe(u)} className="cursor-pointer">
                         <KeyRound className="h-3.5 w-3.5 mr-1" />
                         Clave temporal
@@ -303,8 +344,9 @@ export function PanelAdministradora({ miId }: { miId: string }) {
       )}
 
       <p className="text-xs text-muted-foreground max-w-2xl">
-        Desde aqui solo ves datos de gestion (usuarios, planes, canales y cuantos contactos tiene
-        cada cuenta). Las conversaciones y contactos de cada cliente son suyos y no se ven en este panel.
+        Aqui ves los datos de gestion (usuarios, planes, canales y uso). Con «Ver por dentro» entras
+        en una cuenta en solo lectura, para dar soporte: puedes mirarlo todo, pero no cambiar ni enviar
+        nada. Las conversaciones y contactos de cada cliente son suyos: entra solo cuando haga falta.
       </p>
 
       <NuevoUsuarioDialog
@@ -313,6 +355,16 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         onCerrar={() => setNuevo(false)}
         onCreado={() => {
           setNuevo(false);
+          void cargar();
+        }}
+      />
+      <NuevoUsuarioDialog
+        administradora
+        abierto={nuevaAdmin}
+        correoActivo={correoActivo}
+        onCerrar={() => setNuevaAdmin(false)}
+        onCreado={() => {
+          setNuevaAdmin(false);
           void cargar();
         }}
       />

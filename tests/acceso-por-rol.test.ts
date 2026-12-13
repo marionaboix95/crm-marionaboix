@@ -25,6 +25,8 @@ function miembro(role: "admin" | "asesor", tenantId = CUENTA_A): TeamMember {
     rolCuenta: role === "admin" ? "administrador" : "equipo",
     esSuperadmin: false,
     debeCambiarClave: false,
+    soloLectura: false,
+    vistaAdministradora: false,
   };
 }
 
