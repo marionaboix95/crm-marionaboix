@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { administradoraVerificada } from "@/lib/dos-pasos";
 import { getUsuarioSesion } from "@/lib/team";
 import { PanelAdministradora } from "@/components/admin/PanelAdministradora";
 
@@ -11,5 +12,7 @@ export const metadata = { title: "Panel de administradora" };
 export default async function AdminPage() {
   const usuario = await getUsuarioSesion();
   if (!usuario || !usuario.esSuperadmin || usuario.debeCambiarClave) notFound();
+  // Obligatoria para las administradoras: sin ella, primero la activan.
+  if (!(await administradoraVerificada())) redirect("/settings/seguridad?obligatorio=1");
   return <PanelAdministradora miId={usuario.id} />;
 }

@@ -13,6 +13,7 @@ import {
   MessageSquare,
   Users,
   Workflow,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { NotificationToggle } from "@/components/shared/NotificationToggle";
@@ -41,6 +42,18 @@ export default function SettingsPage() {
         title="Configuracion"
         subtitle="Canales, equipo, agente y notificaciones"
       />
+
+      <Link
+        href="/settings/seguridad"
+        className="mb-6 flex items-center gap-3 rounded-xl border bg-card p-4 text-sm shadow-sm hover:bg-muted/50"
+      >
+        <ShieldCheck className="h-5 w-5 text-primary" />
+        <span className="flex-1">
+          <span className="font-medium">Seguridad de tu cuenta</span>
+          <span className="block text-muted-foreground">Activa la verificación en dos pasos con una app de tu móvil.</span>
+        </span>
+        <span className="text-primary">Abrir</span>
+      </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Pipeline stages */}

@@ -169,6 +169,10 @@ export function UserMenu() {
           <Settings className="h-4 w-4" />
           Configuracion
         </DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/settings/seguridad" />}>
+          <ShieldCheck className="h-4 w-4" />
+          Seguridad
+        </DropdownMenuItem>
         {/* En modo local no hay sesion: el boton no tendria a donde ir y dejaria la
             pantalla en blanco. */}
         {!leerConfigPublica().modoLocal && (

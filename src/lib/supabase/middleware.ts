@@ -75,6 +75,21 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Verificacion en dos pasos: quien la tiene activada pone el codigo antes de entrar.
+  if (user && !isPublicPath && !isPublicApi) {
+    const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (nivel && nivel.nextLevel === "aal2" && nivel.currentLevel !== "aal2") {
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "Falta el codigo de verificacion" }, { status: 401 });
+      }
+      const url = request.nextUrl.clone();
+      url.pathname = "/auth/verificar";
+      url.search = "";
+      url.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(url);
+    }
+  }
+
   if (user && (pathname === "/login" || pathname === "/signup")) {
     const url = request.nextUrl.clone();
     url.pathname = "/";

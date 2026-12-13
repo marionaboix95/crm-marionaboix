@@ -117,7 +117,8 @@ async function resolverCuenta(
     pedida = undefined; // fuera de una peticion (no deberia pasar aca)
   }
   // Administradora de la plataforma mirando una cuenta ajena: solo lectura, y solo si existe y esta activa.
-  if (esSuperadmin && pedida && UUID.test(pedida) && !lista.some((c) => c.tenantId === pedida)) {
+  if (esSuperadmin && pedida && UUID.test(pedida) && !lista.some((c) => c.tenantId === pedida)
+      && (await (await import("@/lib/dos-pasos")).administradoraVerificada())) {
     const [t] = await db.select({ id: tenants.id }).from(tenants)
       .where(and(eq(tenants.id, pedida), eq(tenants.status, "activa"))).limit(1);
     if (t) return { tenantId: t.id, role: ROL_VISTA };

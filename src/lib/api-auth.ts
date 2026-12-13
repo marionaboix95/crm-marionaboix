@@ -71,5 +71,14 @@ export async function requireSuperadmin(): Promise<
   if (!usuario || !usuario.esSuperadmin || usuario.debeCambiarClave) {
     return { response: NextResponse.json({ error: "No encontrado" }, { status: 404 }) };
   }
+  const { administradoraVerificada } = await import("@/lib/dos-pasos");
+  if (!(await administradoraVerificada())) {
+    return {
+      response: NextResponse.json(
+        { error: "Activa la verificacion en dos pasos para usar el panel de administradora.", dosPasos: true },
+        { status: 403 }
+      ),
+    };
+  }
   return { usuario };
 }
