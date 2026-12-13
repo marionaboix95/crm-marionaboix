@@ -362,6 +362,20 @@ function suscripcionDeFactura(factura: Stripe.Invoice): string | null {
   return typeof sub === "string" ? sub : sub?.id ?? null;
 }
 
+/** true si alguna linea de la factura es del acompanamiento (por los metadatos del precio). */
+export function facturaDeAcompanamiento(factura: Pick<Stripe.Invoice, "lines">): boolean {
+  const lineas = (factura.lines?.data ?? []) as unknown as Array<{
+    price?: { metadata?: Stripe.Metadata } | null;
+    pricing?: { price_details?: { price?: string | { metadata?: Stripe.Metadata } } } | null;
+    metadata?: Stripe.Metadata;
+  }>;
+  return lineas.some((l) => {
+    const p = l.pricing?.price_details?.price;
+    const metaPrecio = l.price?.metadata ?? (typeof p === "object" ? p?.metadata : undefined);
+    return metaPrecio?.plan === "acompanamiento" || l.metadata?.tipo === "acompanamiento";
+  });
+}
+
 /**
  * Cuenta cuyo PLAN cobra esta factura. Las facturas del acompanamiento no cambian el
  * estado de pago del plan (devuelve null para ellas).
@@ -370,14 +384,17 @@ async function cuentaDeFacturaDelPlan(factura: Stripe.Invoice): Promise<string |
   const customer = typeof factura.customer === "string" ? factura.customer : factura.customer?.id;
   const tenantId = await cuentaDeCliente(customer);
   if (!tenantId) return null;
+  if (facturaDeAcompanamiento(factura)) return null;
   const sub = suscripcionDeFactura(factura);
   if (sub) {
     const [c] = await db
-      .select({ acomp: tenants.stripeAcompanamientoId })
+      .select({ acomp: tenants.stripeAcompanamientoId, plan: tenants.stripeSubscriptionId })
       .from(tenants)
       .where(eq(tenants.id, tenantId))
       .limit(1);
     if (c?.acomp && c.acomp === sub) return null;
+    // Una suscripcion que no es la del plan (y ya conocemos la del plan) no toca su estado.
+    if (c?.plan && c.plan !== sub) return null;
   }
   return tenantId;
 }

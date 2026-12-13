@@ -29,8 +29,9 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - [ ] Poner la app en app.<dominio> en vez de marionaboix.vercel.app.
 
 ## Cobros (Stripe) — lo que falta para cobrar (la parte de la app ya esta hecha)
-- [ ] (Mariona) Decidir precios finales de las 6 opciones (Basico/Pro/Premium x Por tu cuenta / Con
-      acompanamiento) y si se mantiene la prueba de 7 dias. Se cambian en config/planes.ts.
+- [ ] (Mariona) Decidir precios finales: planes para usar por su cuenta (propuesta 97/247/597 €/mes) y el
+      servicio aparte de acompanamiento y entrenamiento de la IA (propuesta 1.500 € de alta + 697 €/mes,
+      minimo 3 meses), y si se mantiene la prueba de 7 dias. Se cambian en config/planes.ts.
 - [ ] (Mariona) Cuenta de Stripe a nombre de la sociedad que factura (MAKTUB STAR LLC u otra), verificada.
 - [ ] (Mariona) Pegar en Vercel STRIPE_SECRET_KEY (primero la de prueba sk_test_ para ensayar) y volver a desplegar.
 - [ ] Panel de administradora > "Sincronizar precios" y "Crear aviso de pagos" (lo hace Claude).

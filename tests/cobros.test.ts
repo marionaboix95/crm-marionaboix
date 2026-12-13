@@ -60,3 +60,14 @@ describe("acompanamiento aparte", () => {
     expect(esDeAcompanamiento({ metadata: { tipo: "plan" }, items: plan })).toBe(false);
   });
 });
+
+import { facturaDeAcompanamiento } from "@/lib/stripe";
+
+describe("cobros: facturas del acompanamiento", () => {
+  it("reconoce una factura del acompanamiento por el precio", () => {
+    const f = { lines: { data: [{ price: { metadata: { plan: "acompanamiento", tipo: "mensual" } } }] } };
+    expect(facturaDeAcompanamiento(f as never)).toBe(true);
+    const g = { lines: { data: [{ price: { metadata: { plan: "pro" } } }] } };
+    expect(facturaDeAcompanamiento(g as never)).toBe(false);
+  });
+});
