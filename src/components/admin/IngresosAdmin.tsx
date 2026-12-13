@@ -47,7 +47,7 @@ function moverMes(mes: string, d: number) {
   return `${f.getUTCFullYear()}-${String(f.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/** «Dinero»: de donde sale cada euro, recompras y como usa cada cliente su plan. */
+/** «Ventas»: de donde sale cada euro, recompras y como usa cada cliente su plan. */
 export function IngresosAdmin() {
   const [mes, setMes] = useState<string | null>(null);
   const [datos, setDatos] = useState<Informe | null>(null);
@@ -74,8 +74,8 @@ export function IngresosAdmin() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-semibold text-lg">Dinero</h2>
-          <p className="text-sm text-muted-foreground">De dónde sale cada euro y cómo usa cada cliente lo que paga.</p>
+          <h2 className="font-semibold text-lg">Ventas</h2>
+          <p className="text-sm text-muted-foreground">Lo que has vendido, de dónde sale cada euro y cómo usa cada cliente lo que paga.</p>
         </div>
         <div className="flex items-center gap-1">
           <Button size="icon" variant="ghost" className="cursor-pointer" aria-label="Mes anterior" onClick={() => mes && cargar(moverMes(mes, -1))}>
@@ -89,7 +89,7 @@ export function IngresosAdmin() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tarjeta icono={CreditCard} titulo="Cobrado este mes" valor={eur(r.cobradoMes)} nota="Lo que ha entrado de verdad en Stripe" />
+        <Tarjeta icono={CreditCard} titulo="Ventas del mes" valor={eur(r.cobradoMes)} nota="Lo que ha entrado de verdad en Stripe" />
         <Tarjeta icono={TrendingUp} titulo="Cuota mensual (MRR)" valor={eur(r.mrr)} nota="Suma de lo que pagan cada mes los clientes al día" />
         <Tarjeta icono={Repeat} titulo="Recompras del mes" valor={eur(r.recomprasMes)} nota={`${r.vecesRecompra} ${r.vecesRecompra === 1 ? "compra" : "compras"} además del plan`} />
         <Tarjeta icono={Users} titulo="Clientes de pago" valor={String(r.clientesPago)} nota={`${r.enPrueba} en prueba · ${r.cuentasExtra} cuentas extra`} />
@@ -97,16 +97,16 @@ export function IngresosAdmin() {
 
       {sinCobros && (
         <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
-          Todavía no hay cobros. Cuando Stripe esté activo, cada pago aparece aquí solo: el plan, las cuentas extra, las
+          Todavía no hay ventas. Cuando Stripe esté activo, cada pago aparece aquí solo: el plan, las cuentas extra, las
           respuestas extra y los análisis, cada uno en su sitio.
         </p>
       )}
 
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="rounded-2xl border bg-card p-4 shadow-sm space-y-3">
-          <p className="text-sm font-medium">De dónde sale el dinero · {nombreMes(datos.mes).toLowerCase()}</p>
+          <p className="text-sm font-medium">Ventas por producto · {nombreMes(datos.mes).toLowerCase()}</p>
           {r.porTipo.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Sin cobros este mes.</p>
+            <p className="text-sm text-muted-foreground">Sin ventas este mes.</p>
           ) : (
             r.porTipo.map((t) => {
               const pct = r.cobradoMes > 0 ? Math.round((t.importe / r.cobradoMes) * 100) : 0;
@@ -128,7 +128,7 @@ export function IngresosAdmin() {
         </div>
 
         <div className="rounded-2xl border bg-card p-4 shadow-sm space-y-3">
-          <p className="text-sm font-medium">Cobrado en los últimos 6 meses</p>
+          <p className="text-sm font-medium">Ventas de los últimos 6 meses</p>
           <div className="flex h-32 items-end gap-2">
             {datos.serie.map((s) => (
               <div key={s.mes} className="flex flex-1 flex-col items-center gap-1">
@@ -145,7 +145,7 @@ export function IngresosAdmin() {
 
       {!sinCobros && (
         <div className="rounded-2xl border bg-card p-4 shadow-sm">
-          <p className="text-sm font-medium mb-2">Últimos cobros</p>
+          <p className="text-sm font-medium mb-2">Últimas ventas</p>
           <ul className="divide-y text-sm">
             {datos.ultimosCobros.map((c, i) => (
               <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2">
