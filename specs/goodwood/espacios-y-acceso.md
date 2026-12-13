@@ -1,0 +1,93 @@
+# Spec: espacios (varias cuentas de Instagram) y acceso seguro
+
+**Carril**: completo (toca el modelo de datos, la autenticacion y el nucleo)
+**Estado**: borrador
+**Fecha**: 2026-12-13
+**Escrita antes del codigo**: si (salvo F1-a, boton de mostrar contrasena, ya hecho)
+
+## Problema
+
+Hoy el CRM es de una sola cuenta: un Instagram, un pipeline, un cerebro. Mariona quiere
+que en la misma app cada persona entre con su usuario y vea solo los espacios a los que
+tiene acceso, que cada espacio tenga su Instagram, su pipeline y su cerebro, y que una
+persona pueda tener acceso a varios espacios (por ejemplo Marta en "Mariona Boix" y en
+"Social Growth"). Es tambien la base para venderlo como SaaS.
+
+## Decisiones de la duena
+
+- D1 Cada cuenta de Instagram es un espacio. Un espacio tiene su Instagram conectado, su
+  pipeline, sus contactos, su cerebro (instrucciones, documentos, memoria) y su interruptor
+  de IA. Social Growth no tiene la rama de "llamada con Mariona".
+- D2 Las personas entran con correo y contrasena, con verificacion en dos pasos y boton de
+  mostrar contrasena. Se pueden guardar en el gestor de contrasenas y desbloquear con la cara.
+- D3 Mariona es la duena: entra en todos sus espacios y controla todos los cerebros. Nadie
+  entra en un espacio si no le han invitado.
+- D4 Una persona puede tener acceso a varios espacios y cambia entre ellos desde la app.
+
+## Escenarios
+
+1. **Entrar** — Marta abre la app, escribe correo y contrasena (o la rellena el llavero con
+   Face ID), introduce el codigo de 6 cifras de su app de autenticacion y entra.
+2. **Cambiar de espacio** — arriba elige "Mariona Boix" o "Social Growth"; inicio, pipeline,
+   mensajes, contactos, calendario, informes y cerebro pasan a ser los de ese espacio.
+3. **Crear espacio** — la duena pulsa "Nuevo espacio", le pone nombre y pulsa
+   "Conectar Instagram": se abre el inicio de sesion de Instagram y vuelve conectado.
+4. **Invitar** — la duena invita a Marta por correo a un espacio con un rol. Marta recibe el
+   enlace, define su contrasena y activa la verificacion en dos pasos.
+5. **Cerebro propio** — en cada espacio, quien tenga permiso edita su cerebro; el setter de
+   ese espacio solo lee el suyo.
+6. **Sin acceso** — alguien sin invitacion a un espacio no lo ve en la lista y cualquier
+   peticion a sus datos responde 404.
+
+## Requisitos
+
+Acceso
+- FR-001 Inicio de sesion con correo y contrasena; contrasenas nuevas de 12 caracteres o mas.
+- FR-002 Boton de mostrar/ocultar contrasena en todos los campos de contrasena. HECHO.
+- FR-003 Campos con autocomplete correcto (email, current-password, new-password) para que
+  el llavero de iCloud (Face ID), Google o 1Password los ofrezcan y guarden. HECHO.
+- FR-004 Verificacion en dos pasos con codigo (TOTP, Supabase MFA). Obligatoria para
+  propietarias y administradores; la app exige nivel AAL2 antes de mostrar datos.
+- FR-005 Llaves de acceso (passkeys / Face ID sin contrasena) cuando Supabase las saque de
+  fase experimental; hasta entonces, Face ID via el gestor de contrasenas.
+- FR-006 Registro publico cerrado: solo se entra por invitacion. HECHO en el proveedor.
+- FR-007 Limite de intentos de inicio de sesion (el del proveedor) y cierre de sesion en
+  todos los dispositivos desde Ajustes.
+
+Espacios
+- FR-010 Tabla de espacios (la actual `tenants`) y tabla de miembros por espacio
+  (usuario, espacio, rol: propietaria | administrador | equipo | solo lectura).
+- FR-011 Todas las tablas de negocio con `tenant_id` obligatorio; toda consulta del servidor
+  filtra por el espacio activo y comprueba que el usuario es miembro.
+- FR-012 RLS por pertenencia al espacio en todas las tablas (red de seguridad de la API publica).
+- FR-013 Espacio activo en una cookie firmada; el servidor la valida en cada peticion.
+- FR-014 Pipeline, agente, cerebro, plantillas y automatizaciones por espacio.
+- FR-015 Cerebro guardado en la base por espacio, con historial de versiones y boton de
+  restaurar (sustituye a `config/cerebro.ts`).
+- FR-016 Conexion de Instagram por espacio con un perfil de Zernio por espacio; el webhook
+  identifica el espacio por la cuenta conectada.
+- FR-017 Registro de actividad (quien entro, quien cambio el cerebro, quien activo la IA).
+
+Panel
+- FR-020 El panel GoodWood (inicio, pipeline, mensajes, contactos, calendario, informes,
+  cerebro, integraciones) vive dentro de la app y respeta el espacio activo.
+
+Venta (mas adelante)
+- FR-030 Alta de clientes, prueba y suscripcion (Stripe). Vercel en plan de pago.
+- FR-031 Condiciones de uso, politica de privacidad de la app y acuerdo de encargo del
+  tratamiento con cada cliente. Aviso de IA activado por defecto.
+
+## Fases
+
+1. F1 Acceso: mostrar contrasena (hecho), contrasenas de 12+, verificacion en dos pasos
+   obligatoria para admins, cerrar sesion en todos los dispositivos.
+2. F2 Espacios: miembros por espacio, tenant_id obligatorio, RLS por espacio, selector.
+3. F3 Por espacio: cerebro en base con historial, Instagram por espacio, agente por espacio.
+4. F4 Panel dentro de la app.
+5. F5 Venta: cobros, legal, pruebas de seguridad externas.
+
+## Riesgos
+
+- F2 toca casi todas las consultas: hay que cubrirla con tests de aislamiento (un usuario
+  de un espacio nunca ve datos de otro) antes de usarla con datos reales.
+- Mientras no exista F2, cada cuenta va en su propia instalacion (aislamiento total).

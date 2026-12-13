@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { CampoClave } from "@/components/auth/CampoClave";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
@@ -158,9 +158,9 @@ export function FormDefinirClave() {
       )}
       <div className="space-y-1.5">
         <Label htmlFor="clave">Tu contrasena</Label>
-        <Input
+        <CampoClave
           id="clave"
-          type="password"
+          
           value={clave}
           onChange={(e) => setClave(e.target.value)}
           placeholder={"Minimo " + MINIMO + " caracteres"}
@@ -172,9 +172,9 @@ export function FormDefinirClave() {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="repetida">Repetila</Label>
-        <Input
+        <CampoClave
           id="repetida"
-          type="password"
+          
           value={repetida}
           onChange={(e) => setRepetida(e.target.value)}
           placeholder="La misma"

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { signIn, signUp } from "@/app/login/actions";
 import { BotonProveedor } from "@/components/auth/BotonProveedor";
+import { CampoClave } from "@/components/auth/CampoClave";
 import { leerConfigPublica } from "@/lib/config-publica";
 
 type Mode = "login" | "signup";
@@ -98,10 +99,9 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
               </Link>
             )}
           </div>
-          <Input
+          <CampoClave
             id="password"
             name="password"
-            type="password"
             placeholder={isSignup ? "Minimo 6 caracteres" : "Tu contrasena"}
             autoComplete={isSignup ? "new-password" : "current-password"}
             required
