@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { db } from "@/db";
 import { billingEventos, billingPrecios, tenants } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
-import { ACOMPANAMIENTO, DIAS_PRUEBA, PLANES_CATALOGO, RECARGA_ANALISIS, precioAnual, type Periodo } from "../../config/planes";
+import { ACOMPANAMIENTO, DIAS_PRUEBA, MONTAJE_EXPRESS, PLANES_CATALOGO, RECARGA_ANALISIS, RECARGA_RESPUESTAS, precioAnual, type Periodo } from "../../config/planes";
 
 /**
  * Cobros con Stripe Billing (como SetSmart, ManyChat o CloseBot):
@@ -240,6 +240,96 @@ export async function crearCheckout(input: {
   });
   if (!sesion.url) return { error: "Stripe no devolvio la pagina de pago" };
   return { url: sesion.url };
+}
+
+/** Linea de pago unico del montaje express (se puede sumar al checkout de un plan). */
+export function lineaMontaje(): Stripe.Checkout.SessionCreateParams.LineItem {
+  return {
+    quantity: 1,
+    price_data: {
+      currency: "eur",
+      unit_amount: MONTAJE_EXPRESS.precio * 100,
+      tax_behavior: "exclusive",
+      product_data: { name: `GoodWood · ${MONTAJE_EXPRESS.nombre}`, description: MONTAJE_EXPRESS.descripcion },
+    },
+  };
+}
+
+/** Montaje express desde el panel: pago unico. */
+export async function crearCheckoutMontaje(input: { tenantId: string; email: string; origen: string }): Promise<{ url: string } | { error: string }> {
+  const customer = await clienteStripeDe(input.tenantId, input.email);
+  const base = urlApp(input.origen);
+  const sesion = await stripe().checkout.sessions.create({
+    mode: "payment",
+    customer,
+    line_items: [lineaMontaje()],
+    client_reference_id: input.tenantId,
+    tax_id_collection: { enabled: true, required: "if_supported" },
+    customer_update: { name: "auto", address: "auto" },
+    invoice_creation: { enabled: true, invoice_data: { footer: PIE_FACTURA } },
+    metadata: { tenantId: input.tenantId, tipo: "montaje" },
+    success_url: `${base}/plan?montaje=ok`,
+    cancel_url: `${base}/plan`,
+  });
+  return sesion.url ? { url: sesion.url } : { error: "Stripe no devolvio la pagina de pago" };
+}
+
+/** 1.000 respuestas extra para este mes, compradas a mano: pago unico. */
+export async function crearCheckoutRespuestas(input: { tenantId: string; email: string; origen: string }): Promise<{ url: string } | { error: string }> {
+  const customer = await clienteStripeDe(input.tenantId, input.email);
+  const base = urlApp(input.origen);
+  const sesion = await stripe().checkout.sessions.create({
+    mode: "payment",
+    customer,
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "eur",
+          unit_amount: RECARGA_RESPUESTAS.precio * 100,
+          tax_behavior: "exclusive",
+          product_data: { name: `GoodWood · ${RECARGA_RESPUESTAS.cantidad.toLocaleString("es")} respuestas extra`, description: "Para el mes en curso" },
+        },
+      },
+    ],
+    client_reference_id: input.tenantId,
+    invoice_creation: { enabled: true, invoice_data: { footer: PIE_FACTURA } },
+    metadata: { tenantId: input.tenantId, tipo: "recarga_respuestas" },
+    success_url: `${base}/plan?recarga=ok`,
+    cancel_url: `${base}/plan`,
+  });
+  return sesion.url ? { url: sesion.url } : { error: "Stripe no devolvio la pagina de pago" };
+}
+
+/**
+ * Recarga automatica: factura de 49 € cobrada a la tarjeta de la suscripcion. Solo la
+ * llama src/lib/recargas.ts cuando el cliente la activo y no ha pasado su tope.
+ */
+export async function cobrarRecargaAuto(input: { customer: string; suscripcion: string | null; tenantId: string }): Promise<string> {
+  const s = stripe();
+  let metodo: string | undefined;
+  if (input.suscripcion) {
+    const sub = await s.subscriptions.retrieve(input.suscripcion);
+    metodo = typeof sub.default_payment_method === "string" ? sub.default_payment_method : sub.default_payment_method?.id;
+  }
+  const factura = await s.invoices.create({
+    customer: input.customer,
+    collection_method: "charge_automatically",
+    auto_advance: false,
+    footer: PIE_FACTURA,
+    metadata: { tenantId: input.tenantId, tipo: "recarga_respuestas_auto" },
+  });
+  await s.invoiceItems.create({
+    customer: input.customer,
+    invoice: factura.id,
+    amount: RECARGA_RESPUESTAS.precio * 100,
+    currency: "eur",
+    description: `${RECARGA_RESPUESTAS.cantidad.toLocaleString("es")} respuestas extra (recarga automatica)`,
+  });
+  await s.invoices.finalizeInvoice(factura.id!);
+  const pagada = await s.invoices.pay(factura.id!, metodo ? { payment_method: metodo } : {});
+  if (pagada.status !== "paid") throw new Error(`factura ${pagada.status}`);
+  return factura.id!;
 }
 
 /** Recarga de analisis de conversaciones: pago unico (no toca la suscripcion). */
@@ -494,6 +584,24 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
         }
         break;
       }
+      if (sesion.metadata?.tipo === "recarga_respuestas" && sesion.payment_status === "paid") {
+        const t = sesion.metadata.tenantId;
+        if (t) {
+          const { registrarRecargaManual } = await import("./recargas");
+          await registrarRecargaManual(t, RECARGA_RESPUESTAS.cantidad, sesion.amount_total ?? RECARGA_RESPUESTAS.precio * 100, sesion.id);
+          tenantId = t;
+        }
+        break;
+      }
+      if (sesion.metadata?.tipo === "montaje" && sesion.payment_status === "paid") {
+        const t = sesion.metadata.tenantId;
+        if (t) {
+          await db.update(tenants).set({ montajeEstado: "pagado", montajePagadoAt: new Date(), updatedAt: new Date() }).where(eq(tenants.id, t));
+          tenantId = t;
+          await avisarMontajePagado(t);
+        }
+        break;
+      }
       if (sesion.metadata?.origen === "web") {
         // Pago desde la web: la cuenta se crea cuando la persona pone su contrasena.
         const { registrarAltaDesdeSesion } = await import("./altas-web");
@@ -559,3 +667,23 @@ export const EVENTOS_STRIPE: Stripe.WebhookEndpointCreateParams.EnabledEvent[] =
   "invoice.payment_failed",
   "invoice.paid",
 ];
+
+/** Aviso al equipo de la plataforma (cuenta principal) de que hay un montaje express por hacer. */
+export async function avisarMontajePagado(tenantId: string): Promise<void> {
+  try {
+    const { resolveDefaultTenantId } = await import("@/lib/tenants");
+    const { avisarAdministradores } = await import("@/lib/recargas");
+    const principal = await resolveDefaultTenantId();
+    const [c] = await db.select({ nombre: tenants.name }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+    if (principal) {
+      await avisarAdministradores(principal, {
+        title: "Montaje express pagado",
+        body: `${c?.nombre ?? "Una cuenta"} ha pagado el montaje: escribidle en menos de 24 h.`,
+        url: "/admin",
+        tag: `montaje-${tenantId}`,
+      });
+    }
+  } catch (err) {
+    console.error("[montaje] aviso", err instanceof Error ? err.message : err);
+  }
+}

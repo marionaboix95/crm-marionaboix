@@ -35,6 +35,7 @@ export interface CuentaAdmin {
   plan: string;
   acompanamiento: boolean;
   acompanamientoSolicitado: string | null;
+  montaje: string | null;
   cortesia: boolean;
   estadoPago: string;
   precioMes: number;
@@ -134,6 +135,18 @@ export function PanelAdministradora({ miId }: { miId: string }) {
     void cargar();
   }, [cargar]);
 
+  async function marcarMontaje(c: CuentaAdmin) {
+    if (!window.confirm(`¿Marcar como hecho el montaje de ${c.nombre}?`)) return;
+    const r = await fetch(`/api/admin/cuentas/${c.tenantId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ montajeHecho: true }),
+    });
+    if (!r.ok) return toast.error("No se pudo marcar");
+    toast.success("Montaje marcado como hecho");
+    void cargar();
+  }
+
   async function verPorDentro(c: CuentaAdmin) {
     const r = await fetch("/api/admin/ver-cuenta", {
       method: "POST",
@@ -214,6 +227,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
           titulo="Piden llamada"
           valor={cuentas.filter((c) => !c.acompanamiento && c.acompanamientoSolicitado).length}
         />
+        <Dato icono={Users} titulo="Montajes por hacer" valor={cuentas.filter((c) => c.montaje === "pagado").length} />
       </div>
 
       <AltasPendientes />
@@ -267,6 +281,16 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                         {c.plan !== "interno" && c.plan !== "sin_plan" && ` · ${eur(c.precioMes)}/mes`}
                       </span>
                       {c.acompanamiento && <span className="text-primary font-medium">con acompanamiento</span>}
+                      {c.montaje === "pagado" && (
+                        <button
+                          type="button"
+                          onClick={() => marcarMontaje(c)}
+                          className="rounded bg-primary/15 px-1.5 text-primary font-medium cursor-pointer"
+                        >
+                          montaje express pagado · marcar hecho
+                        </button>
+                      )}
+                      {c.montaje === "hecho" && <span className="text-emerald-700">montaje hecho</span>}
                       {!c.acompanamiento && c.acompanamientoSolicitado && (
                         <span className="rounded bg-amber-500/15 px-1.5 text-amber-800 font-medium">
                           pide llamada de acompanamiento

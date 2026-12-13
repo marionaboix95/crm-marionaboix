@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-auth";
-import { crearCheckout, crearCheckoutAcompanamiento, stripeConfigurado } from "@/lib/stripe";
+import { crearCheckout, crearCheckoutAcompanamiento, crearCheckoutMontaje, stripeConfigurado } from "@/lib/stripe";
 import { usoDelPlan } from "@/lib/planes";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,12 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { plan?: unknown; periodo?: unknown } | null;
   const plan = typeof body?.plan === "string" ? body.plan : "";
   const uso = await usoDelPlan(auth.member.tenantId);
+
+  // Montaje express: pago unico, con o sin plan.
+  if (plan === "montaje") {
+    const r = await crearCheckoutMontaje({ tenantId: auth.member.tenantId, email: auth.member.email, origen: request.nextUrl.origin });
+    return "error" in r ? NextResponse.json(r, { status: 400 }) : NextResponse.json(r);
+  }
 
   // El acompanamiento es un servicio aparte: se contrata con o sin plan de pago.
   if (plan === "acompanamiento") {

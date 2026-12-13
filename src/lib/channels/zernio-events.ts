@@ -62,6 +62,11 @@ export async function processZernioEvent(
     case "message.failed":
     case "message.deleted":
       return handleStatusEvent(payload);
+    case "comment.received": {
+      const { procesarComentario } = await import("@/lib/comentarios");
+      const r = await procesarComentario(payload);
+      return r.status === "processed" ? { status: "processed", jobIds: [] } : ignored(r.reason ?? "comentario ignorado");
+    }
     default:
       return ignored(`evento no manejado: ${payload.event}`);
   }

@@ -6,7 +6,7 @@ import { requireMember } from "@/lib/api-auth";
 import { ACOMPANAMIENTO, INCLUIDO_EN_PLANES, PLANES_CATALOGO, usoDelPlan } from "@/lib/planes";
 import { stripeConfigurado } from "@/lib/stripe";
 import { resumenLimites } from "@/lib/limites";
-import { DIAS_PRUEBA } from "../../../../config/planes";
+import { DIAS_PRUEBA, MONTAJE_EXPRESS, RECARGA_RESPUESTAS } from "../../../../config/planes";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export async function GET() {
   const [uso, [cuenta], limites] = await Promise.all([
     usoDelPlan(auth.member.tenantId),
     db
-      .select({ customer: tenants.stripeCustomerId, nota: tenants.cortesiaNota, solicitado: tenants.acompanamientoSolicitadoEn })
+      .select({ customer: tenants.stripeCustomerId, nota: tenants.cortesiaNota, solicitado: tenants.acompanamientoSolicitadoEn, recargaAuto: tenants.recargaAuto, recargaTope: tenants.recargaTopeMes, montaje: tenants.montajeEstado })
       .from(tenants)
       .where(eq(tenants.id, auth.member.tenantId))
       .limit(1),
@@ -38,5 +38,7 @@ export async function GET() {
     tieneCliente: Boolean(cuenta?.customer),
     notaCortesia: cuenta?.nota ?? null,
     puedeGestionar: auth.member.role === "admin",
+    recarga: { ...RECARGA_RESPUESTAS, auto: cuenta?.recargaAuto ?? false, tope: cuenta?.recargaTope ?? 1 },
+    montaje: { ...MONTAJE_EXPRESS, estado: cuenta?.montaje ?? null },
   });
 }

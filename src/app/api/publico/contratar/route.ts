@@ -15,7 +15,8 @@ export async function GET(request: NextRequest) {
   if (!stripeConfigurado()) return NextResponse.redirect(`${web}/contacto?pronto=1`, 303);
   try {
     const periodo = request.nextUrl.searchParams.get("periodo") === "anual" ? "anual" : "mensual";
-    const r = await crearCheckoutWeb(plan, request.nextUrl.origin, periodo);
+    const montaje = request.nextUrl.searchParams.get("montaje") === "1";
+    const r = await crearCheckoutWeb(plan, request.nextUrl.origin, periodo, montaje);
     if ("error" in r) return NextResponse.redirect(`${web}/contacto?pronto=1`, 303);
     return NextResponse.redirect(r.url, 303);
   } catch (err) {

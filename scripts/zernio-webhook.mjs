@@ -38,6 +38,7 @@ const EVENTS = [
   "message.edited",
   "message.deleted",
   "account.connected",
+  "comment.received",
   "account.disconnected",
 ];
 

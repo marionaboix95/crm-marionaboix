@@ -7,7 +7,7 @@ import { isChannel, type Channel } from "@/lib/channels/types";
 import { displayName, listMembers } from "@/lib/team";
 import { getConfig } from "@/lib/config";
 import { getAgentConfig } from "./config";
-import { usoDelPlan } from "@/lib/planes";
+import { usoParaResponder } from "@/lib/planes";
 import { bloqueConocimiento } from "@/lib/cerebro";
 import { renderContexto, renderSystemPrompt } from "./prompt";
 import { executeTool, getEnabledToolDefinitions, type ToolContext } from "./tools";
@@ -62,7 +62,7 @@ export async function runAgentForConversation(conversationId: string): Promise<R
 
   // Limite del plan: la IA la paga la cuenta principal. Sin mensajes restantes no se
   // llama al modelo; la conversacion queda para que la atienda una persona.
-  const uso = await usoDelPlan(tenantId);
+  const uso = await usoParaResponder(tenantId);
   if (uso.agotado) {
     await db
       .update(conversations)
@@ -74,6 +74,14 @@ export async function runAgentForConversation(conversationId: string): Promise<R
       })
       .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)));
     return { ok: false, reason: "limite_del_plan" };
+  }
+
+  // Notas de voz e imagenes: se convierten en texto antes de leer el historial.
+  try {
+    const { prepararMedios } = await import("./medios");
+    await prepararMedios(conversationId, tenantId);
+  } catch (err) {
+    console.error("[agente] medios", err instanceof Error ? err.message : err);
   }
 
   const collapsed = await loadHistory(conversationId);
@@ -157,7 +165,8 @@ export async function runAgentForConversation(conversationId: string): Promise<R
     const reply = assistantMsg.content?.trim() ?? "";
     if (!reply) return { ok: false, reason: "empty_reply", toolCalls };
 
-    const entrega = await deliverMessage(conversation.id, { text: reply }, "agent");
+    const { enviarOGuardar } = await import("@/lib/borradores");
+    const entrega = await enviarOGuardar(tenantId, conversation.id, conversation.provider, reply);
     if (!entrega.ok) {
       return { ok: false, reason: `send_failed: ${entrega.error ?? "unknown"}`, toolCalls };
     }

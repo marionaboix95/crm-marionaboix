@@ -1,4 +1,5 @@
 import "server-only";
+import { tituloAvisoAgenda } from "@/lib/citas-ghl";
 import { randomBytes } from "node:crypto";
 import { db } from "@/db";
 import { activities, citas, contacts, deals, pipelineStages, pipelines, tenants } from "@/db/schema";
@@ -156,7 +157,9 @@ export async function registrarCitaGhl(tenantId: string, c: CitaGhl): Promise<{ 
     contactId = nuevo.id;
     await emitContactCreated(tenantId, nuevo.id, { name: nuevo.name, source: "agenda" });
   }
-  const [quien] = await db.select({ name: contacts.name }).from(contacts).where(eq(contacts.id, contactId)).limit(1);
+  const [quien] = await db.select({ name: contacts.name, campos: contacts.customFields }).from(contacts).where(eq(contacts.id, contactId)).limit(1);
+  const [yaExistia] = await db.select({ id: citas.id, estado: citas.estado }).from(citas)
+    .where(and(eq(citas.tenantId, tenantId), eq(citas.origen, "ghl"), eq(citas.externalId, c.externalId))).limit(1);
   const titulo = c.titulo || `Llamada con ${quien?.name || c.nombre || "un contacto"}`;
   const [cita] = await db
     .insert(citas)
@@ -180,6 +183,26 @@ export async function registrarCitaGhl(tenantId: string, c: CitaGhl): Promise<{ 
   if (c.estado === "confirmada") {
     const cuando = c.inicio.toLocaleString("es-ES", { timeZone: getConfig().zonaHoraria, dateStyle: "medium", timeStyle: "short" });
     await moverContactoAEtapa(tenantId, contactId, ETAPA_AGENDADO, `Cita agendada en GoHighLevel para el ${cuando}`);
+    // Aviso de nueva agenda (solo la primera vez que llega confirmada).
+    if (!yaExistia || yaExistia.estado !== "confirmada") {
+      const campos = (quien?.campos ?? {}) as Record<string, unknown>;
+      const usuario = c.instagram || (typeof campos.instagram === "string" ? campos.instagram : "");
+      const nombre = quien?.name || c.nombre || "Un contacto";
+      try {
+        const { avisarEquipo } = await import("@/lib/recargas");
+        await avisarEquipo(tenantId, {
+          title: tituloAvisoAgenda(c.calendario),
+          body: `${nombre}${usuario ? ` · @${usuario.replace(/^@/, "")}` : ""} · ${cuando}`,
+          url: `/contacts/${contactId}`,
+          tag: `agenda-${cita.id}`,
+          kind: "agenda",
+          contactId,
+        });
+      } catch (err) {
+        console.error("[citas] aviso", err instanceof Error ? err.message : err);
+      }
+    }
   }
   return { citaId: cita.id, contactId };
 }
+

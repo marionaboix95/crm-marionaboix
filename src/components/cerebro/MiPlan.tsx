@@ -6,6 +6,7 @@ import { Check, CreditCard, Gauge, Gift, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
+import { RecargasYMontaje } from "@/components/plan/RecargasYMontaje";
 
 
 interface PlanCatalogo {
@@ -50,6 +51,9 @@ interface Datos {
   notaCortesia: string | null;
   puedeGestionar: boolean;
   limitesCuenta: { limites: Limites; uso: Limites };
+  extra: number;
+  recarga: { cantidad: number; precio: number; topeMaximo: number; auto: boolean; tope: number };
+  montaje: { precio: number; nombre: string; descripcion: string; estado: string | null };
 }
 
 // "es" no agrupa los miles de 4 cifras por defecto (2000): se fuerza 2.000.
@@ -174,6 +178,17 @@ export function MiPlan() {
           </Button>
         )}
       </div>
+
+      {!interno && (
+        <RecargasYMontaje
+          recarga={datos.recarga}
+          montaje={datos.montaje}
+          extra={datos.extra}
+          pagosActivos={datos.pagosActivos}
+          puedeGestionar={datos.puedeGestionar}
+          tieneSuscripcion={suscrita && datos.tieneCliente && !f.cortesia}
+        />
+      )}
 
       {!interno && !f.cortesia && (
         <>

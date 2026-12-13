@@ -21,6 +21,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     acompanamiento?: unknown;
     cortesia?: unknown;
     nota?: unknown;
+    montajeHecho?: unknown;
   } | null;
 
   const cambios: Partial<typeof tenants.$inferInsert> = { updatedAt: new Date() };
@@ -35,6 +36,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (body.acompanamiento) cambios.acompanamientoSolicitadoEn = null;
   }
   if (typeof body?.cortesia === "boolean") cambios.cortesia = body.cortesia;
+  if (body?.montajeHecho === true) cambios.montajeEstado = "hecho";
   if (typeof body?.nota === "string") cambios.cortesiaNota = body.nota.slice(0, 300) || null;
 
   const filas = await db.update(tenants).set(cambios).where(eq(tenants.id, id)).returning({ id: tenants.id });

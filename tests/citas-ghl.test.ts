@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leerCitaGhl } from "@/lib/citas-ghl";
+import { leerCitaGhl, tituloAvisoAgenda } from "@/lib/citas-ghl";
 
 describe("leerCitaGhl", () => {
   it("lee el formato de workflow (calendar + contacto en la raiz)", () => {
@@ -42,5 +42,13 @@ describe("leerCitaGhl", () => {
   it("usa contact_id + fecha si no hay id de cita", () => {
     const c = leerCitaGhl({ contact_id: "k9", appointment: { startTime: "2026-12-16T10:00:00Z" } });
     expect(c!.externalId).toBe("k9-2026-12-16T10:00:00.000Z");
+  });
+});
+
+describe("aviso de nueva agenda", () => {
+  it("nombra a la persona si el calendario es suyo y si no al equipo", () => {
+    expect(tituloAvisoAgenda("Tu negocio online: llamada con Mariona")).toBe("Nueva agenda para Mariona");
+    expect(tituloAvisoAgenda("Tu paso a paso personalizado")).toBe("Nueva agenda para tu equipo");
+    expect(tituloAvisoAgenda(null)).toBe("Nueva agenda para tu equipo");
   });
 });

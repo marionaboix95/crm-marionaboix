@@ -2,12 +2,11 @@ import "server-only";
 import { db } from "@/db";
 import { cerebros, contacts, conversations, deals, pipelineStages } from "@/db/schema";
 import { and, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
-import { deliverMessage } from "@/lib/channels/deliver";
 import { isChannel } from "@/lib/channels/types";
 import { getAgentConfig } from "@/lib/agent/config";
 import { renderContexto, renderSystemPrompt } from "@/lib/agent/prompt";
 import { bloqueConocimiento } from "@/lib/cerebro";
-import { usoDelPlan } from "@/lib/planes";
+import { usoParaResponder } from "@/lib/planes";
 import { HORA_LIMITE, instruccionSeguimiento, normalizarHoras, seguimientoQueToca } from "@/lib/seguimientos-reglas";
 import { PROVEEDOR_SIMULADOR } from "@/lib/simulador";
 
@@ -101,7 +100,7 @@ async function enviarSeguimiento(hilo: typeof conversations.$inferSelect, n: num
   const canal = isChannel(hilo.channel) ? hilo.channel : "instagram";
   const config = await getAgentConfig(tenantId, canal);
   if (!config.enabled) return "agente_apagado";
-  const uso = await usoDelPlan(tenantId);
+  const uso = await usoParaResponder(tenantId);
   if (uso.agotado) return "limite_del_plan";
   if (!process.env.OPENROUTER_API_KEY) return "sin_ia";
 
@@ -133,8 +132,9 @@ async function enviarSeguimiento(hilo: typeof conversations.$inferSelect, n: num
   });
   const texto = r.choices[0]?.message?.content?.trim() ?? "";
   if (!texto) return "respuesta_vacia";
-  const entrega = await deliverMessage(hilo.id, { text: texto }, "agent");
-  return entrega.ok ? "enviado" : "fallo_envio";
+  const { enviarOGuardar } = await import("@/lib/borradores");
+  const entrega = await enviarOGuardar(tenantId, hilo.id, hilo.provider, texto);
+  return entrega.ok ? (entrega.borrador ? "borrador" : "enviado") : "fallo_envio";
 }
 
 async function cargarHistorial(conversationId: string, tenantId: string) {
@@ -160,6 +160,8 @@ export async function barrerSeguimientosSiToca(): Promise<void> {
   ultimoOportunista = Date.now();
   try {
     await barrerSeguimientos();
+    const { enviarInformesSemanales } = await import("@/lib/informe");
+    await enviarInformesSemanales();
   } catch (err) {
     console.error("[seguimientos] barrido oportunista", err instanceof Error ? err.message : err);
   }

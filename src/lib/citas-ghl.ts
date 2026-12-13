@@ -69,3 +69,9 @@ export function leerCitaGhl(cuerpo: unknown): CitaGhl | null {
   };
 }
 
+
+/** «Nueva agenda para Mariona» si el calendario es de una persona («llamada con Mariona»); si no, «para tu equipo». */
+export function tituloAvisoAgenda(calendario: string | null | undefined): string {
+  const persona = /\bcon\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ]+)/u.exec(calendario ?? "")?.[1];
+  return persona ? `Nueva agenda para ${persona}` : "Nueva agenda para tu equipo";
+}

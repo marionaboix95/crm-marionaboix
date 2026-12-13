@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { ConversationMessage } from "@/lib/conversations";
 import { ChatInput } from "./ChatInput";
+import { BorradorIA } from "./BorradorIA";
 import { cn } from "@/lib/utils";
 import { avatarBg, getInitials } from "@/lib/avatar";
 import { format } from "date-fns";
@@ -255,6 +256,8 @@ export function ChatPanel({
           </ol>
         )}
       </div>
+
+      <BorradorIA conversationId={conversation.conversationId} />
 
       {/* Input */}
       <ChatInput

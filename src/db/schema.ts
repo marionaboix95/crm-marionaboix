@@ -8,6 +8,7 @@ import {
   uuid,
   unique,
   primaryKey,
+  date,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -263,6 +264,15 @@ export const tenants = pgTable("tenants", {
   /** autonomo | acompanado = tiene contratado el servicio de acompanamiento (aparte del plan). */
   modalidad: text("modalidad").notNull().default("autonomo"),
   /** Analisis de conversaciones comprados (recargas) y aun sin usar. */
+  /** Montaje express: null | pagado | hecho. */
+  montajeEstado: text("montaje_estado"),
+  montajePagadoAt: timestamp("montaje_pagado_at", { withTimezone: true }),
+  recargaAuto: boolean("recarga_auto").notNull().default(false),
+  recargaTopeMes: integer("recarga_tope_mes").notNull().default(1),
+  /** Ultimo aviso de uso mandado: "AAAA-MM:80" o "AAAA-MM:100". */
+  avisoUso: text("aviso_uso"),
+  /** Ultima semana con informe semanal ("AAAA-Www"). */
+  informeSemana: text("informe_semana"),
   analisisExtra: integer("analisis_extra").notNull().default(0),
   /** Guia de inicio: pasos omitidos o confirmados a mano ({ equipo, etapas, completada }). */
   onboarding: jsonb("onboarding").notNull().default(sql`'{}'::jsonb`),
@@ -674,6 +684,13 @@ export const cerebros = pgTable("cerebros", {
   seguimientosActivos: boolean("seguimientos_activos").notNull().default(false),
   /** Horas desde el ultimo mensaje del lead para cada seguimiento (dentro de las 24 h de Meta). */
   seguimientoHoras: integer("seguimiento_horas").array().notNull().default(sql`'{4,22}'`),
+  /** Modo supervisado: la IA deja borradores y una persona los aprueba. */
+  modoSupervisado: boolean("modo_supervisado").notNull().default(false),
+  /** Comentario a mensaje privado (Instagram y Facebook). */
+  comentariosActivos: boolean("comentarios_activos").notNull().default(false),
+  comentariosPalabras: text("comentarios_palabras"),
+  comentariosMensaje: text("comentarios_mensaje"),
+  comentariosRespuestaPublica: text("comentarios_respuesta_publica"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });
@@ -740,6 +757,8 @@ export const altasWeb = pgTable("altas_web", {
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
   tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "set null" }),
+  /** Pago con montaje express incluido. */
+  montaje: boolean("montaje").notNull().default(false),
   creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
   usadaEn: timestamp("usada_en", { withTimezone: true }),
 });
@@ -775,4 +794,44 @@ export const analisisEstilo = pgTable("analisis_estilo", {
   credito: text("credito").notNull().default("plan"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   createdBy: uuid("created_by").references(() => teamMembers.id, { onDelete: "set null" }),
+});
+
+export const recargasRespuestas = pgTable("recargas_respuestas", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  /** Primer dia del mes en que valen (no se acumulan). */
+  mes: date("mes", { mode: "string" }).notNull(),
+  cantidad: integer("cantidad").notNull(),
+  /** manual | auto | regalo */
+  origen: text("origen").notNull().default("manual"),
+  /** pendiente | pagada */
+  estado: text("estado").notNull().default("pagada"),
+  importeCentimos: integer("importe_centimos").notNull().default(0),
+  stripeRef: text("stripe_ref"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const borradoresIa = pgTable("borradores_ia", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  conversationId: text("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  texto: text("texto").notNull(),
+  /** pendiente | enviado | descartado */
+  estado: text("estado").notNull().default("pendiente"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  resueltoAt: timestamp("resuelto_at", { withTimezone: true }),
+  resueltoPor: uuid("resuelto_por").references(() => teamMembers.id, { onDelete: "set null" }),
+});
+
+export const comentariosRespondidos = pgTable("comentarios_respondidos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  commentId: text("comment_id").notNull().unique(),
+  platform: text("platform").notNull(),
+  autor: text("autor"),
+  texto: text("texto"),
+  /** enviado | error | sin_palabra */
+  estado: text("estado").notNull().default("enviado"),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

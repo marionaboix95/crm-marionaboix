@@ -74,4 +74,6 @@ export const SUBSCRIBED_EVENTS = [
   "message.deleted",
   "account.connected",
   "account.disconnected",
+  // Comentario a mensaje privado (src/lib/comentarios.ts).
+  "comment.received",
 ] as const;

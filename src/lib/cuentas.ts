@@ -112,6 +112,7 @@ export interface FilaUsuarioAdmin {
     plan: string;
     acompanamiento: boolean;
     acompanamientoSolicitado: string | null;
+    montaje: string | null;
     cortesia: boolean;
     estadoPago: string;
     precioMes: number;
@@ -142,6 +143,7 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
       plan: tenants.plan,
       modalidad: tenants.modalidad,
       solicitado: tenants.acompanamientoSolicitadoEn,
+      montaje: tenants.montajeEstado,
       cortesia: tenants.cortesia,
       estadoPago: tenants.estadoPago,
       estado: tenants.status,
@@ -205,6 +207,7 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
         plan: m.plan,
         acompanamiento: m.modalidad === "acompanado",
         acompanamientoSolicitado: m.solicitado ? new Date(m.solicitado).toISOString() : null,
+        montaje: m.montaje,
         cortesia: m.cortesia,
         estadoPago: m.estadoPago,
         precioMes: planPorId(m.plan).precio + (m.modalidad === "acompanado" ? ACOMPANAMIENTO.mensual : 0),

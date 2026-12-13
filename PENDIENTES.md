@@ -101,3 +101,10 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
   10 min por instancia) y con el barrido diario. Para que salgan puntuales aunque no entren mensajes, activar el cron
   de .github/workflows/sweepers.yml (secretos APP_BASE_URL y AGENT_WORKER_SECRET en GitHub, los pega Mariona).
 - Verificación en dos pasos: obligatoria para administradoras (Mariona la activa en Seguridad la primera vez que abra /admin).
+
+## 13 dic 2026 · Recargas, montaje, voz/imágenes, agenda, comentarios, supervisado, informe
+- Recargas de 1.000 respuestas a 49 € (a mano o automáticas con tope) y montaje express de 297 €: necesitan Stripe.
+- Notas de voz e imágenes: usan MEDIA_MODEL (por defecto google/gemini-2.5-flash) en OpenRouter.
+- Aviso de nueva agenda al móvil: faltan NEXT_PUBLIC_VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY en Vercel (las pega Mariona)
+  y que cada persona active las notificaciones en Configuración → Notificaciones desde la app instalada.
+- Comentario a mensaje privado: al conectar Zernio, volver a correr `npm run zernio:webhook` para suscribir `comment.received`.

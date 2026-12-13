@@ -11,6 +11,8 @@ import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { NotificationBanner } from "@/components/dashboard/NotificationBanner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CargarDemo } from "@/components/dashboard/CargarDemo";
+import { InformeSemanal } from "@/components/dashboard/InformeSemanal";
+import { informeSemanal } from "@/lib/informe";
 import type { DashboardStats } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +94,8 @@ export default async function DashboardPage() {
 
   const isFirstRun = allContacts.length === 0 && allDeals.length === 0;
 
+  const informe = await informeSemanal(member.tenantId);
+
   return (
     <div>
       <PageHeader
@@ -134,6 +138,9 @@ export default async function DashboardPage() {
 
       <NotificationBanner />
 
+      <div className="mb-6">
+        <InformeSemanal informe={informe} />
+      </div>
       <KPICards stats={stats} contactos={contactos7d} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

@@ -68,7 +68,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     mensajesMes: 1000,
     precio: 97,
     descripcion: "Para empezar: unas 100 conversaciones al mes.",
-    limites: { equipo: 3, pipelines: 1, etapas: 5, documentos: 5, analisisMes: 1, objetivos: 1 },
+    limites: { equipo: 5, pipelines: 3, etapas: 10, documentos: 20, analisisMes: 1, objetivos: 1 },
   },
   {
     id: "pro",
@@ -77,7 +77,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     precio: 247,
     descripcion: "Para cuentas con movimiento: unas 400 conversaciones al mes.",
     destacado: true,
-    limites: { equipo: 10, pipelines: 3, etapas: 10, documentos: 20, analisisMes: 3, objetivos: 2 },
+    limites: { equipo: 15, pipelines: 10, etapas: 25, documentos: 50, analisisMes: 3, objetivos: 2 },
   },
   {
     id: "premium",
@@ -85,7 +85,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     mensajesMes: 12000,
     precio: 597,
     descripcion: "Para mucho volumen: unas 1.200 conversaciones al mes.",
-    limites: { equipo: null, pipelines: null, etapas: null, documentos: 50, analisisMes: 10, objetivos: 2 },
+    limites: { equipo: null, pipelines: null, etapas: null, documentos: 150, analisisMes: 10, objetivos: 2 },
   },
 ];
 
@@ -127,6 +127,25 @@ export const ETAPAS_BASE = [
 ];
 
 /** Recarga de analisis de conversaciones (pago unico, se suma a los del plan). */
+/**
+ * Respuestas extra (decision de Mariona, 13 dic 2026): 1.000 por 49 €, solo para el mes en
+ * curso (no se acumulan). Se compran a mano o se activan solas con un tope mensual que pone
+ * el cliente. Nunca se cobran sin que el cliente lo haya activado.
+ */
+export const RECARGA_RESPUESTAS = {
+  cantidad: 1000,
+  precio: 49,
+  /** Tope de recargas automaticas al mes que puede elegir el cliente. */
+  topeMaximo: 5,
+};
+
+/** Montaje express: pago unico, te lo dejamos montado en 48 h (decision de Mariona, 13 dic 2026). */
+export const MONTAJE_EXPRESS = {
+  precio: 297,
+  nombre: "Montaje express",
+  descripcion: "Te lo dejamos montado en 48 h: cerebro, etapas y 3 conversaciones de prueba revisadas.",
+};
+
 export const RECARGA_ANALISIS = {
   /** Euros por cada analisis extra (sin IVA). */
   precio: 10,

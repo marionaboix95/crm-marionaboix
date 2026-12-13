@@ -6,7 +6,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { crearCuenta } from "@/lib/cuentas";
 import { validarClave } from "@/lib/clave";
-import { aplicarSuscripcion, PIE_FACTURA, precioDePlan, stripe, urlApp } from "@/lib/stripe";
+import { aplicarSuscripcion, lineaMontaje, PIE_FACTURA, precioDePlan, stripe, urlApp } from "@/lib/stripe";
 import { DIAS_PRUEBA, PLANES_CATALOGO } from "../../config/planes";
 
 /**
@@ -30,7 +30,8 @@ export function esPlanDeWeb(plan: unknown): plan is string {
 export async function crearCheckoutWeb(
   plan: string,
   origen: string,
-  periodo: "mensual" | "anual" = "mensual"
+  periodo: "mensual" | "anual" = "mensual",
+  montaje = false
 ): Promise<{ url: string } | { error: string }> {
   const price = await precioDePlan(plan, periodo);
   if (!price) return { error: "Ese plan todavia no esta disponible" };
@@ -38,7 +39,7 @@ export async function crearCheckoutWeb(
   const web = urlWeb() || base;
   const sesion = await stripe().checkout.sessions.create({
     mode: "subscription",
-    line_items: [{ price, quantity: 1 }],
+    line_items: [{ price, quantity: 1 }, ...(montaje ? [lineaMontaje()] : [])],
     allow_promotion_codes: true,
     billing_address_collection: "required",
     // Solo profesionales y empresas: numero fiscal obligatorio y factura sin IVA.
@@ -48,7 +49,7 @@ export async function crearCheckoutWeb(
       ...(DIAS_PRUEBA > 0 ? { trial_period_days: DIAS_PRUEBA } : {}),
       metadata: { origen: "web", plan, tipo: "plan", periodo },
     },
-    metadata: { origen: "web", plan, tipo: "plan", periodo },
+    metadata: { origen: "web", plan, tipo: "plan", periodo, montaje: montaje ? "1" : "0" },
     custom_text: {
       submit: { message: "Despues del pago creas tu contrasena y entras a tu panel." },
     },
@@ -82,6 +83,7 @@ export async function registrarAltaDesdeSesion(sesion: Stripe.Checkout.Session):
       plan,
       stripeCustomerId: customer,
       stripeSubscriptionId: subscription,
+      montaje: sesion.metadata?.montaje === "1",
     })
     .onConflictDoUpdate({
       target: altasWeb.sessionId,
@@ -174,6 +176,11 @@ export async function completarAlta(input: {
       .onConflictDoNothing({ target: teamMembers.id });
 
     const { tenantId } = await crearCuenta({ nombre: negocio, propietariaId: userId, plan: fila.plan });
+    if (fila.montaje) {
+      await db.update(tenants).set({ montajeEstado: "pagado", montajePagadoAt: new Date() }).where(eq(tenants.id, tenantId));
+      const { avisarMontajePagado } = await import("@/lib/stripe");
+      await avisarMontajePagado(tenantId);
+    }
     await db
       .update(tenants)
       .set({ stripeCustomerId: fila.stripeCustomerId, updatedAt: new Date() })

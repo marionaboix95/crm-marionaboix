@@ -137,7 +137,10 @@ export interface UsoPlan {
   /** true si tiene contratado el servicio de acompanamiento. */
   acompanamiento: boolean;
   usados: number;
+  /** Respuestas del plan + recargas del mes. */
   limite: number | null;
+  /** Respuestas extra compradas este mes. */
+  extra: number;
   restantes: number | null;
   agotado: boolean;
   facturacion: Facturacion;
@@ -164,8 +167,9 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
     estadoPago: cuenta?.estadoPago ?? "sin_suscripcion",
     pagoFallidoDesde: cuenta?.pagoFallidoDesde ?? null,
   });
-  const usados = await mensajesIaDelMes(tenantId);
-  const limite = plan.mensajesMes;
+  const { extrasDelMes } = await import("@/lib/recargas");
+  const [usados, { extra }] = await Promise.all([mensajesIaDelMes(tenantId), extrasDelMes(tenantId)]);
+  const limite = plan.mensajesMes === null ? null : plan.mensajesMes + extra;
   const sinMensajes = limite !== null && usados >= limite;
 
   let motivoBloqueo: string | null = null;
@@ -178,6 +182,7 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
     acompanamiento: cuenta?.modalidad === "acompanado",
     usados,
     limite,
+    extra,
     restantes: limite === null ? null : Math.max(0, limite - usados),
     agotado: motivoBloqueo !== null,
     facturacion,
@@ -187,4 +192,18 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
 
 export function costeEstimadoMes(mensajes: number): number {
   return Math.round(mensajes * COSTE_ESTIMADO_MENSAJE_EUR * 100) / 100;
+}
+
+/**
+ * Uso del plan para cuando la IA va a contestar: manda el aviso del 80/100 % y, si se acabo
+ * y el cliente tiene la recarga automatica activada, recarga antes de rendirse.
+ */
+export async function usoParaResponder(tenantId: string): Promise<UsoPlan> {
+  const { intentarRecargaAuto, revisarAvisoUso } = await import("@/lib/recargas");
+  let uso = await usoDelPlan(tenantId);
+  if (uso.agotado && uso.motivoBloqueo === "Limite de mensajes del plan alcanzado") {
+    if (await intentarRecargaAuto(tenantId)) uso = await usoDelPlan(tenantId);
+  }
+  revisarAvisoUso(tenantId, uso.usados, uso.limite).catch(() => {});
+  return uso;
 }
