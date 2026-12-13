@@ -24,9 +24,9 @@ export interface Cita {
   contacto: string | null;
 }
 
-const HORA_INICIO = 8;
+const HORA_INICIO = 9;
 const HORA_FIN = 22;
-const ALTO_HORA = 56;
+const ALTO_HORA = 48;
 
 const COLOR_ESTADO: Record<string, string> = {
   confirmada: "bg-primary/15 border-primary text-foreground",
@@ -82,7 +82,7 @@ export function Calendario({ esAdmin }: { esAdmin: boolean }) {
         }
       />
 
-      <div className="flex items-center gap-2 px-1">
+      <div id="cal-nav" className="flex items-center gap-2 px-1">
         <Button variant="outline" size="icon" aria-label="Semana anterior" onClick={() => setSemana((s) => addWeeks(s, -1))}>
           <ChevronLeft className="size-4" />
         </Button>
@@ -92,7 +92,7 @@ export function Calendario({ esAdmin }: { esAdmin: boolean }) {
         <Button variant="outline" size="icon" aria-label="Semana siguiente" onClick={() => setSemana((s) => addWeeks(s, 1))}>
           <ChevronRight className="size-4" />
         </Button>
-        <span className="ml-2 text-sm font-medium capitalize">
+        <span className="ml-2 text-sm font-medium">
           {format(semana, "d MMM", { locale: es })} – {format(addDays(semana, 6), "d MMM yyyy", { locale: es })}
         </span>
       </div>
@@ -134,7 +134,7 @@ export function Calendario({ esAdmin }: { esAdmin: boolean }) {
                         "absolute inset-x-1 overflow-hidden rounded-md border-l-4 px-1.5 py-1 text-left text-[11px] leading-tight shadow-sm transition hover:brightness-110",
                         COLOR_ESTADO[c.estado] ?? COLOR_ESTADO.confirmada
                       )}
-                      style={{ top: (desde - HORA_INICIO) * ALTO_HORA + 1, height: horas * ALTO_HORA - 2 }}
+                      style={{ top: (desde - HORA_INICIO) * ALTO_HORA + 1, height: Math.max(horas * ALTO_HORA - 2, 42) }}
                     >
                       <div className="font-semibold">{format(ini, "HH:mm")} · {c.contacto ?? c.titulo}</div>
                       <div className="truncate opacity-80">{c.calendario ?? c.titulo}</div>
@@ -152,7 +152,7 @@ export function Calendario({ esAdmin }: { esAdmin: boolean }) {
             <CalendarCheck className="mt-0.5 size-5 text-primary" />
             <div className="flex-1">
               <div className="font-semibold">{elegida.titulo}</div>
-              <div className="text-sm text-muted-foreground capitalize">
+              <div className="text-sm text-muted-foreground first-letter:uppercase">
                 {format(new Date(elegida.inicio), "EEEE d 'de' MMMM, HH:mm", { locale: es })}
                 {elegida.origen === "ghl" ? " · desde GoHighLevel" : ""}
               </div>
