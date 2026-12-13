@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createClient } from "@/lib/supabase/client";
 
 /** Pide el codigo de la app de autenticacion despues de la contrasena. */
 export function FormVerificar() {
@@ -16,24 +15,26 @@ export function FormVerificar() {
     e.preventDefault();
     setEnviando(true);
     setError("");
-    const supabase = createClient();
-    const { data: factores } = await supabase.auth.mfa.listFactors();
-    const factor = (factores?.totp ?? []).find((f) => f.status === "verified");
-    if (!factor) {
+    const r = await fetch("/api/seguridad/dos-pasos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accion: "verificar", codigo: codigo.trim() }),
+    });
+    if (!r.ok) {
+      const datos = await r.json().catch(() => ({}));
       setEnviando(false);
-      return setError("No encontramos tu verificación. Vuelve a iniciar sesión.");
-    }
-    const { error: fallo } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: codigo.trim() });
-    if (fallo) {
-      setEnviando(false);
-      return setError("El código no es correcto o ha caducado. Prueba con el siguiente.");
+      return setError(datos.error ?? "El código no es correcto o ha caducado. Prueba con el siguiente.");
     }
     const destino = new URLSearchParams(window.location.search).get("redirect") || "/";
     window.location.assign(destino.startsWith("/") && !destino.startsWith("//") ? destino : "/");
   }
 
   async function salir() {
-    await createClient().auth.signOut();
+    await fetch("/api/seguridad/dos-pasos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accion: "salir" }),
+    }).catch(() => {});
     window.location.assign("/login");
   }
 

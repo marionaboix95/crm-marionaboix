@@ -5,8 +5,18 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { leerConfigPublica } from "@/lib/config-publica";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/client";
+
+async function llamar(cuerpo: Record<string, string>) {
+  const r = await fetch("/api/seguridad/dos-pasos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(cuerpo),
+  });
+  const datos = await r.json().catch(() => ({}));
+  return { ok: r.ok, datos } as { ok: boolean; datos: Record<string, unknown> };
+}
 
 interface Alta {
   factorId: string;
@@ -26,13 +36,13 @@ export function DosPasos({ administradora, obligatorio }: { administradora: bool
   const [modoLocal, setModoLocal] = useState(false);
 
   const cargar = useCallback(async () => {
-    try {
-      const { data } = await createClient().auth.mfa.listFactors();
-      setActivada((data?.totp ?? []).some((f) => f.status === "verified"));
-    } catch {
+    if (leerConfigPublica().modoLocal) {
       setModoLocal(true);
       setActivada(false);
+      return;
     }
+    const r = await llamar({ accion: "estado" });
+    setActivada(r.ok ? Boolean(r.datos.activada) : false);
   }, []);
   useEffect(() => {
     void cargar();
@@ -40,29 +50,19 @@ export function DosPasos({ administradora, obligatorio }: { administradora: bool
 
   async function empezar() {
     setTrabajando(true);
-    const supabase = createClient();
-    // Restos de un alta a medias: se quitan para empezar limpio.
-    const { data } = await supabase.auth.mfa.listFactors();
-    for (const f of data?.all ?? []) {
-      if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
-    }
-    const { data: nuevo, error } = await supabase.auth.mfa.enroll({
-      factorType: "totp",
-      friendlyName: `Settervia ${new Date().toISOString().slice(0, 16)}`,
-      issuer: "Settervia",
-    });
+    const r = await llamar({ accion: "empezar" });
     setTrabajando(false);
-    if (error || !nuevo) return toast.error(error?.message ?? "No se pudo empezar");
-    setAlta({ factorId: nuevo.id, qr: nuevo.totp.qr_code, secreto: nuevo.totp.secret });
+    if (!r.ok) return toast.error(String(r.datos.error ?? "No se pudo empezar"));
+    setAlta({ factorId: String(r.datos.factorId), qr: String(r.datos.qr), secreto: String(r.datos.secreto) });
   }
 
   async function confirmar(e: React.FormEvent) {
     e.preventDefault();
     if (!alta) return;
     setTrabajando(true);
-    const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: alta.factorId, code: codigo.trim() });
+    const r = await llamar({ accion: "confirmar", factorId: alta.factorId, codigo: codigo.trim() });
     setTrabajando(false);
-    if (error) return toast.error("El código no es correcto. Prueba con el que sale ahora en la app.");
+    if (!r.ok) return toast.error(String(r.datos.error ?? "El código no es correcto. Prueba con el que sale ahora en la app."));
     setAlta(null);
     setCodigo("");
     setActivada(true);
@@ -73,10 +73,9 @@ export function DosPasos({ administradora, obligatorio }: { administradora: bool
   async function quitar() {
     if (!window.confirm("¿Quitar la verificación en dos pasos? Tu cuenta quedará protegida solo con la contraseña.")) return;
     setTrabajando(true);
-    const supabase = createClient();
-    const { data } = await supabase.auth.mfa.listFactors();
-    for (const f of data?.totp ?? []) await supabase.auth.mfa.unenroll({ factorId: f.id });
+    const r = await llamar({ accion: "quitar" });
     setTrabajando(false);
+    if (!r.ok) return toast.error(String(r.datos.error ?? "No se pudo quitar."));
     setActivada(false);
     toast.success("Verificación en dos pasos quitada");
   }

@@ -6,7 +6,6 @@ import { KeyRound, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
 import { leerConfigPublica } from "@/lib/config-publica";
 import { validarClave } from "@/lib/clave";
 import { guardarTema, leerTema, type Tema } from "@/lib/tema";
@@ -160,17 +159,15 @@ function CambiarClave({ email, desactivado }: { email: string; desactivado: bool
     if (nueva !== repetir) return toast.error("Las dos contraseñas nuevas no coinciden.");
     if (nueva === actual) return toast.error("La nueva tiene que ser distinta de la actual.");
     setEnviando(true);
-    const supabase = createClient();
-    // Se comprueba la contrasena actual antes de cambiarla: con la sesion abierta en un
-    // ordenador ajeno nadie puede cambiarla sin saberla.
-    const { error: errorActual } = await supabase.auth.signInWithPassword({ email, password: actual });
-    if (errorActual) {
-      setEnviando(false);
-      return toast.error("La contraseña actual no es correcta.");
-    }
-    const { error } = await supabase.auth.updateUser({ password: nueva });
+    // Va por el servidor: la sesion esta en cookies que el navegador no puede leer.
+    const r = await fetch("/api/seguridad/clave", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actual, nueva }),
+    });
+    const datos = await r.json().catch(() => ({}));
     setEnviando(false);
-    if (error) return toast.error("No se pudo cambiar. Prueba con otra contraseña.");
+    if (!r.ok) return toast.error(datos.error ?? "No se pudo cambiar. Prueba con otra contraseña.");
     setActual("");
     setNueva("");
     setRepetir("");
