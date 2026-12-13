@@ -227,7 +227,9 @@ export function PanelAdministradora({ miId }: { miId: string }) {
           titulo="Piden llamada"
           valor={cuentas.filter((c) => !c.acompanamiento && c.acompanamientoSolicitado).length}
         />
-        <Dato icono={Users} titulo="Montajes por hacer" valor={cuentas.filter((c) => c.montaje === "pagado").length} />
+        {cuentas.some((c) => c.montaje) && (
+          <Dato icono={Users} titulo="Montajes por hacer" valor={cuentas.filter((c) => c.montaje === "pagado").length} />
+        )}
       </div>
 
       <AltasPendientes />

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 interface Props {
   recarga: { cantidad: number; precio: number; topeMaximo: number; auto: boolean; tope: number };
-  montaje: { precio: number; nombre: string; descripcion: string; estado: string | null };
+  montaje: { activo: boolean; precio: number; nombre: string; descripcion: string; estado: string | null };
   extra: number;
   pagosActivos: boolean;
   puedeGestionar: boolean;
@@ -53,7 +53,7 @@ export function RecargasYMontaje({ recarga, montaje, extra, pagosActivos, puedeG
   }
 
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className={cn("grid gap-3", (montaje.activo || montaje.estado) && "md:grid-cols-2")}>
       <div className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
         <p className="font-semibold flex items-center gap-2">
           <Zap className="h-4 w-4 text-primary" /> Que tu setter nunca se quede parado
@@ -114,6 +114,7 @@ export function RecargasYMontaje({ recarga, montaje, extra, pagosActivos, puedeG
         {!pagosActivos && <p className="text-xs text-muted-foreground">Los pagos se activan muy pronto.</p>}
       </div>
 
+      {(montaje.activo || montaje.estado) && (
       <div className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
         <p className="font-semibold flex items-center gap-2">
           <Hammer className="h-4 w-4 text-primary" /> {montaje.nombre} · {montaje.precio} €
@@ -125,7 +126,7 @@ export function RecargasYMontaje({ recarga, montaje, extra, pagosActivos, puedeG
           <p className="text-sm font-medium text-primary">Pagado: te escribimos en menos de 24 h para empezar.</p>
         ) : montaje.estado === "hecho" ? (
           <p className="text-sm font-medium text-emerald-600">Hecho: tu setter quedó montado.</p>
-        ) : puedeGestionar ? (
+        ) : puedeGestionar && montaje.activo ? (
           <Button
             variant="outline"
             onClick={() => pagar("/api/billing/checkout", { plan: "montaje" })}
@@ -137,6 +138,7 @@ export function RecargasYMontaje({ recarga, montaje, extra, pagosActivos, puedeG
           </Button>
         ) : null}
       </div>
+      )}
     </div>
   );
 }

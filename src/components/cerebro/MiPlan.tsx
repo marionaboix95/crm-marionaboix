@@ -53,7 +53,7 @@ interface Datos {
   limitesCuenta: { limites: Limites; uso: Limites };
   extra: number;
   recarga: { cantidad: number; precio: number; topeMaximo: number; auto: boolean; tope: number };
-  montaje: { precio: number; nombre: string; descripcion: string; estado: string | null };
+  montaje: { activo: boolean; precio: number; nombre: string; descripcion: string; estado: string | null };
 }
 
 // "es" no agrupa los miles de 4 cifras por defecto (2000): se fuerza 2.000.

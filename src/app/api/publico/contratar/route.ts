@@ -1,3 +1,4 @@
+import { MONTAJE_EXPRESS } from "../../../../../config/planes";
 import { NextRequest, NextResponse } from "next/server";
 import { stripeConfigurado } from "@/lib/stripe";
 import { crearCheckoutWeb, esPlanDeWeb, urlWeb } from "@/lib/altas-web";
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   if (!stripeConfigurado()) return NextResponse.redirect(`${web}/contacto?pronto=1`, 303);
   try {
     const periodo = request.nextUrl.searchParams.get("periodo") === "anual" ? "anual" : "mensual";
-    const montaje = request.nextUrl.searchParams.get("montaje") === "1";
+    const montaje = MONTAJE_EXPRESS.activo && request.nextUrl.searchParams.get("montaje") === "1";
     const r = await crearCheckoutWeb(plan, request.nextUrl.origin, periodo, montaje);
     if ("error" in r) return NextResponse.redirect(`${web}/contacto?pronto=1`, 303);
     return NextResponse.redirect(r.url, 303);

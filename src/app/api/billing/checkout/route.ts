@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-auth";
+import { MONTAJE_EXPRESS } from "../../../../../config/planes";
 import { crearCheckout, crearCheckoutAcompanamiento, crearCheckoutMontaje, stripeConfigurado } from "@/lib/stripe";
 import { usoDelPlan } from "@/lib/planes";
 
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
 
   // Montaje express: pago unico, con o sin plan.
   if (plan === "montaje") {
+    if (!MONTAJE_EXPRESS.activo) return NextResponse.json({ error: "El montaje express ya no esta disponible" }, { status: 400 });
     const r = await crearCheckoutMontaje({ tenantId: auth.member.tenantId, email: auth.member.email, origen: request.nextUrl.origin });
     return "error" in r ? NextResponse.json(r, { status: 400 }) : NextResponse.json(r);
   }

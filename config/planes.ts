@@ -140,7 +140,9 @@ export const RECARGA_RESPUESTAS = {
 };
 
 /** Montaje express: pago unico, te lo dejamos montado en 48 h (decision de Mariona, 13 dic 2026). */
+/** Apagado el 13 dic 2026 (Mariona): no hay equipo para montarlo. Con activo false no se ofrece ni se cobra. */
 export const MONTAJE_EXPRESS = {
+  activo: false,
   precio: 297,
   nombre: "Montaje express",
   descripcion: "Te lo dejamos montado en 48 h: cerebro, etapas y 3 conversaciones de prueba revisadas.",
