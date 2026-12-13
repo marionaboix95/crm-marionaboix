@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { activities, contacts } from "@/db/schema";
 import { eq, desc, and, type SQL } from "drizzle-orm";
 import { requireMember } from "@/lib/api-auth";
-import { ownerFilter } from "@/lib/team";
+import { canAccessContactId, ownerFilter } from "@/lib/team";
 
 export async function GET(request: NextRequest) {
   const auth = await requireMember();
@@ -13,9 +13,8 @@ export async function GET(request: NextRequest) {
   const contactId = searchParams.get("contactId");
   const dealId = searchParams.get("dealId");
 
-  const conditions: SQL[] = [];
-  const visibility = ownerFilter(auth.member);
-  if (visibility) conditions.push(visibility);
+  const conditions: SQL[] = [eq(activities.tenantId, auth.member.tenantId)];
+  conditions.push(ownerFilter(auth.member));
   if (contactId) conditions.push(eq(activities.contactId, contactId));
   if (dealId) conditions.push(eq(activities.dealId, dealId));
 
@@ -34,14 +33,14 @@ export async function GET(request: NextRequest) {
     .from(activities)
     .leftJoin(contacts, eq(activities.contactId, contacts.id));
 
-  const results = await (conditions.length > 0
-    ? baseQuery.where(and(...conditions)).orderBy(desc(activities.createdAt))
-    : baseQuery.orderBy(desc(activities.createdAt)));
+  const results = await baseQuery.where(and(...conditions)).orderBy(desc(activities.createdAt));
 
   return NextResponse.json(results);
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireMember();
+  if ("response" in auth) return auth.response;
   let body;
   try {
     body = await request.json();
@@ -57,10 +56,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // El contacto tiene que ser visible para quien crea la actividad (y de su cuenta).
+  if (typeof contactId !== "string" || !(await canAccessContactId(auth.member, contactId))) {
+    return NextResponse.json({ error: "Contacto no encontrado" }, { status: 404 });
+  }
+
   try {
     const resultRows = await db
       .insert(activities)
       .values({
+        tenantId: auth.member.tenantId,
         type,
         description,
         contactId,

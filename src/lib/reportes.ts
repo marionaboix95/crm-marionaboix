@@ -54,8 +54,11 @@ export async function generarReporte(member: TeamMember, dias: RangoDias): Promi
   // Como texto ISO con cast: el driver no serializa Date en SQL crudo (db.execute).
   const desdeIso = desde.toISOString();
   const desdePrevIso = desdePrev.toISOString();
-  // Filtro de propietario sobre el alias `ct` (contacts). Vacio para el admin.
-  const owner = member.role === "admin" ? sql`` : sql`and ct.owner_id = ${member.id}`;
+  // Siempre dentro de la cuenta activa; un asesor, ademas, solo lo suyo.
+  const owner =
+    member.role === "admin"
+      ? sql`and ct.tenant_id = ${member.tenantId}::uuid`
+      : sql`and ct.tenant_id = ${member.tenantId}::uuid and ct.owner_id = ${member.id}::uuid`;
 
   const [contactos, conversaciones, mensajes, cierres, salientes, derivaciones, respuesta, fuente, canal, dia, embudo] =
     await Promise.all([
@@ -137,7 +140,7 @@ export async function generarReporte(member: TeamMember, dias: RangoDias): Promi
         select s.name as etapa, s.color, s.is_won as ganada, s.is_lost as perdida,
           count(d.id) as cantidad, coalesce(sum(d.value), 0) as valor
         from pipeline_stages s
-          join pipelines p on p.id = s.pipeline_id and p.is_default
+          join pipelines p on p.id = s.pipeline_id and p.is_default and p.tenant_id = ${member.tenantId}::uuid
           left join deals d on d.stage_id = s.id
           left join contacts ct on ct.id = d.contact_id
         where d.id is null or (ct.source <> 'simulador' ${owner})
@@ -199,7 +202,11 @@ export async function serieContactos(member: TeamMember, dias = 7): Promise<{ se
   const desdePrev = new Date(desde.getTime() - dias * 86_400_000);
   // Como texto ISO con cast: el driver no serializa Date en SQL crudo (db.execute).
   const desdePrevIso = desdePrev.toISOString();
-  const owner = member.role === "admin" ? sql`` : sql`and ct.owner_id = ${member.id}`;
+  // Siempre dentro de la cuenta activa; un asesor, ademas, solo lo suyo.
+  const owner =
+    member.role === "admin"
+      ? sql`and ct.tenant_id = ${member.tenantId}::uuid`
+      : sql`and ct.tenant_id = ${member.tenantId}::uuid and ct.owner_id = ${member.id}::uuid`;
   const rows = (await db.execute(sql`
     select to_char(date_trunc('day', ct.created_at), 'YYYY-MM-DD') as dia, count(*) as cantidad
     from contacts ct

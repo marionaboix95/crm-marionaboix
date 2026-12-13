@@ -18,13 +18,13 @@ export async function DELETE(
   if ("response" in auth) return auth.response;
   const { conversationId } = await params;
 
-  const { conversation, contact } = await getConversation(conversationId);
+  const { conversation, contact } = await getConversation(conversationId, auth.member.tenantId);
   const accesible = contact ? canAccessContact(auth.member, contact) : true;
   if (!conversation || !accesible) {
     return NextResponse.json({ error: "Conversacion no encontrada" }, { status: 404 });
   }
 
-  const result = await deleteConversation(conversationId);
+  const result = await deleteConversation(conversationId, auth.member.tenantId);
   if (!result.deleted) {
     return NextResponse.json({ error: "Conversacion no encontrada" }, { status: 404 });
   }

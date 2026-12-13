@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ChevronsUpDown, LogOut, Settings, User as UserIcon } from "lucide-react";
+import { Check, ChevronsUpDown, LogOut, Settings, ShieldCheck, User as UserIcon } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "@/app/login/actions";
 import { leerConfigPublica } from "@/lib/config-publica";
@@ -20,6 +20,12 @@ interface SessionUser {
   fullName: string | null;
 }
 
+interface Cuenta {
+  tenantId: string;
+  nombre: string;
+  role: string;
+}
+
 function initials(name: string | null, email: string | null) {
   const source = name?.trim() || email?.split("@")[0] || "?";
   return source
@@ -31,6 +37,9 @@ function initials(name: string | null, email: string | null) {
 
 export function UserMenu() {
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [cuentas, setCuentas] = useState<Cuenta[]>([]);
+  const [activa, setActiva] = useState<string | null>(null);
+  const [esSuperadmin, setEsSuperadmin] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [, startTransition] = useTransition();
 
@@ -45,7 +54,12 @@ export function UserMenu() {
       .then((datos) => {
         if (!vivo) return;
         const miembro = datos?.member;
-        if (miembro) setUser({ email: miembro.email ?? null, fullName: miembro.name ?? null });
+        if (miembro) {
+          setUser({ email: miembro.email ?? null, fullName: miembro.name ?? null });
+          setActiva(miembro.tenantId ?? null);
+        }
+        setCuentas(Array.isArray(datos?.cuentas) ? datos.cuentas : []);
+        setEsSuperadmin(Boolean(datos?.esSuperadmin));
       })
       .catch(() => {})
       .finally(() => {
@@ -77,6 +91,18 @@ export function UserMenu() {
   }
 
   const displayName = user.fullName || user.email?.split("@")[0] || "Usuario";
+  const nombreCuenta = cuentas.find((c) => c.tenantId === activa)?.nombre ?? null;
+
+  async function cambiarCuenta(tenantId: string) {
+    if (tenantId === activa) return;
+    const r = await fetch("/api/cuenta", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tenantId }),
+    });
+    // Recarga completa: todo lo que se ve depende de la cuenta activa.
+    if (r.ok) window.location.assign("/");
+  }
 
   return (
     <DropdownMenu>
@@ -101,7 +127,7 @@ export function UserMenu() {
             {displayName}
           </p>
           <p className="text-[11px] text-sidebar-foreground/60 truncate">
-            {user.email}
+            {nombreCuenta ?? user.email}
           </p>
         </div>
         <ChevronsUpDown className="h-3.5 w-3.5 text-sidebar-foreground/50 shrink-0" />
@@ -112,6 +138,29 @@ export function UserMenu() {
           <p className="text-xs text-muted-foreground truncate">{user.email}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {esSuperadmin && (
+          <>
+            <DropdownMenuItem render={<Link href="/admin" />}>
+              <ShieldCheck className="h-4 w-4" />
+              Panel de administradora
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {cuentas.length > 1 && (
+          <>
+            <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">
+              Cambiar de cuenta
+            </DropdownMenuLabel>
+            {cuentas.map((c) => (
+              <DropdownMenuItem key={c.tenantId} onClick={() => cambiarCuenta(c.tenantId)}>
+                {c.tenantId === activa ? <Check className="h-4 w-4" /> : <span className="w-4" />}
+                <span className="truncate">{c.nombre}</span>
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem render={<Link href="/settings" />}>
           <UserIcon className="h-4 w-4" />
           Mi perfil

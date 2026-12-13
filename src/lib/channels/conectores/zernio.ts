@@ -82,7 +82,7 @@ export const zernio: Conector = {
     },
   },
 
-  async estado(): Promise<EstadoConector> {
+  async estado(tenantId: string): Promise<EstadoConector> {
     const faltan: string[] = [];
     if (!process.env.ZERNIO_API_KEY) faltan.push("ZERNIO_API_KEY");
     if (!hasZernioWebhookSecret()) faltan.push("ZERNIO_WEBHOOK_SECRET");
@@ -99,7 +99,7 @@ export const zernio: Conector = {
     if (process.env.ZERNIO_API_KEY) {
       try {
         const { listChannelAccounts } = await import("../sync");
-        cuentas = (await listChannelAccounts())
+        cuentas = (await listChannelAccounts(tenantId))
           .filter((a) => a.provider === "zernio")
           .map((a) => ({
             id: a.id,

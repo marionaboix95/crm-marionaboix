@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { pipelines, pipelineStages, deals, contacts } from "@/db/schema";
-import { eq, asc } from "drizzle-orm";
+import { and, eq, asc } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getCurrentMember, ownerFilter } from "@/lib/team";
 import { countDocumentsByContact } from "@/lib/documents";
@@ -16,11 +16,13 @@ export default async function PipelinePage() {
   const allPipelines = await db
     .select()
     .from(pipelines)
+    .where(eq(pipelines.tenantId, member.tenantId))
     .orderBy(asc(pipelines.order));
 
   const allStages = await db
     .select()
     .from(pipelineStages)
+    .where(eq(pipelineStages.tenantId, member.tenantId))
     .orderBy(asc(pipelineStages.order));
 
   const dealRows = await db
@@ -40,9 +42,9 @@ export default async function PipelinePage() {
     .from(deals)
     .leftJoin(contacts, eq(deals.contactId, contacts.id))
     // Un asesor ve solo las operaciones de sus contactos.
-    .where(ownerFilter(member));
+    .where(and(eq(deals.tenantId, member.tenantId), ownerFilter(member)));
 
-  const docCounts = await countDocumentsByContact([...new Set(dealRows.map((d) => d.contactId))]);
+  const docCounts = await countDocumentsByContact(member.tenantId, [...new Set(dealRows.map((d) => d.contactId))]);
 
   const pipelinesWithStages: Pipeline[] = allPipelines.map((p) => ({
     id: p.id,

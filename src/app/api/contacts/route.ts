@@ -17,11 +17,8 @@ export async function GET(request: NextRequest) {
   const search = searchParams.get("search");
   const source = searchParams.get("source");
 
-  const conditions: SQL[] = [];
-
-  // Un asesor ve solo lo suyo. Se filtra aca, en el servidor, no en la tabla.
-  const visibility = ownerFilter(auth.member);
-  if (visibility) conditions.push(visibility);
+  // Solo la cuenta activa; y un asesor, solo lo suyo. Se filtra en el servidor.
+  const conditions: SQL[] = [ownerFilter(auth.member)];
 
   if (search) {
     const searchCond = or(
@@ -45,9 +42,7 @@ export async function GET(request: NextRequest) {
     .from(contacts)
     .leftJoin(teamMembers, eq(teamMembers.id, contacts.ownerId));
 
-  const results = await (conditions.length > 0
-    ? base.where(and(...conditions)).orderBy(desc(contacts.createdAt))
-    : base.orderBy(desc(contacts.createdAt)));
+  const results = await base.where(and(...conditions)).orderBy(desc(contacts.createdAt));
 
   return NextResponse.json(results);
 }
@@ -112,6 +107,7 @@ export async function POST(request: NextRequest) {
     const resultRows = await db
       .insert(contacts)
       .values({
+        tenantId: auth.member.tenantId,
         name,
         email: email || null,
         phone: phone || null,
@@ -136,13 +132,14 @@ export async function POST(request: NextRequest) {
         : auth.member.id;
     if (owner) {
       await assignContact({
+        tenantId: auth.member.tenantId,
         contactId: result.id,
         ownerId: owner,
         by: { type: "member", member: auth.member },
       });
     }
 
-    await emitContactCreated(result.id, { name: result.name, source: result.source });
+    await emitContactCreated(result.tenantId, result.id, { name: result.name, source: result.source });
 
     return NextResponse.json({ ...result, ownerId: owner }, { status: 201 });
   } catch (error) {

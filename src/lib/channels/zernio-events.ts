@@ -84,8 +84,12 @@ async function handleAccountConnected(
     );
   }
 
-  const tenantId = await resolveDefaultTenantId();
-  if (!tenantId) return ignored("sin tenant default");
+  // La cuenta del CRM duena de esta conexion: la que ya la tenia registrada (por el flujo
+  // de conexion). Si nadie la tiene, solo la adopta la cuenta original (instalaciones de
+  // un solo cliente); nunca se asigna a ciegas a otra cuenta.
+  const existente = await getAccountByZernioId(accountId);
+  const tenantId = existente?.tenantId ?? (await resolveDefaultTenantId());
+  if (!tenantId) return ignored("sin cuenta duena");
 
   await upsertZernioAccount({
     tenantId,
@@ -161,7 +165,7 @@ async function handleMessageEvent(
   // el telefono. Guardar el BSUID como segunda identidad hace que esos mensajes
   // futuros caigan en el mismo contacto en vez de crear uno nuevo.
   if (identity.bsuid && identity.bsuid !== identity.externalId) {
-    await linkExtraIdentity(contactId, platform, identity.bsuid, identity.handle);
+    await linkExtraIdentity(account.tenantId, contactId, platform, identity.bsuid, identity.handle);
   }
 
   const conversation = await upsertConversation({

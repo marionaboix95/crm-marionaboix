@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   // Que el agente no pueda contestar NO es un error de esta ruta: el mensaje entro al
   // CRM igual y vuelve en la respuesta con `agente.ok === false` y el motivo. Aca solo
   // quedan los dos casos en que no hay nada que simular.
-  const r = await enviarMensajeSimulado({ conversationId, texto: texto.slice(0, 4000) });
+  const r = await enviarMensajeSimulado({ tenantId: auth.member.tenantId, conversationId, texto: texto.slice(0, 4000) });
   if ("error" in r) {
     const mensaje =
       r.error === "no_simulada" ? "Esa conversacion no es del simulador." : "Conversacion no encontrada.";

@@ -21,7 +21,7 @@ import {
   createTemplate as createZernioTemplate,
   listTemplates as listZernioTemplates,
 } from "@/lib/zernio/whatsapp";
-import { requireMember } from "@/lib/api-auth";
+import { requireAdmin, requireMember } from "@/lib/api-auth";
 
 /**
  * Las plantillas viven en la WABA, no en el proveedor: Zernio expone
@@ -29,11 +29,15 @@ import { requireMember } from "@/lib/api-auth";
  * components, status), asi que el resto del archivo y la tabla local no cambian.
  * Con `WHATSAPP_PROVIDER=meta` se sigue hablando con Graph directo.
  */
-async function fetchRemoteTemplates(): Promise<{
+async function fetchRemoteTemplates(tenantId: string): Promise<{
   templates?: MetaTemplate[];
   error?: string;
 }> {
   if (whatsappProvider() === "meta") {
+    // Meta directo es de la instalacion original: otras cuentas no lo usan.
+    if (tenantId !== (await resolveDefaultTenantId())) {
+      return { error: "Esta cuenta no tiene WhatsApp conectado" };
+    }
     const account = await getPrimaryAccount();
     const remote = await getTemplates(account);
     return remote.success
@@ -41,7 +45,6 @@ async function fetchRemoteTemplates(): Promise<{
       : { error: remote.error?.message || "No se pudo sincronizar con Meta" };
   }
 
-  const tenantId = await resolveDefaultTenantId();
   const account = await getAccountForChannel(tenantId, "whatsapp");
   if (!account?.zernioAccountId) {
     return { error: "No hay cuenta de WhatsApp conectada en Zernio" };
@@ -52,7 +55,7 @@ async function fetchRemoteTemplates(): Promise<{
     : { error: remote.error.message };
 }
 
-async function createRemoteTemplate(input: {
+async function createRemoteTemplate(tenantId: string, input: {
   name: string;
   language: string;
   category: "MARKETING" | "UTILITY";
@@ -64,6 +67,9 @@ async function createRemoteTemplate(input: {
   error?: { code?: number; message?: string };
 }> {
   if (whatsappProvider() === "meta") {
+    if (tenantId !== (await resolveDefaultTenantId())) {
+      return { success: false, error: { message: "Esta cuenta no tiene WhatsApp conectado" } };
+    }
     const account = await getPrimaryAccount();
     const result = await createTemplate(account, input);
     return {
@@ -74,7 +80,6 @@ async function createRemoteTemplate(input: {
     };
   }
 
-  const tenantId = await resolveDefaultTenantId();
   const account = await getAccountForChannel(tenantId, "whatsapp");
   if (!account?.zernioAccountId) {
     return {
@@ -102,20 +107,23 @@ async function createRemoteTemplate(input: {
 
 type TemplateValues = typeof whatsappTemplates.$inferInsert;
 
-function listLocal() {
+function listLocal(tenantId: string) {
   return db
     .select()
     .from(whatsappTemplates)
+    .where(eq(whatsappTemplates.tenantId, tenantId))
     .orderBy(desc(whatsappTemplates.updatedAt));
 }
 
 /** Inserta o actualiza por (name, language) y devuelve la fila resultante. */
 async function upsertTemplate(values: TemplateValues) {
+  const tenantId = values.tenantId;
   const [existing] = await db
     .select()
     .from(whatsappTemplates)
     .where(
       and(
+        eq(whatsappTemplates.tenantId, tenantId),
         eq(whatsappTemplates.name, values.name),
         eq(whatsappTemplates.language, values.language ?? "es")
       )
@@ -142,10 +150,11 @@ export async function GET(request: NextRequest) {
   let syncError: string | undefined;
 
   if (sync) {
-    const remote = await fetchRemoteTemplates();
+    const remote = await fetchRemoteTemplates(auth.member.tenantId);
     if (remote.templates) {
       for (const t of remote.templates) {
         await upsertTemplate({
+          tenantId: auth.member.tenantId,
           name: t.name,
           language: t.language || "es",
           category: t.category || "UTILITY",
@@ -159,7 +168,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const templates = await listLocal();
+  const templates = await listLocal(auth.member.tenantId);
   return NextResponse.json({ templates, ...(syncError ? { syncError } : {}) });
 }
 
@@ -180,7 +189,7 @@ const createSchema = z.object({
 
 /** POST /api/whatsapp/templates — crea la plantilla en Meta y la guarda local. */
 export async function POST(request: NextRequest) {
-  const auth = await requireMember();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
   let raw: unknown;
   try {
@@ -217,7 +226,7 @@ export async function POST(request: NextRequest) {
   }
 
   const components = [buildBodyComponent(bodyText, filledExamples)];
-  const result = await createRemoteTemplate({
+  const result = await createRemoteTemplate(auth.member.tenantId, {
     name,
     language,
     category,
@@ -236,6 +245,7 @@ export async function POST(request: NextRequest) {
   }
 
   const row = await upsertTemplate({
+    tenantId: auth.member.tenantId,
     name,
     language,
     category,

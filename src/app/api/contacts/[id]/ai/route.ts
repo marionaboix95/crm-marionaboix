@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { contacts } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { canAccessContactId } from "@/lib/team";
 import { requireMember } from "@/lib/api-auth";
 
@@ -55,7 +55,7 @@ export async function PATCH(
   const [updated] = await db
     .update(contacts)
     .set(update)
-    .where(eq(contacts.id, id))
+    .where(and(eq(contacts.id, id), eq(contacts.tenantId, member.tenantId)))
     .returning({
       id: contacts.id,
       aiEnabled: contacts.aiEnabled,

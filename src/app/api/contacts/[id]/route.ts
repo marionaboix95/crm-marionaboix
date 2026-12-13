@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { contacts, deals, activities, teamMembers } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireMember } from "@/lib/api-auth";
 import { camposContacto } from "@/lib/config";
 import { validarCamposPersonalizados } from "@/lib/config/campos";
@@ -20,7 +20,7 @@ export async function GET(
   const contactRows = await db
     .select()
     .from(contacts)
-    .where(eq(contacts.id, id))
+    .where(and(eq(contacts.id, id), eq(contacts.tenantId, auth.member.tenantId)))
     .limit(1);
   const contact = contactRows[0];
 
@@ -43,12 +43,12 @@ export async function GET(
   const contactDeals = await db
     .select()
     .from(deals)
-    .where(eq(deals.contactId, id));
+    .where(and(eq(deals.contactId, id), eq(deals.tenantId, auth.member.tenantId)));
 
   const contactActivities = await db
     .select()
     .from(activities)
-    .where(eq(activities.contactId, id));
+    .where(and(eq(activities.contactId, id), eq(activities.tenantId, auth.member.tenantId)));
 
   return NextResponse.json({
     ...contact,
@@ -76,7 +76,7 @@ export async function PUT(
   const existingRows = await db
     .select()
     .from(contacts)
-    .where(eq(contacts.id, id))
+    .where(and(eq(contacts.id, id), eq(contacts.tenantId, auth.member.tenantId)))
     .limit(1);
   const existing = existingRows[0];
 
@@ -97,6 +97,7 @@ export async function PUT(
       );
     }
     const result = await assignContact({
+      tenantId: auth.member.tenantId,
       contactId: id,
       ownerId: body.ownerId || null,
       by: { type: "member", member: auth.member },
@@ -137,7 +138,7 @@ export async function PUT(
   const resultRows = await db
     .update(contacts)
     .set(updateData)
-    .where(eq(contacts.id, id))
+    .where(and(eq(contacts.id, id), eq(contacts.tenantId, auth.member.tenantId)))
     .returning();
   const result = resultRows[0];
 
@@ -155,7 +156,7 @@ export async function DELETE(
   const existingRows = await db
     .select()
     .from(contacts)
-    .where(eq(contacts.id, id))
+    .where(and(eq(contacts.id, id), eq(contacts.tenantId, auth.member.tenantId)))
     .limit(1);
   const existing = existingRows[0];
 
@@ -168,6 +169,6 @@ export async function DELETE(
 
   // Los archivos del bucket no se van por cascade: primero ellos, despues la fila.
   await purgeContactDocuments(id);
-  await db.delete(contacts).where(eq(contacts.id, id));
+  await db.delete(contacts).where(and(eq(contacts.id, id), eq(contacts.tenantId, auth.member.tenantId)));
   return NextResponse.json({ success: true });
 }

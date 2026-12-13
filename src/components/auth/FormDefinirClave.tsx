@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Estado = "verificando" | "listo" | "invalido" | "guardado";
 
-const MINIMO = 8;
+const MINIMO = 12;
 
 /**
  * Donde aterriza quien hace clic en un correo de acceso (invitacion o recuperacion):

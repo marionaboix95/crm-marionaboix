@@ -16,6 +16,6 @@ export async function POST(request: NextRequest) {
     /* sin cuerpo = todas */
   }
   const ids = Array.isArray(body.ids) ? body.ids.filter((x) => typeof x === "string") : undefined;
-  const updated = await markNotificationsRead(auth.member.id, ids);
+  const updated = await markNotificationsRead(auth.member.id, auth.member.tenantId, ids);
   return NextResponse.json({ updated });
 }

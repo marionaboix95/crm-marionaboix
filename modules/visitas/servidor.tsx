@@ -151,6 +151,7 @@ const modulo: ModuloServidor = {
           type: "note",
           description: `Agente IA inicio la coordinacion de una visita: ${lugar}`,
           contactId: ctx.contactId,
+          tenantId: ctx.tenantId,
         });
         return {
           ok: true,

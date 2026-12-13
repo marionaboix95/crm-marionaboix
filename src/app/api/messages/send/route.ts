@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { deliverMessage } from "@/lib/channels/deliver";
 import { db } from "@/db";
 import { conversations } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { canAccessContactId } from "@/lib/team";
 import { requireMember } from "@/lib/api-auth";
 
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
   const [conv] = await db
     .select({ contactId: conversations.contactId })
     .from(conversations)
-    .where(eq(conversations.id, body.conversationId))
+    .where(and(eq(conversations.id, body.conversationId), eq(conversations.tenantId, member.tenantId)))
     .limit(1);
   if (!conv || (conv.contactId && !(await canAccessContactId(member, conv.contactId)))) {
     return NextResponse.json({ error: "conversation_not_found" }, { status: 404 });

@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { setDealStage } from "@/lib/deals/stage";
 import { db } from "@/db";
 import { deals, contacts, pipelineStages } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
 import { requireMember } from "@/lib/api-auth";
-import { ownerFilter } from "@/lib/team";
+import { canAccessContactId, ownerFilter } from "@/lib/team";
 
 export async function GET() {
   const auth = await requireMember();
@@ -34,13 +34,16 @@ export async function GET() {
     .leftJoin(contacts, eq(deals.contactId, contacts.id))
     .leftJoin(pipelineStages, eq(deals.stageId, pipelineStages.id))
     // Un asesor ve las operaciones de SUS contactos.
-    .where(ownerFilter(auth.member))
+    .where(and(eq(deals.tenantId, auth.member.tenantId), ownerFilter(auth.member)))
     .orderBy(desc(deals.createdAt));
 
   return NextResponse.json(results);
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireMember();
+  if ("response" in auth) return auth.response;
+  const tenantId = auth.member.tenantId;
   let body;
   try {
     body = await request.json();
@@ -56,16 +59,27 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Get first stage if none provided
-  let finalStageId = stageId;
-  if (!finalStageId) {
+  if (typeof contactId !== "string" || !(await canAccessContactId(auth.member, contactId))) {
+    return NextResponse.json({ error: "Contacto no encontrado" }, { status: 404 });
+  }
+
+  // Etapa: la indicada (si es de esta cuenta) o la primera de la cuenta.
+  let finalStageId: string | undefined;
+  if (stageId) {
+    const [st] = await db
+      .select({ id: pipelineStages.id })
+      .from(pipelineStages)
+      .where(and(eq(pipelineStages.id, String(stageId)), eq(pipelineStages.tenantId, tenantId)))
+      .limit(1);
+    finalStageId = st?.id;
+  } else {
     const firstStageRows = await db
       .select()
       .from(pipelineStages)
+      .where(eq(pipelineStages.tenantId, tenantId))
       .orderBy(pipelineStages.order)
       .limit(1);
-    const firstStage = firstStageRows[0];
-    finalStageId = firstStage?.id;
+    finalStageId = firstStageRows[0]?.id;
   }
 
   if (!finalStageId) {
@@ -80,6 +94,7 @@ export async function POST(request: NextRequest) {
     const resultRows = await db
       .insert(deals)
       .values({
+        tenantId,
         title,
         value: value || 0,
         stageId: finalStageId,
@@ -94,7 +109,7 @@ export async function POST(request: NextRequest) {
     const result = resultRows[0];
 
     // "Lead colocado en el pipeline": mismo evento, sin etapa anterior.
-    await setDealStage({ dealId: result.id, stageId: finalStageId, justCreated: true });
+    await setDealStage({ tenantId: auth.member.tenantId, dealId: result.id, stageId: finalStageId, justCreated: true });
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

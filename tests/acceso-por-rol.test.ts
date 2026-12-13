@@ -1,52 +1,75 @@
 import { describe, it, expect } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { ownerFilter, visibleOwnerId } from "@/lib/team";
+import { canAccessContact, ownerFilter, visibleOwnerId } from "@/lib/team";
 import type { TeamMember } from "@/lib/team";
 
 /**
- * El filtro por propietario es lo unico que separa "el asesor ve sus contactos" de "el
- * asesor ve toda la cartera del cliente". Si un dia `ownerFilter` devolviera `undefined`
- * para un asesor, nada fallaria: las pantallas cargarian igual, con datos de mas. Por eso
- * el admin tiene que ser el UNICO caso sin filtro.
+ * Dos barreras que fallan en silencio si se rompen:
+ *  1. CUENTA: nadie ve datos de otra cuenta, ni siquiera un admin (espacios).
+ *  2. PROPIETARIO: dentro de su cuenta, el asesor ve solo lo suyo.
+ * Si un dia `ownerFilter` dejara de filtrar por cuenta, las pantallas cargarian igual,
+ * con datos de otros clientes. Por eso se comprueba aqui sin base.
  */
 
-function miembro(role: "admin" | "asesor"): TeamMember {
+const CUENTA_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const CUENTA_B = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+
+function miembro(role: "admin" | "asesor", tenantId = CUENTA_A): TeamMember {
   return {
     id: "11111111-1111-1111-1111-111111111111",
     email: "persona@ejemplo.com",
     name: "Persona",
     role,
     active: true,
-  } as TeamMember;
+    tenantId,
+    rolCuenta: role === "admin" ? "administrador" : "equipo",
+    esSuperadmin: false,
+    debeCambiarClave: false,
+  };
 }
 
-describe("visibilidad por rol", () => {
-  it("el administrador no lleva filtro", () => {
-    expect(ownerFilter(miembro("admin"))).toBeUndefined();
-    expect(visibleOwnerId(miembro("admin"))).toBeUndefined();
+const enSql = (m: TeamMember) => new PgDialect().sqlToQuery(ownerFilter(m));
+
+describe("aislamiento por cuenta", () => {
+  it("el administrador filtra por SU cuenta", () => {
+    const { sql, params } = enSql(miembro("admin"));
+    expect(sql).toContain("tenant_id");
+    expect(params).toContain(CUENTA_A);
+    expect(params).not.toContain(CUENTA_B);
   });
 
-  it("el asesor siempre lleva filtro", () => {
+  it("el asesor filtra por su cuenta y por su id", () => {
     const m = miembro("asesor");
-    expect(ownerFilter(m)).toBeDefined();
-    expect(visibleOwnerId(m)).toBe(m.id);
-  });
-
-  it("el filtro del asesor compara owner_id contra su propio id", () => {
-    const m = miembro("asesor");
-    const condicion = ownerFilter(m)!;
-    // Se traduce la condicion a SQL sin tocar la base: asi se ve por que columna filtra
-    // y con que valor. Lo que no puede pasar es que filtre por otra columna o por un id
-    // que no sea el de quien pregunta.
-    const { sql, params } = new PgDialect().sqlToQuery(condicion);
+    const { sql, params } = enSql(m);
+    expect(sql).toContain("tenant_id");
     expect(sql).toContain("owner_id");
+    expect(params).toContain(CUENTA_A);
     expect(params).toContain(m.id);
   });
 
+  it("un contacto de otra cuenta es inaccesible, aunque seas admin", () => {
+    const admin = miembro("admin");
+    expect(canAccessContact(admin, { ownerId: null, tenantId: CUENTA_B })).toBe(false);
+    expect(canAccessContact(admin, { ownerId: admin.id, tenantId: CUENTA_B })).toBe(false);
+    expect(canAccessContact(admin, { ownerId: null, tenantId: CUENTA_A })).toBe(true);
+  });
+
+  it("el asesor solo accede a lo suyo dentro de su cuenta", () => {
+    const m = miembro("asesor");
+    expect(canAccessContact(m, { ownerId: m.id, tenantId: CUENTA_A })).toBe(true);
+    expect(canAccessContact(m, { ownerId: "otro", tenantId: CUENTA_A })).toBe(false);
+    expect(canAccessContact(m, { ownerId: m.id, tenantId: CUENTA_B })).toBe(false);
+  });
+});
+
+describe("visibilidad por rol", () => {
+  it("el administrador no lleva filtro de propietario", () => {
+    expect(visibleOwnerId(miembro("admin"))).toBeUndefined();
+  });
+
   it("un rol desconocido no se trata como administrador", () => {
-    // Si manana aparece un rol nuevo en la base, el default seguro es ver menos, no mas.
     const raro = { ...miembro("asesor"), role: "lo-que-sea" } as unknown as TeamMember;
-    expect(ownerFilter(raro)).toBeDefined();
+    expect(enSql(raro).sql).toContain("owner_id");
     expect(visibleOwnerId(raro)).toBe(raro.id);
   });
 });

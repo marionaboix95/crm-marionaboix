@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "@/db";
-import { contacts, teamMembers } from "@/db/schema";
-import { asc, eq, type SQL } from "drizzle-orm";
+import { contacts, teamMembers, tenantMembers, tenants } from "@/db/schema";
+import { and, asc, eq, type SQL } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { ID_MIEMBRO_LOCAL, modoLocal } from "@/lib/modo-local";
 
@@ -20,23 +21,95 @@ import { ID_MIEMBRO_LOCAL, modoLocal } from "@/lib/modo-local";
  */
 
 export type TeamRole = "admin" | "asesor";
+export type RolCuenta = "propietaria" | "administrador" | "equipo" | "lectura";
 
 export interface TeamMember {
   id: string;
   email: string;
   name: string | null;
+  /** Rol DENTRO de la cuenta activa, traducido al modelo del nucleo. */
   role: TeamRole;
   active: boolean;
+  /** Cuenta (espacio) activa: todo lo que se lee y escribe va filtrado por ella. */
+  tenantId: string;
+  rolCuenta: RolCuenta;
+  /** Superadmin de la plataforma: puede abrir el panel de administradora. */
+  esSuperadmin: boolean;
+  debeCambiarClave: boolean;
 }
 
-function toMember(row: typeof teamMembers.$inferSelect): TeamMember {
+/** Cookie con la cuenta activa. Se valida contra tenant_members en cada peticion. */
+export const COOKIE_CUENTA = "gw_cuenta";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function rolCuenta(valor: string): RolCuenta {
+  return valor === "propietaria" || valor === "administrador" || valor === "lectura"
+    ? valor
+    : "equipo";
+}
+
+function toMember(
+  row: typeof teamMembers.$inferSelect,
+  cuenta: { tenantId: string; role: string }
+): TeamMember {
+  const rc = rolCuenta(cuenta.role);
   return {
     id: row.id,
     email: row.email,
     name: row.name,
-    role: row.role === "admin" ? "admin" : "asesor",
+    role: rc === "propietaria" || rc === "administrador" ? "admin" : "asesor",
     active: row.active,
+    tenantId: cuenta.tenantId,
+    rolCuenta: rc,
+    esSuperadmin: row.esSuperadmin,
+    debeCambiarClave: row.debeCambiarClave,
   };
+}
+
+export interface CuentaDeUsuario {
+  tenantId: string;
+  nombre: string;
+  role: RolCuenta;
+}
+
+/** Cuentas activas a las que entra un usuario (para el selector de cuenta). */
+export async function cuentasDeUsuario(userId: string): Promise<CuentaDeUsuario[]> {
+  const filas = await db
+    .select({ tenantId: tenantMembers.tenantId, role: tenantMembers.role, nombre: tenants.name })
+    .from(tenantMembers)
+    .innerJoin(tenants, eq(tenants.id, tenantMembers.tenantId))
+    .where(
+      and(
+        eq(tenantMembers.userId, userId),
+        eq(tenantMembers.active, true),
+        eq(tenants.status, "activa")
+      )
+    )
+    .orderBy(asc(tenantMembers.createdAt));
+  return filas.map((f) => ({ tenantId: f.tenantId, nombre: f.nombre, role: rolCuenta(f.role) }));
+}
+
+/**
+ * Cuenta activa del usuario: la de la cookie si sigue siendo suya; si no, la primera de
+ * la que es propietaria; si no, la primera a la que pertenece. null = ninguna.
+ */
+async function resolverCuenta(
+  userId: string
+): Promise<{ tenantId: string; role: string } | null> {
+  const lista = await cuentasDeUsuario(userId);
+  if (lista.length === 0) return null;
+  let pedida: string | undefined;
+  try {
+    pedida = (await cookies()).get(COOKIE_CUENTA)?.value;
+  } catch {
+    pedida = undefined; // fuera de una peticion (no deberia pasar aca)
+  }
+  const elegida =
+    (pedida && UUID.test(pedida) && lista.find((c) => c.tenantId === pedida)) ||
+    lista.find((c) => c.role === "propietaria") ||
+    lista[0];
+  return { tenantId: elegida.tenantId, role: elegida.role };
 }
 
 /**
@@ -57,7 +130,9 @@ export async function getCurrentMember(): Promise<TeamMember | null> {
       .from(teamMembers)
       .where(eq(teamMembers.id, ID_MIEMBRO_LOCAL))
       .limit(1);
-    return row ? toMember(row) : null;
+    if (!row) return null;
+    const cuenta = await resolverCuenta(row.id);
+    return cuenta ? toMember(row, cuenta) : null;
   }
 
   const supabase = await createClient();
@@ -73,25 +148,74 @@ export async function getCurrentMember(): Promise<TeamMember | null> {
     .limit(1);
 
   if (!row || !row.active) return null;
-  return toMember(row);
+  // Con contrasena temporal no se entra a nada hasta cambiarla (/cambiar-clave).
+  if (row.debeCambiarClave) return null;
+  const cuenta = await resolverCuenta(row.id);
+  if (!cuenta) return null;
+  await marcarAcceso(row);
+  return toMember(row, cuenta);
 }
 
-export async function listMembers(opts?: {
+/** Ultimo acceso para el panel de administradora; como mucho una escritura cada 5 min. */
+async function marcarAcceso(row: typeof teamMembers.$inferSelect): Promise<void> {
+  const hace = row.ultimoAcceso ? Date.now() - row.ultimoAcceso.getTime() : Infinity;
+  if (hace < 5 * 60 * 1000) return;
+  try {
+    await db.update(teamMembers).set({ ultimoAcceso: new Date() }).where(eq(teamMembers.id, row.id));
+  } catch {
+    /* no bloquea el acceso */
+  }
+}
+
+/**
+ * Usuario de la sesion aunque no tenga cuenta activa (para el panel de administradora y
+ * para el cambio obligatorio de contrasena). null si no hay sesion o esta desactivado.
+ */
+export async function getUsuarioSesion(): Promise<typeof teamMembers.$inferSelect | null> {
+  let id: string | undefined;
+  if (modoLocal()) {
+    id = ID_MIEMBRO_LOCAL;
+  } else {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    id = user?.id;
+  }
+  if (!id) return null;
+  const [row] = await db.select().from(teamMembers).where(eq(teamMembers.id, id)).limit(1);
+  return row && row.active ? row : null;
+}
+
+/** Miembros de UNA cuenta (por defecto, la activa de quien pregunta). */
+export async function listMembers(opts: {
+  tenantId: string;
   onlyActive?: boolean;
 }): Promise<TeamMember[]> {
-  const rows = await db.select().from(teamMembers).orderBy(asc(teamMembers.createdAt));
+  const rows = await db
+    .select({ m: teamMembers, role: tenantMembers.role, activoCuenta: tenantMembers.active })
+    .from(tenantMembers)
+    .innerJoin(teamMembers, eq(teamMembers.id, tenantMembers.userId))
+    .where(eq(tenantMembers.tenantId, opts.tenantId))
+    .orderBy(asc(tenantMembers.createdAt));
   return rows
-    .filter((r) => !opts?.onlyActive || r.active)
-    .map(toMember);
+    .filter((r) => !opts.onlyActive || (r.m.active && r.activoCuenta))
+    .map((r) => ({
+      ...toMember(r.m, { tenantId: opts.tenantId, role: r.role }),
+      active: r.m.active && r.activoCuenta,
+    }));
 }
 
-export async function getMember(id: string): Promise<TeamMember | null> {
-  const [row] = await db
-    .select()
-    .from(teamMembers)
-    .where(eq(teamMembers.id, id))
+/** Un miembro de una cuenta concreta; null si no pertenece a ella. */
+export async function getMember(id: string, tenantId: string): Promise<TeamMember | null> {
+  const [r] = await db
+    .select({ m: teamMembers, role: tenantMembers.role, activoCuenta: tenantMembers.active })
+    .from(tenantMembers)
+    .innerJoin(teamMembers, eq(teamMembers.id, tenantMembers.userId))
+    .where(and(eq(tenantMembers.userId, id), eq(tenantMembers.tenantId, tenantId)))
     .limit(1);
-  return row ? toMember(row) : null;
+  if (!r) return null;
+  return { ...toMember(r.m, { tenantId, role: r.role }), active: r.m.active && r.activoCuenta };
 }
 
 /**
@@ -99,9 +223,10 @@ export async function getMember(id: string): Promise<TeamMember | null> {
  * Para tablas que cuelgan del contacto (conversaciones, operaciones, actividades) se
  * hace join a `contacts` y se aplica la misma condicion.
  */
-export function ownerFilter(member: TeamMember): SQL | undefined {
-  if (member.role === "admin") return undefined;
-  return eq(contacts.ownerId, member.id);
+export function ownerFilter(member: TeamMember): SQL {
+  const deLaCuenta = eq(contacts.tenantId, member.tenantId);
+  if (member.role === "admin") return deLaCuenta;
+  return and(deLaCuenta, eq(contacts.ownerId, member.id))!;
 }
 
 /**
@@ -114,8 +239,9 @@ export function visibleOwnerId(member: TeamMember): string | undefined {
 /** true si el miembro puede ver/tocar este contacto. */
 export function canAccessContact(
   member: TeamMember,
-  contact: { ownerId: string | null }
+  contact: { ownerId: string | null; tenantId: string }
 ): boolean {
+  if (contact.tenantId !== member.tenantId) return false;
   return member.role === "admin" || contact.ownerId === member.id;
 }
 
@@ -128,13 +254,13 @@ export async function canAccessContactId(
   member: TeamMember,
   contactId: string
 ): Promise<boolean> {
-  if (member.role === "admin") return true;
   const [row] = await db
     .select({ ownerId: contacts.ownerId })
     .from(contacts)
-    .where(eq(contacts.id, contactId))
+    .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, member.tenantId)))
     .limit(1);
-  return Boolean(row) && row.ownerId === member.id;
+  if (!row) return false;
+  return member.role === "admin" || row.ownerId === member.id;
 }
 
 /** true si ya hay al menos un miembro: decide si el registro publico sigue abierto. */
@@ -152,13 +278,14 @@ export async function hayMiembros(): Promise<boolean> {
  * de adivinar.
  */
 export async function findMemberByName(
-  query: string
+  query: string,
+  tenantId: string
 ): Promise<
   | { status: "found"; member: TeamMember }
   | { status: "ambiguous"; candidates: TeamMember[] }
   | { status: "not_found"; available: TeamMember[] }
 > {
-  const members = await listMembers({ onlyActive: true });
+  const members = await listMembers({ tenantId, onlyActive: true });
   const q = normalize(query);
   if (!q) return { status: "not_found", available: members };
 

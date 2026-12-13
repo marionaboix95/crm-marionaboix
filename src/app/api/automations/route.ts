@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
-  return NextResponse.json(await listAutomations());
+  return NextResponse.json(await listAutomations(auth.member.tenantId));
 }
 
 /** Crear una regla (solo admin). El cuerpo se valida contra el catalogo. */
@@ -32,6 +32,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: valid.errors.join(". "), errors: valid.errors }, { status: 400 });
   }
 
-  const created = await createAutomation(valid.data);
+  const created = await createAutomation(auth.member.tenantId, valid.data);
   return NextResponse.json(created, { status: 201 });
 }

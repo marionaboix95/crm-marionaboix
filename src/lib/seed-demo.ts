@@ -8,13 +8,12 @@ import {
   messages,
   pipelineStages,
   pipelines,
-  teamMembers,
+  tenantMembers,
 } from "@/db/schema";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { camposContacto, getConfig } from "@/lib/config";
 import { setDealStage } from "@/lib/deals/stage";
 import { ingestMessage, linkExtraIdentity, upsertConversation } from "@/lib/channels/ingest";
-import { resolveDefaultTenantId } from "@/lib/tenants";
 import { modulosActivos } from "@/lib/modules";
 import type { CampoConfig, GuionDemo } from "@/lib/config/schema";
 import type { ValoresCampos } from "@/lib/config/campos";
@@ -142,19 +141,19 @@ export interface ResultadoSeed {
   modulos: string[];
 }
 
-export async function cargarDatosDemo(): Promise<ResultadoSeed> {
+export async function cargarDatosDemo(tenantId: string): Promise<ResultadoSeed> {
   const resultado: ResultadoSeed = { yaExistia: false, contactos: 0, operaciones: 0, conversaciones: 0, mensajes: 0, modulos: [] };
 
   const [existente] = await db
     .select({ id: contacts.id })
     .from(contacts)
-    .where(sql`'demo' = any(${contacts.tags})`)
+    .where(and(eq(contacts.tenantId, tenantId), sql`'demo' = any(${contacts.tags})`))
     .limit(1);
 
   if (existente) {
     resultado.yaExistia = true;
   } else {
-    await sembrarNucleo(resultado);
+    await sembrarNucleo(tenantId, resultado);
   }
 
   for (const m of modulosActivos()) {
@@ -166,9 +165,13 @@ export async function cargarDatosDemo(): Promise<ResultadoSeed> {
   return resultado;
 }
 
-async function sembrarNucleo(r: ResultadoSeed) {
-  const tenantId = await resolveDefaultTenantId();
-  const [admin] = await db.select({ id: teamMembers.id }).from(teamMembers).orderBy(asc(teamMembers.createdAt)).limit(1);
+async function sembrarNucleo(tenantId: string, r: ResultadoSeed) {
+  const [admin] = await db
+    .select({ id: tenantMembers.userId })
+    .from(tenantMembers)
+    .where(eq(tenantMembers.tenantId, tenantId))
+    .orderBy(asc(tenantMembers.createdAt))
+    .limit(1);
   const campos = camposContacto();
   const ahora = Date.now();
   const dia = 86_400_000;
@@ -203,7 +206,11 @@ async function sembrarNucleo(r: ResultadoSeed) {
   r.contactos = creados.length;
 
   // Operaciones repartidas por etapa del pipeline por defecto.
-  const [pipeline] = await db.select().from(pipelines).where(eq(pipelines.isDefault, true)).limit(1);
+  const [pipeline] = await db
+    .select()
+    .from(pipelines)
+    .where(and(eq(pipelines.tenantId, tenantId), eq(pipelines.isDefault, true)))
+    .limit(1);
   if (pipeline) {
     const stages = await db.select().from(pipelineStages).where(eq(pipelineStages.pipelineId, pipeline.id)).orderBy(asc(pipelineStages.order));
     if (stages.length > 0) {
@@ -213,6 +220,7 @@ async function sembrarNucleo(r: ResultadoSeed) {
         const [deal] = await db
           .insert(deals)
           .values({
+            tenantId,
             title: creados[i].name,
             value: valores[i % valores.length] * 100,
             stageId: stage.id,
@@ -222,7 +230,7 @@ async function sembrarNucleo(r: ResultadoSeed) {
             updatedAt: new Date(ahora - i * dia),
           })
           .returning({ id: deals.id });
-        await setDealStage({ dealId: deal.id, stageId: stage.id, justCreated: true });
+        await setDealStage({ tenantId, dealId: deal.id, stageId: stage.id, justCreated: true });
         r.operaciones++;
       }
     }
@@ -240,6 +248,7 @@ async function sembrarNucleo(r: ResultadoSeed) {
       type: (["call", "email", "note", "meeting"] as const)[i % 4],
       description: notas[i % notas.length],
       contactId: creados[i].id,
+      tenantId,
       scheduledAt: i % 4 === 3 ? new Date(ahora + (i + 2) * dia) : null,
       completedAt: i % 4 === 3 ? null : new Date(ahora - i * dia),
       createdAt: new Date(ahora - (i + 1) * dia),
@@ -255,9 +264,9 @@ async function sembrarNucleo(r: ResultadoSeed) {
     const contacto = creados[i];
     const canal = canales[i % canales.length];
     const externalId = `demo:${contacto.id}`;
-    await linkExtraIdentity(contacto.id, canal, externalId, null);
+    await linkExtraIdentity(tenantId, contacto.id, canal, externalId, null);
     const conv = await upsertConversation({
-      tenantId: tenantId ?? "",
+      tenantId,
       contactId: contacto.id,
       accountId: null,
       channel: canal,
@@ -325,6 +334,6 @@ async function sembrarNucleo(r: ResultadoSeed) {
     await db.execute(sql`
       update conversations set ai_enabled = false, needs_human = true,
         needs_human_reason = 'pidio hablar con una persona (financiamiento)', needs_human_at = now()
-      where contact_id = ${creados[4].id}`);
+      where contact_id = ${creados[4].id} and tenant_id = ${tenantId}::uuid`);
   }
 }

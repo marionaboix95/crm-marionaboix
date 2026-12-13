@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { contacts, conversations } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireMember } from "@/lib/api-auth";
 import { canAccessContactId } from "@/lib/team";
 
@@ -32,7 +32,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ error: "JSON invalido" }, { status: 400 });
   }
 
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, conversationId)).limit(1);
+  const [conv] = await db.select().from(conversations).where(and(eq(conversations.id, conversationId), eq(conversations.tenantId, auth.member.tenantId))).limit(1);
   if (!conv || (conv.contactId && !(await canAccessContactId(auth.member, conv.contactId)))) {
     return NextResponse.json({ error: "Conversacion no encontrada" }, { status: 404 });
   }
@@ -50,25 +50,25 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         needsHumanAt: null,
         updatedAt: now,
       })
-      .where(eq(conversations.id, conversationId));
+      .where(and(eq(conversations.id, conversationId), eq(conversations.tenantId, auth.member.tenantId)));
     if (conv.contactId && body.enabled === true) {
       await db
         .update(contacts)
         .set({ aiEnabled: true, needsHuman: false, needsHumanReason: null, needsHumanAt: null, updatedAt: now })
-        .where(eq(contacts.id, conv.contactId));
+        .where(and(eq(contacts.id, conv.contactId), eq(contacts.tenantId, auth.member.tenantId)));
     }
   } else if (body.enabled === false) {
     await db
       .update(conversations)
       .set({ aiEnabled: false, updatedAt: now })
-      .where(eq(conversations.id, conversationId));
+      .where(and(eq(conversations.id, conversationId), eq(conversations.tenantId, auth.member.tenantId)));
   } else {
     return NextResponse.json({ error: "Nada para actualizar" }, { status: 400 });
   }
 
-  const [c2] = await db.select().from(conversations).where(eq(conversations.id, conversationId)).limit(1);
+  const [c2] = await db.select().from(conversations).where(and(eq(conversations.id, conversationId), eq(conversations.tenantId, auth.member.tenantId))).limit(1);
   const [contact] = conv.contactId
-    ? await db.select().from(contacts).where(eq(contacts.id, conv.contactId)).limit(1)
+    ? await db.select().from(contacts).where(and(eq(contacts.id, conv.contactId), eq(contacts.tenantId, auth.member.tenantId))).limit(1)
     : [null];
 
   return NextResponse.json({

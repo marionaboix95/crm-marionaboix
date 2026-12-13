@@ -158,6 +158,7 @@ async function findOrCreateContact(
     type: "note",
     description: "Nuevo contacto via WhatsApp (escribio primero)",
     contactId: created.id,
+    tenantId,
     createdAt: now,
   });
 
@@ -171,7 +172,7 @@ async function findOrCreateContact(
  * escribir en una semana, asumimos que el ciclo con el asesor termino y el bot
  * vuelve a hacerse cargo.
  */
-async function maybeReactivateAfterInactivity(contactId: string): Promise<void> {
+async function maybeReactivateAfterInactivity(contactId: string, tenantId: string): Promise<void> {
   const [contact] = await db
     .select({
       aiEnabled: contacts.aiEnabled,
@@ -217,6 +218,7 @@ async function maybeReactivateAfterInactivity(contactId: string): Promise<void> 
     type: "note",
     description: `Bot reactivado automaticamente: ${REACTIVATION_INACTIVITY_DAYS} dias de inactividad.`,
     contactId,
+    tenantId,
   });
 }
 
@@ -250,7 +252,7 @@ async function handleInboundMessage(
 
   // Si el bot esta apagado pero ya pasaron 7 dias desde el ultimo mensaje,
   // reactivarlo antes de insertar el mensaje nuevo (asi el agente lo procesa).
-  await maybeReactivateAfterInactivity(contactId);
+  await maybeReactivateAfterInactivity(contactId, account.tenantId);
 
   const sentAt = new Date(parseInt(msg.timestamp, 10) * 1000);
   const body = extractMessageBody(msg);
@@ -298,7 +300,7 @@ async function handleInboundMessage(
     .where(eq(contacts.id, contactId));
 
   // Encolar job para el agente IA (debounce + skip si ai_enabled=false)
-  const enqueued = await enqueueAgentJob(contactId, msg.id, conversation.id);
+  const enqueued = await enqueueAgentJob(account.tenantId, contactId, msg.id, conversation.id);
   return { contactId, jobId: enqueued.jobId };
 }
 

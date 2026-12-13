@@ -17,7 +17,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
   const { key } = await params;
-  const rule = await getAutomation(key);
+  const rule = await getAutomation(auth.member.tenantId, key);
   if (!rule) return NextResponse.json({ error: "Regla no encontrada" }, { status: 404 });
   return NextResponse.json(rule);
 }
@@ -40,7 +40,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: valid.errors.join(". "), errors: valid.errors }, { status: 400 });
   }
 
-  const updated = await updateAutomation(key, valid.data);
+  const updated = await updateAutomation(auth.member.tenantId, key, valid.data);
   if (!updated) return NextResponse.json({ error: "Regla no encontrada" }, { status: 404 });
   return NextResponse.json(updated);
 }
@@ -61,7 +61,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Falta enabled" }, { status: 400 });
   }
 
-  const ok = await setAutomationEnabled(key, body.enabled);
+  const ok = await setAutomationEnabled(auth.member.tenantId, key, body.enabled);
   if (!ok) return NextResponse.json({ error: "Regla no encontrada" }, { status: 404 });
   return NextResponse.json({ key, enabled: body.enabled });
 }
@@ -72,7 +72,7 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
   if ("response" in auth) return auth.response;
   const { key } = await params;
 
-  const result = await deleteAutomation(key);
+  const result = await deleteAutomation(auth.member.tenantId, key);
   if (result === "not_found") {
     return NextResponse.json({ error: "Regla no encontrada" }, { status: 404 });
   }

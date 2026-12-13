@@ -8,6 +8,7 @@ import type { ContactCreatedPayload } from "@/lib/automations/triggers";
  * nuevo escribe). Nunca lanza: un fallo aca no debe romper el alta.
  */
 export async function emitContactCreated(
+  tenantId: string,
   contactId: string,
   info: { name: string; source: string; channel?: string | null }
 ): Promise<void> {
@@ -18,6 +19,7 @@ export async function emitContactCreated(
   };
   try {
     await emitAutomationEvent({
+      tenantId,
       trigger: "contact.created",
       contactId,
       payload: payload as unknown as Record<string, unknown>,

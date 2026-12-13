@@ -41,6 +41,8 @@ export async function POST(request: NextRequest) {
       const [created] = await db
         .insert(contacts)
         .values({
+          tenantId: auth.member.tenantId,
+          ownerId: auth.member.role === "admin" ? null : auth.member.id,
           name: contact.name,
           email: contact.email || null,
           phone: contact.phone || null,
@@ -51,8 +53,8 @@ export async function POST(request: NextRequest) {
           createdAt: now,
           updatedAt: now,
         })
-        .returning({ id: contacts.id, name: contacts.name, source: contacts.source });
-      await emitContactCreated(created.id, { name: created.name, source: created.source });
+        .returning({ id: contacts.id, name: contacts.name, source: contacts.source, tenantId: contacts.tenantId });
+      await emitContactCreated(created.tenantId, created.id, { name: created.name, source: created.source });
       results.imported++;
     } catch (error) {
       results.failed++;

@@ -11,14 +11,14 @@ export async function DELETE(
   if ("response" in auth) return auth.response;
   const { id } = await params;
 
-  const doc = await getDocument(id);
+  const doc = await getDocument(id, auth.member.tenantId);
   const contact = doc ? await documentContact(doc) : null;
   if (!doc || !contact || !canAccessContact(auth.member, contact)) {
     return NextResponse.json({ error: "Documento no encontrado" }, { status: 404 });
   }
 
   try {
-    await deleteDocument(id);
+    await deleteDocument(id, auth.member.tenantId);
   } catch (err) {
     console.error("[documents] delete fallo", id, err);
     return NextResponse.json({ error: "No se pudo borrar del almacenamiento" }, { status: 502 });

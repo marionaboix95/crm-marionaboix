@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { teamMembers } from "@/db/schema";
+import { teamMembers, tenantMembers } from "@/db/schema";
 import { sql } from "drizzle-orm";
 import { requireAdmin, requireMember } from "@/lib/api-auth";
 import { listMembers } from "@/lib/team";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
-  return NextResponse.json(await listMembers());
+  return NextResponse.json(await listMembers({ tenantId: auth.member.tenantId }));
 }
 
 /**
@@ -79,9 +79,9 @@ export async function POST(request: NextRequest) {
     // La contrasena es opcional: si el equipo entra con un proveedor externo (Google y
     // companeros), inventar una temporal solo agrega algo que nadie va a usar. Sin
     // contrasena la cuenta existe y entra por el proveedor; con contrasena, por las dos.
-    if (password && password.length < 8) {
+    if (password && password.length < 12) {
       return NextResponse.json(
-        { error: "La contrasena temporal debe tener al menos 8 caracteres" },
+        { error: "La contrasena temporal debe tener al menos 12 caracteres" },
         { status: 400 }
       );
     }
@@ -110,17 +110,40 @@ export async function POST(request: NextRequest) {
     else correoEnviado = true;
   }
 
+  // El usuario es de la plataforma (team_members); su rol vale solo DENTRO de esta
+  // cuenta (tenant_members). Un usuario que ya existia no ve tocados sus datos globales.
+  const conClaveTemporal = !existing && !correoEnviado && Boolean(password);
   const [row] = await db
     .insert(teamMembers)
-    .values({ id: userId, email, name: name || null, role, active: true })
-    .onConflictDoUpdate({
-      target: teamMembers.id,
-      set: { name: name || null, role, active: true, updatedAt: new Date() },
+    .values({
+      id: userId,
+      email,
+      name: name || null,
+      role,
+      active: true,
+      debeCambiarClave: conClaveTemporal,
+      claveTemporalCaduca: conClaveTemporal ? new Date(Date.now() + 7 * 24 * 3600 * 1000) : null,
     })
+    .onConflictDoNothing({ target: teamMembers.id })
     .returning();
 
+  const rolCuenta = role === "admin" ? "administrador" : "equipo";
+  await db
+    .insert(tenantMembers)
+    .values({ tenantId: auth.member.tenantId, userId, role: rolCuenta, active: true })
+    .onConflictDoUpdate({
+      target: [tenantMembers.tenantId, tenantMembers.userId],
+      set: { role: rolCuenta, active: true },
+    });
+
   return NextResponse.json(
-    { ...row, reusedAuthUser: Boolean(existing), correoEnviado, avisoCorreo },
+    {
+      ...(row ?? { id: userId, email, name: name || null }),
+      role,
+      reusedAuthUser: Boolean(existing),
+      correoEnviado,
+      avisoCorreo,
+    },
     { status: 201 }
   );
 }

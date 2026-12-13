@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/db";
 import { contacts, conversations, deals, pipelineStages } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/api-auth";
 import { listMembers } from "@/lib/team";
 import { ingestMessage, linkExtraIdentity, upsertConversation } from "@/lib/channels/ingest";
@@ -34,7 +34,11 @@ export async function autorizarSimulador(
   const secreto = process.env.AGENT_WORKER_SECRET;
   const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (secreto && bearer === secreto) {
-    const admin = (await listMembers({ onlyActive: true })).find((m) => m.role === "admin");
+    // Con el secreto del worker se simula en la cuenta original, como su primer admin.
+    const cuenta = await resolveDefaultTenantId();
+    const admin = cuenta
+      ? (await listMembers({ tenantId: cuenta, onlyActive: true })).find((m) => m.role === "admin")
+      : undefined;
     if (admin) return { member: admin };
     return { response: NextResponse.json({ error: "La instancia no tiene ningun administrador" }, { status: 409 }) };
   }
@@ -46,8 +50,7 @@ export async function crearConversacionSimulada(input: {
   nombre?: string | null;
   member: TeamMember;
 }): Promise<{ conversationId: string; contactId: string }> {
-  const tenantId = await resolveDefaultTenantId();
-  if (!tenantId) throw new Error("No existe el tenant default (correr las migraciones)");
+  const tenantId = input.member.tenantId;
 
   const uuid = crypto.randomUUID();
   const externalId = `sim:${uuid}`;
@@ -64,12 +67,12 @@ export async function crearConversacionSimulada(input: {
       createdAt: now,
       updatedAt: now,
     })
-    .returning({ id: contacts.id });
+    .returning({ id: contacts.id, tenantId: contacts.tenantId });
 
-  await linkExtraIdentity(contact.id, input.canal, externalId, null);
-  await emitContactCreated(contact.id, { name: nombre, source: "simulador" });
+  await linkExtraIdentity(tenantId, contact.id, input.canal, externalId, null);
+  await emitContactCreated(contact.tenantId, contact.id, { name: nombre, source: "simulador" });
   // Quien simula se queda con el contacto: un asesor no ve los de otros, y el admin ve todo.
-  await assignContact({ contactId: contact.id, ownerId: input.member.id, by: { type: "member", member: input.member } });
+  await assignContact({ tenantId, contactId: contact.id, ownerId: input.member.id, by: { type: "member", member: input.member } });
 
   const conversation = await upsertConversation({
     tenantId,
@@ -103,9 +106,13 @@ export interface ResultadoSimulacion {
   estado: EstadoContactoSimulado | null;
 }
 
-async function estadoContacto(contactId: string | null): Promise<EstadoContactoSimulado | null> {
+async function estadoContacto(contactId: string | null, tenantId: string): Promise<EstadoContactoSimulado | null> {
   if (!contactId) return null;
-  const [c] = await db.select().from(contacts).where(eq(contacts.id, contactId)).limit(1);
+  const [c] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)))
+    .limit(1);
   if (!c) return null;
   const ops = await db
     .select({ etapa: pipelineStages.name })
@@ -145,10 +152,15 @@ async function turnoDelAgente(conversationId: string): Promise<ResultadoSimulaci
 }
 
 export async function enviarMensajeSimulado(input: {
+  tenantId: string;
   conversationId: string;
   texto: string;
 }): Promise<ResultadoSimulacion | { error: "no_simulada" | "no_encontrada" }> {
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, input.conversationId)).limit(1);
+  const [conv] = await db
+    .select()
+    .from(conversations)
+    .where(and(eq(conversations.id, input.conversationId), eq(conversations.tenantId, input.tenantId)))
+    .limit(1);
   if (!conv) return { error: "no_encontrada" };
   if (conv.provider !== PROVEEDOR_SIMULADOR) return { error: "no_simulada" };
 
@@ -169,12 +181,12 @@ export async function enviarMensajeSimulado(input: {
   });
 
   const agente = await turnoDelAgente(conv.id);
-  const { messages } = await getConversation(conv.id);
-  const estado = await estadoContacto(conv.contactId);
+  const { messages } = await getConversation(conv.id, conv.tenantId);
+  const estado = await estadoContacto(conv.contactId, conv.tenantId);
   return { agente, messages, estado };
 }
 
-export async function listarConversacionesSimuladas(limit = 20) {
+export async function listarConversacionesSimuladas(tenantId: string, limit = 20) {
   return db
     .select({
       id: conversations.id,
@@ -185,7 +197,7 @@ export async function listarConversacionesSimuladas(limit = 20) {
       lastMessageBody: conversations.lastMessageBody,
     })
     .from(conversations)
-    .where(eq(conversations.provider, PROVEEDOR_SIMULADOR))
+    .where(and(eq(conversations.tenantId, tenantId), eq(conversations.provider, PROVEEDOR_SIMULADOR)))
     .orderBy(desc(conversations.lastMessageAt))
     .limit(limit);
 }

@@ -34,6 +34,7 @@ export default async function DashboardPage() {
   const stages = await db
     .select()
     .from(pipelineStages)
+    .where(eq(pipelineStages.tenantId, member.tenantId))
     .orderBy(asc(pipelineStages.order));
 
   const activeDeals = allDeals.filter((d) => {

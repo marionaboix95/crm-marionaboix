@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   if ("response" in auth) return auth.response;
 
   const channel = request.nextUrl.searchParams.get("channel");
-  const items = await listConversations({
+  const items = await listConversations(auth.member.tenantId, {
     channel: isChannel(channel) ? channel : undefined,
     ownerId: visibleOwnerId(auth.member),
   });

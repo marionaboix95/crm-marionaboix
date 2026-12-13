@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { contacts, activities } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { normalizePhone } from "@/lib/phone";
-import { resolveDefaultTenantId } from "@/lib/tenants";
 import { flattenTemplateParams } from "@/lib/whatsapp-templates";
 import { deliverMessage } from "@/lib/channels/deliver";
 import {
@@ -14,6 +13,7 @@ import {
 import { getAccountForChannel } from "@/lib/channels/accounts";
 import { whatsappProvider } from "@/lib/channels/provider";
 import { requireMember } from "@/lib/api-auth";
+import { canAccessContactId } from "@/lib/team";
 
 /**
  * Envio de WhatsApp identificando al destinatario por TELEFONO.
@@ -61,8 +61,11 @@ export async function POST(request: NextRequest) {
   }
 
   const normalizedTo = `+${normalizePhone(body.to)}`;
-  const tenantId = await resolveDefaultTenantId();
+  const tenantId = auth.member.tenantId;
 
+  if (body.contactId && !(await canAccessContactId(auth.member, body.contactId))) {
+    return NextResponse.json({ error: "Contacto no encontrado" }, { status: 404 });
+  }
   const contactId =
     body.contactId ?? (await findOrCreateContactByPhone(normalizedTo, tenantId));
 
@@ -125,7 +128,7 @@ export async function POST(request: NextRequest) {
  */
 async function openConversation(args: {
   contactId: string;
-  tenantId: string | null;
+  tenantId: string;
   to: string;
   body: SendBody;
 }): Promise<NextResponse> {
@@ -187,7 +190,7 @@ async function openConversation(args: {
   // Se refleja localmente para que el chat lo muestre ya. El webhook
   // `conversation.started` / `message.sent` hace el mismo upsert, es idempotente.
   const conversation = await upsertConversation({
-    tenantId: tenantId ?? "",
+    tenantId,
     contactId,
     accountId: account.id,
     channel: "whatsapp",
@@ -227,12 +230,12 @@ async function touchContact(contactId: string): Promise<void> {
 
 async function findOrCreateContactByPhone(
   phone: string,
-  tenantId: string | null
+  tenantId: string
 ): Promise<string> {
   const [existing] = await db
     .select({ id: contacts.id })
     .from(contacts)
-    .where(eq(contacts.phone, phone))
+    .where(and(eq(contacts.phone, phone), eq(contacts.tenantId, tenantId)))
     .limit(1);
   if (existing) return existing.id;
 
@@ -253,6 +256,7 @@ async function findOrCreateContactByPhone(
     type: "note",
     description: "Contacto creado al enviar primer WhatsApp saliente",
     contactId: created.id,
+    tenantId,
     createdAt: now,
   });
 

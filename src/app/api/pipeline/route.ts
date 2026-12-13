@@ -2,18 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { setDealStage } from "@/lib/deals/stage";
 import { db } from "@/db";
 import { pipelineStages, pipelines, deals, contacts } from "@/db/schema";
-import { eq, asc } from "drizzle-orm";
-import { requireMember } from "@/lib/api-auth";
-import { ownerFilter } from "@/lib/team";
+import { and, eq, asc } from "drizzle-orm";
+import { requireAdmin, requireMember } from "@/lib/api-auth";
+import { canAccessContactId, ownerFilter } from "@/lib/team";
 import { countDocumentsByContact } from "@/lib/documents";
 
 export async function GET() {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
 
+  const tenantId = auth.member.tenantId;
   const stages = await db
     .select()
     .from(pipelineStages)
+    .where(eq(pipelineStages.tenantId, tenantId))
     .orderBy(asc(pipelineStages.order));
 
   const allDeals = await db
@@ -32,9 +34,9 @@ export async function GET() {
     })
     .from(deals)
     .leftJoin(contacts, eq(deals.contactId, contacts.id))
-    .where(ownerFilter(auth.member));
+    .where(and(eq(deals.tenantId, tenantId), ownerFilter(auth.member)));
 
-  const docCounts = await countDocumentsByContact([...new Set(allDeals.map((d) => d.contactId))]);
+  const docCounts = await countDocumentsByContact(tenantId, [...new Set(allDeals.map((d) => d.contactId))]);
 
   const pipeline = stages.map((stage) => ({
     ...stage,
@@ -47,6 +49,9 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
+  const auth = await requireMember();
+  if ("response" in auth) return auth.response;
+  const tenantId = auth.member.tenantId;
   let body;
   try {
     body = await request.json();
@@ -56,29 +61,35 @@ export async function PUT(request: NextRequest) {
 
   // Update a single deal's stage (drag and drop)
   if (body.dealId && body.stageId) {
-    const existingRows = await db.select().from(deals).where(eq(deals.id, body.dealId)).limit(1);
+    const existingRows = await db
+      .select()
+      .from(deals)
+      .where(and(eq(deals.id, body.dealId), eq(deals.tenantId, tenantId)))
+      .limit(1);
     const existing = existingRows[0];
-    if (!existing) {
+    if (!existing || !(await canAccessContactId(auth.member, existing.contactId))) {
       return NextResponse.json({ error: "Deal no encontrado" }, { status: 404 });
     }
 
     // Unico camino de cambio de etapa: emite `deal.stage_changed`.
-    const moved = await setDealStage({ dealId: body.dealId, stageId: body.stageId });
+    const moved = await setDealStage({ tenantId: auth.member.tenantId, dealId: body.dealId, stageId: body.stageId });
     if (!moved.ok) {
       return NextResponse.json({ error: moved.error }, { status: 400 });
     }
     const [result] = await db
       .select()
       .from(deals)
-      .where(eq(deals.id, body.dealId))
+      .where(and(eq(deals.id, body.dealId), eq(deals.tenantId, tenantId)))
       .limit(1);
     return NextResponse.json(result);
   }
 
   // Bulk update stages (from /setup or /customize)
   if (body.stages && Array.isArray(body.stages)) {
+    const admin = await requireAdmin();
+    if ("response" in admin) return admin.response;
     // Delete existing stages (only if no deals reference them)
-    const existingDeals = await db.select().from(deals);
+    const existingDeals = await db.select().from(deals).where(eq(deals.tenantId, tenantId));
     if (existingDeals.length > 0) {
       return NextResponse.json(
         {
@@ -94,7 +105,7 @@ export async function PUT(request: NextRequest) {
     const defaultPipelineRows = await db
       .select({ id: pipelines.id })
       .from(pipelines)
-      .where(eq(pipelines.isDefault, true))
+      .where(and(eq(pipelines.tenantId, tenantId), eq(pipelines.isDefault, true)))
       .limit(1);
     const defaultPipelineId = defaultPipelineRows[0]?.id;
 
@@ -111,6 +122,7 @@ export async function PUT(request: NextRequest) {
 
     for (const stage of body.stages) {
       await db.insert(pipelineStages).values({
+        tenantId,
         pipelineId: defaultPipelineId,
         name: stage.name,
         order: stage.order,
@@ -123,6 +135,7 @@ export async function PUT(request: NextRequest) {
     const updated = await db
       .select()
       .from(pipelineStages)
+      .where(eq(pipelineStages.tenantId, tenantId))
       .orderBy(asc(pipelineStages.order));
 
     return NextResponse.json(updated);

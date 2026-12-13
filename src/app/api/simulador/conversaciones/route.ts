@@ -16,7 +16,7 @@ async function guard(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const auth = await guard(request);
   if ("response" in auth) return auth.response;
-  return NextResponse.json({ conversaciones: await listarConversacionesSimuladas() });
+  return NextResponse.json({ conversaciones: await listarConversacionesSimuladas(auth.member.tenantId) });
 }
 
 export async function POST(request: NextRequest) {

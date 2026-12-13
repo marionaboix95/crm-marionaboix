@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentMember } from "@/lib/team";
+import { resolveDefaultTenantId } from "@/lib/tenants";
 import { cargarDatosDemo } from "@/lib/seed-demo";
 
 export const dynamic = "force-dynamic";
@@ -15,15 +16,21 @@ export async function POST(request: NextRequest) {
   const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const porSecreto = Boolean(secreto) && bearer === secreto;
 
-  if (!porSecreto) {
+  // Con secreto: la cuenta original. Con sesion: la cuenta activa de quien la pide.
+  let tenantId: string | null = null;
+  if (porSecreto) {
+    tenantId = await resolveDefaultTenantId();
+  } else {
     const member = await getCurrentMember();
     if (!member || member.role !== "admin") {
       return NextResponse.json({ error: "Solo un administrador puede cargar la demo" }, { status: 403 });
     }
+    tenantId = member.tenantId;
   }
+  if (!tenantId) return NextResponse.json({ error: "Sin cuenta" }, { status: 409 });
 
   try {
-    const resultado = await cargarDatosDemo();
+    const resultado = await cargarDatosDemo(tenantId);
     return NextResponse.json({ ok: true, ...resultado });
   } catch (err) {
     console.error("[seed] fallo:", err);

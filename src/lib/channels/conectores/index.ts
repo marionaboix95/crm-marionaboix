@@ -27,6 +27,6 @@ export function conectorParaConversacion(conversation: ConversationRow): Conecto
 }
 
 /** Estado de todos los conectores, para Ajustes -> Canales y para probar-instancia. */
-export async function estadoConectores(): Promise<EstadoConector[]> {
-  return Promise.all(listarConectores().map((c) => c.estado()));
+export async function estadoConectores(tenantId: string): Promise<EstadoConector[]> {
+  return Promise.all(listarConectores().map((c) => c.estado(tenantId)));
 }

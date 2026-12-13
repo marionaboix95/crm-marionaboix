@@ -10,16 +10,19 @@ import { isChannel } from "./types";
  * El webhook `account.connected` hace lo mismo de forma idempotente, pero no alcanza:
  * las cuentas conectadas antes de dar de alta el webhook nunca dispararon el evento.
  */
-export async function syncAccountsFromZernio(): Promise<{
+export async function syncAccountsFromZernio(tenantId: string): Promise<{
   ok: boolean;
   synced: number;
   skipped: number;
   error?: string;
 }> {
-  const tenantId = await resolveDefaultTenantId();
-  if (!tenantId) {
-    return { ok: false, synced: 0, skipped: 0, error: "No existe el tenant default" };
-  }
+  // Las cuentas de Zernio que todavia no son de nadie solo las adopta la cuenta original
+  // (la instalacion de un solo cliente). Las demas cuentas del CRM conectan las suyas por
+  // el flujo de conexion, que las registra a su nombre.
+  const cuentaOriginal = await resolveDefaultTenantId();
+  const yaRegistradas = new Map(
+    (await listAccounts()).map((a) => [a.zernioAccountId, a.tenantId])
+  );
 
   const result = await listZernioAccounts();
   if (!result.success) {
@@ -41,6 +44,11 @@ export async function syncAccountsFromZernio(): Promise<{
       skipped++;
       continue;
     }
+    const duena = yaRegistradas.get(id);
+    if (duena ? duena !== tenantId : tenantId !== cuentaOriginal) {
+      skipped++;
+      continue;
+    }
 
     await upsertZernioAccount({
       tenantId,
@@ -57,7 +65,6 @@ export async function syncAccountsFromZernio(): Promise<{
   return { ok: true, synced, skipped };
 }
 
-export async function listChannelAccounts(): Promise<ChannelAccount[]> {
-  const tenantId = await resolveDefaultTenantId();
+export async function listChannelAccounts(tenantId: string): Promise<ChannelAccount[]> {
   return listAccounts(tenantId);
 }

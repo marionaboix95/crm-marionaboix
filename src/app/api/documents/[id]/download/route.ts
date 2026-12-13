@@ -15,7 +15,7 @@ export async function GET(
   if ("response" in auth) return auth.response;
   const { id } = await params;
 
-  const doc = await getDocument(id);
+  const doc = await getDocument(id, auth.member.tenantId);
   const contact = doc ? await documentContact(doc) : null;
   if (!doc || doc.status !== "ready" || !contact || !canAccessContact(auth.member, contact)) {
     return NextResponse.json({ error: "Documento no encontrado" }, { status: 404 });

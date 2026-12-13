@@ -7,7 +7,7 @@ import Image from "next/image";
 import { marca } from "@/lib/config";
 import { etiquetaVersion } from "@/lib/version";
 
-const AUTH_PATHS = ["/login", "/signup"];
+const AUTH_PATHS = ["/login", "/signup", "/cambiar-clave"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

@@ -80,7 +80,7 @@ function handleOf(row: {
   return row.participantId;
 }
 
-export async function listConversations(filter?: {
+export async function listConversations(tenantId: string, filter?: {
   channel?: Channel;
   /** Solo hilos de contactos con este propietario (visibilidad de asesor). */
   ownerId?: string;
@@ -131,6 +131,7 @@ export async function listConversations(filter?: {
   const rows = await base
     .where(
       and(
+        eq(conversations.tenantId, tenantId),
         soloConectadas,
         filter?.channel ? eq(conversations.channel, filter.channel) : undefined,
         // Un asesor ve solo los hilos de sus contactos. Los hilos sin contacto
@@ -159,7 +160,7 @@ export async function listConversations(filter?: {
   }));
 }
 
-export async function getConversation(conversationId: string): Promise<{
+export async function getConversation(conversationId: string, tenantId: string): Promise<{
   conversation: ConversationDetail | null;
   contact: typeof contacts.$inferSelect | null;
   messages: ConversationMessage[];
@@ -167,7 +168,7 @@ export async function getConversation(conversationId: string): Promise<{
   const [conv] = await db
     .select()
     .from(conversations)
-    .where(eq(conversations.id, conversationId))
+    .where(and(eq(conversations.id, conversationId), eq(conversations.tenantId, tenantId)))
     .limit(1);
 
   if (!conv) return { conversation: null, contact: null, messages: [] };
@@ -176,7 +177,7 @@ export async function getConversation(conversationId: string): Promise<{
     ? await db
         .select()
         .from(contacts)
-        .where(eq(contacts.id, conv.contactId))
+        .where(and(eq(contacts.id, conv.contactId), eq(contacts.tenantId, tenantId)))
         .limit(1)
     : [];
 
@@ -197,7 +198,7 @@ export async function getConversation(conversationId: string): Promise<{
       createdAt: messages.createdAt,
     })
     .from(messages)
-    .where(eq(messages.conversationId, conversationId))
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.tenantId, tenantId)))
     .orderBy(asc(messages.sentAt), asc(messages.createdAt));
 
   return {
@@ -228,7 +229,8 @@ export async function getConversation(conversationId: string): Promise<{
 }
 
 export async function markConversationAsRead(
-  conversationId: string
+  conversationId: string,
+  tenantId: string
 ): Promise<void> {
   await db
     .update(messages)
@@ -236,6 +238,7 @@ export async function markConversationAsRead(
     .where(
       and(
         eq(messages.conversationId, conversationId),
+        eq(messages.tenantId, tenantId),
         eq(messages.direction, "in"),
         eq(messages.status, "received")
       )
@@ -244,12 +247,13 @@ export async function markConversationAsRead(
   await db
     .update(conversations)
     .set({ unreadCount: 0, updatedAt: new Date() })
-    .where(eq(conversations.id, conversationId));
+    .where(and(eq(conversations.id, conversationId), eq(conversations.tenantId, tenantId)));
 }
 
 /** Todos los hilos de un contacto, para el panel de detalle. */
 export async function listConversationsForContact(
-  contactId: string
+  contactId: string,
+  tenantId: string
 ): Promise<Array<{ conversationId: string; channel: Channel; lastAt: Date | null }>> {
   const rows = await db
     .select({
@@ -258,7 +262,7 @@ export async function listConversationsForContact(
       lastAt: conversations.lastMessageAt,
     })
     .from(conversations)
-    .where(eq(conversations.contactId, contactId))
+    .where(and(eq(conversations.contactId, contactId), eq(conversations.tenantId, tenantId)))
     .orderBy(desc(conversations.lastMessageAt));
 
   return rows.map((r) => ({ ...r, channel: toChannel(r.channel) }));
@@ -269,32 +273,34 @@ export async function listConversationsForContact(
  * Devuelve el id de conversacion si el parametro era un contacto.
  */
 export async function resolveConversationId(
-  id: string
+  id: string,
+  tenantId: string
 ): Promise<string | null> {
   const [asConversation] = await db
     .select({ id: conversations.id })
     .from(conversations)
-    .where(eq(conversations.id, id))
+    .where(and(eq(conversations.id, id), eq(conversations.tenantId, tenantId)))
     .limit(1);
   if (asConversation) return asConversation.id;
 
   const [byContact] = await db
     .select({ id: conversations.id })
     .from(conversations)
-    .where(eq(conversations.contactId, id))
+    .where(and(eq(conversations.contactId, id), eq(conversations.tenantId, tenantId)))
     .orderBy(desc(conversations.lastMessageAt))
     .limit(1);
 
   return byContact?.id ?? null;
 }
 
-export async function countUnreadByChannel(): Promise<Record<string, number>> {
+export async function countUnreadByChannel(tenantId: string): Promise<Record<string, number>> {
   const rows = await db
     .select({
       channel: conversations.channel,
       total: sql<number>`COUNT(*)::int`,
     })
     .from(conversations)
+    .where(eq(conversations.tenantId, tenantId))
     .groupBy(conversations.channel);
 
   return Object.fromEntries(rows.map((r) => [r.channel, Number(r.total)]));
@@ -311,18 +317,18 @@ export async function countUnreadByChannel(): Promise<Record<string, number>> {
  *
  * No se puede deshacer: el historial de esa conversacion se pierde para siempre.
  */
-export async function deleteConversation(conversationId: string): Promise<{
+export async function deleteConversation(conversationId: string, tenantId: string): Promise<{
   deleted: boolean;
   messages: number;
 }> {
   const [{ count } = { count: 0 }] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(messages)
-    .where(eq(messages.conversationId, conversationId));
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.tenantId, tenantId)));
 
   const rows = await db
     .delete(conversations)
-    .where(eq(conversations.id, conversationId))
+    .where(and(eq(conversations.id, conversationId), eq(conversations.tenantId, tenantId)))
     .returning({ id: conversations.id });
 
   return { deleted: rows.length > 0, messages: count };

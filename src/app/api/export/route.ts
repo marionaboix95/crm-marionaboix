@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/db";
 import { contacts, deals, pipelineStages } from "@/db/schema";
-import { eq, desc, asc } from "drizzle-orm";
+import { and, eq, desc, asc } from "drizzle-orm";
 import { formatDate, formatCurrency } from "@/lib/constants";
 import { SOURCE_LABELS } from "@/lib/constants";
 import type { LeadSource } from "@/types";
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
       .from(deals)
       .leftJoin(contacts, eq(deals.contactId, contacts.id))
       .leftJoin(pipelineStages, eq(deals.stageId, pipelineStages.id))
-      .where(ownerFilter(member))
+      .where(and(eq(deals.tenantId, member.tenantId), ownerFilter(member)))
       .orderBy(asc(pipelineStages.order));
 
     const headers = [

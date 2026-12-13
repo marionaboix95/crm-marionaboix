@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { crmSettings } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
-  getDefaultSystemPromptTemplate,
+  getDefaultTemplateFor,
   getSystemPromptTemplate,
   SYSTEM_PROMPT_SETTINGS_KEY,
 } from "@/lib/agent/prompt";
@@ -19,7 +19,7 @@ import {
   saveAgentConfig,
 } from "@/lib/agent/config";
 import { isChannel } from "@/lib/channels/types";
-import { requireMember } from "@/lib/api-auth";
+import { requireAdmin, requireMember } from "@/lib/api-auth";
 
 const MIN_PROMPT_LENGTH = 50;
 
@@ -31,12 +31,14 @@ const MIN_PROMPT_LENGTH = 50;
 export async function GET(request: NextRequest) {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
+  const tenantId = auth.member.tenantId;
   const channel = request.nextUrl.searchParams.get("channel");
 
   const allTools = descripcionesUI();
+  const defaultPrompt = await getDefaultTemplateFor(tenantId);
 
   if (isChannel(channel)) {
-    const config = await getAgentConfig(channel);
+    const config = await getAgentConfig(tenantId, channel);
     return NextResponse.json({
       channel,
       enabled: config.enabled,
@@ -50,15 +52,15 @@ export async function GET(request: NextRequest) {
       model: config.model,
       allTools,
       defaults: {
-        systemPrompt: getDefaultSystemPromptTemplate(),
+        systemPrompt: defaultPrompt,
         enabledTools: nombresDeTools(),
       },
     });
   }
 
   const [systemPrompt, enabledTools] = await Promise.all([
-    getSystemPromptTemplate(),
-    getEnabledToolNames(),
+    getSystemPromptTemplate(tenantId),
+    getEnabledToolNames(tenantId),
   ]);
 
   return NextResponse.json({
@@ -67,7 +69,7 @@ export async function GET(request: NextRequest) {
     enabledTools,
     allTools,
     defaults: {
-      systemPrompt: getDefaultSystemPromptTemplate(),
+      systemPrompt: defaultPrompt,
       enabledTools: nombresDeTools(),
     },
   });
@@ -80,16 +82,17 @@ interface PutBody {
   model?: string | null;
 }
 
-async function upsertSetting(key: string, value: string): Promise<void> {
+async function upsertSetting(tenantId: string, key: string, value: string): Promise<void> {
   await db
     .insert(crmSettings)
-    .values({ key, value })
-    .onConflictDoUpdate({ target: crmSettings.key, set: { value } });
+    .values({ tenantId, key, value })
+    .onConflictDoUpdate({ target: [crmSettings.tenantId, crmSettings.key], set: { value } });
 }
 
 export async function PUT(request: NextRequest) {
-  const auth = await requireMember();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
+  const tenantId = auth.member.tenantId;
   let body: PutBody;
   try {
     body = await request.json();
@@ -119,7 +122,7 @@ export async function PUT(request: NextRequest) {
         { status: 400 }
       );
     }
-    const saved = await saveAgentConfig(channel, {
+    const saved = await saveAgentConfig(tenantId, channel, {
       enabled: body.enabled,
       systemPrompt: body.systemPrompt === undefined ? undefined : prompt || null,
       enabledTools: body.enabledTools,
@@ -152,7 +155,7 @@ export async function PUT(request: NextRequest) {
         { status: 400 }
       );
     }
-    await upsertSetting(SYSTEM_PROMPT_SETTINGS_KEY, trimmed);
+    await upsertSetting(tenantId, SYSTEM_PROMPT_SETTINGS_KEY, trimmed);
   }
 
   if (body.enabledTools !== undefined) {
@@ -170,12 +173,12 @@ export async function PUT(request: NextRequest) {
       if (cleaned.includes(name)) continue;
       cleaned.push(name);
     }
-    await upsertSetting(ENABLED_TOOLS_SETTINGS_KEY, JSON.stringify(cleaned));
+    await upsertSetting(tenantId, ENABLED_TOOLS_SETTINGS_KEY, JSON.stringify(cleaned));
   }
 
   const [systemPrompt, enabledTools] = await Promise.all([
-    getSystemPromptTemplate(),
-    getEnabledToolNames(),
+    getSystemPromptTemplate(tenantId),
+    getEnabledToolNames(tenantId),
   ]);
 
   return NextResponse.json({ systemPrompt, enabledTools });
@@ -185,14 +188,16 @@ export async function PUT(request: NextRequest) {
  * DELETE: limpia los overrides y vuelve a defaults.
  */
 export async function DELETE(request: NextRequest) {
-  const auth = await requireMember();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
+  const tenantId = auth.member.tenantId;
+  const defaultPrompt = await getDefaultTemplateFor(tenantId);
   const channel = request.nextUrl.searchParams.get("channel");
   if (isChannel(channel)) {
-    const reset = await resetAgentConfig(channel);
+    const reset = await resetAgentConfig(tenantId, channel);
     return NextResponse.json({
       channel,
-      systemPrompt: reset?.systemPrompt ?? getDefaultSystemPromptTemplate(),
+      systemPrompt: reset?.systemPrompt ?? defaultPrompt,
       enabledTools: reset?.enabledTools ?? nombresDeTools(),
       inherited: { systemPrompt: true, enabledTools: true, model: true },
     });
@@ -200,13 +205,13 @@ export async function DELETE(request: NextRequest) {
 
   await db
     .delete(crmSettings)
-    .where(eq(crmSettings.key, SYSTEM_PROMPT_SETTINGS_KEY));
+    .where(and(eq(crmSettings.tenantId, tenantId), eq(crmSettings.key, SYSTEM_PROMPT_SETTINGS_KEY)));
   await db
     .delete(crmSettings)
-    .where(eq(crmSettings.key, ENABLED_TOOLS_SETTINGS_KEY));
+    .where(and(eq(crmSettings.tenantId, tenantId), eq(crmSettings.key, ENABLED_TOOLS_SETTINGS_KEY)));
 
   return NextResponse.json({
-    systemPrompt: getDefaultSystemPromptTemplate(),
+    systemPrompt: defaultPrompt,
     enabledTools: nombresDeTools(),
   });
 }

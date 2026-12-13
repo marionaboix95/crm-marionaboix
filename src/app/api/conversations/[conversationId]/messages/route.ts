@@ -16,7 +16,7 @@ export async function GET(
   if ("response" in auth) return auth.response;
 
   const { conversationId } = await params;
-  const { conversation, contact, messages } = await getConversation(conversationId);
+  const { conversation, contact, messages } = await getConversation(conversationId, auth.member.tenantId);
   if (!conversation) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
@@ -27,7 +27,7 @@ export async function GET(
   if (!accesible) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
-  await markConversationAsRead(conversationId);
+  await markConversationAsRead(conversationId, auth.member.tenantId);
   return NextResponse.json({
     conversation,
     contact: contact

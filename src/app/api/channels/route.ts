@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
-  const [accounts, conectores] = await Promise.all([listChannelAccounts(), estadoConectores()]);
+  const [accounts, conectores] = await Promise.all([listChannelAccounts(auth.member.tenantId), estadoConectores(auth.member.tenantId)]);
   const zernio = zernioConfig();
   return NextResponse.json({
     accounts,

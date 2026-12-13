@@ -97,5 +97,5 @@ export interface Conector {
   enviar(ctx: DeliveryContext, msg: OutboundMessage): Promise<SendOutcome>;
   /** Sin `webhook`, el conector solo envia (o su ingesta vive en una ruta legacy). */
   webhook?: WebhookConector;
-  estado(): Promise<EstadoConector>;
+  estado(tenantId: string): Promise<EstadoConector>;
 }

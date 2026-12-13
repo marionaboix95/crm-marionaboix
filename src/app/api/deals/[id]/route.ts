@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { setDealStage } from "@/lib/deals/stage";
 import { db } from "@/db";
 import { deals } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { canAccessContactId } from "@/lib/team";
 import { requireMember } from "@/lib/api-auth";
 
@@ -15,7 +15,7 @@ export async function GET(
   const { member } = auth;
   const { id } = await params;
 
-  const dealRows = await db.select().from(deals).where(eq(deals.id, id)).limit(1);
+  const dealRows = await db.select().from(deals).where(and(eq(deals.id, id), eq(deals.tenantId, member.tenantId))).limit(1);
   const deal = dealRows[0];
 
   if (!deal || !(await canAccessContactId(member, deal.contactId))) {
@@ -44,7 +44,7 @@ export async function PUT(
     return NextResponse.json({ error: "JSON invalido" }, { status: 400 });
   }
 
-  const existingRows = await db.select().from(deals).where(eq(deals.id, id)).limit(1);
+  const existingRows = await db.select().from(deals).where(and(eq(deals.id, id), eq(deals.tenantId, member.tenantId))).limit(1);
   const existing = existingRows[0];
 
   if (!existing || !(await canAccessContactId(member, existing.contactId))) {
@@ -60,7 +60,7 @@ export async function PUT(
   if (body.value !== undefined) updateData.value = body.value;
   // La etapa va por `setDealStage`, que emite el evento de la automatizacion.
   if (body.stageId !== undefined && body.stageId !== existing.stageId) {
-    const moved = await setDealStage({ dealId: id, stageId: body.stageId });
+    const moved = await setDealStage({ tenantId: auth.member.tenantId, dealId: id, stageId: body.stageId });
     if (!moved.ok) {
       return NextResponse.json({ error: moved.error }, { status: 400 });
     }
@@ -82,7 +82,7 @@ export async function PUT(
   const resultRows = await db
     .update(deals)
     .set(updateData)
-    .where(eq(deals.id, id))
+    .where(and(eq(deals.id, id), eq(deals.tenantId, member.tenantId)))
     .returning();
   const result = resultRows[0];
 
@@ -98,7 +98,7 @@ export async function DELETE(
   const { member } = auth;
   const { id } = await params;
 
-  const existingRows = await db.select().from(deals).where(eq(deals.id, id)).limit(1);
+  const existingRows = await db.select().from(deals).where(and(eq(deals.id, id), eq(deals.tenantId, member.tenantId))).limit(1);
   const existing = existingRows[0];
 
   if (!existing || !(await canAccessContactId(member, existing.contactId))) {
@@ -108,6 +108,6 @@ export async function DELETE(
     );
   }
 
-  await db.delete(deals).where(eq(deals.id, id));
+  await db.delete(deals).where(and(eq(deals.id, id), eq(deals.tenantId, member.tenantId)));
   return NextResponse.json({ success: true });
 }

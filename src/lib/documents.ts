@@ -39,7 +39,7 @@ export interface DocumentItem {
   createdAt: Date;
 }
 
-export async function listDocuments(contactId: string): Promise<DocumentItem[]> {
+export async function listDocuments(contactId: string, tenantId: string): Promise<DocumentItem[]> {
   const rows = await db
     .select({
       id: documents.id,
@@ -57,25 +57,39 @@ export async function listDocuments(contactId: string): Promise<DocumentItem[]> 
     .leftJoin(deals, eq(documents.dealId, deals.id))
     .leftJoin(pipelineStages, eq(documents.stageId, pipelineStages.id))
     .leftJoin(teamMembers, eq(documents.uploadedBy, teamMembers.id))
-    .where(and(eq(documents.contactId, contactId), eq(documents.status, "ready")))
+    .where(
+      and(
+        eq(documents.contactId, contactId),
+        eq(documents.tenantId, tenantId),
+        eq(documents.status, "ready")
+      )
+    )
     .orderBy(desc(documents.createdAt));
   return rows;
 }
 
 /** Cuantos documentos listos tiene cada contacto (para el contador del kanban). */
 export async function countDocumentsByContact(
+  tenantId: string,
   contactIds: string[]
 ): Promise<Record<string, number>> {
   if (contactIds.length === 0) return {};
   const rows = await db
     .select({ contactId: documents.contactId, n: sql<number>`count(*)::int` })
     .from(documents)
-    .where(and(inArray(documents.contactId, contactIds), eq(documents.status, "ready")))
+    .where(
+      and(
+        eq(documents.tenantId, tenantId),
+        inArray(documents.contactId, contactIds),
+        eq(documents.status, "ready")
+      )
+    )
     .groupBy(documents.contactId);
   return Object.fromEntries(rows.map((r) => [r.contactId, r.n]));
 }
 
 export interface BeginUploadInput {
+  tenantId: string;
   contactId: string;
   name: string;
   mime: string;
@@ -106,7 +120,7 @@ export async function beginUpload(input: BeginUploadInput): Promise<BeginUploadR
   const contactDeals = await db
     .select({ id: deals.id, stageId: deals.stageId })
     .from(deals)
-    .where(eq(deals.contactId, input.contactId));
+    .where(and(eq(deals.contactId, input.contactId), eq(deals.tenantId, input.tenantId)));
   if (dealId && !contactDeals.some((d) => d.id === dealId)) dealId = null;
   if (!dealId && contactDeals.length === 1) dealId = contactDeals[0].id;
   if (dealId) stageId = contactDeals.find((d) => d.id === dealId)?.stageId ?? null;
@@ -117,6 +131,7 @@ export async function beginUpload(input: BeginUploadInput): Promise<BeginUploadR
 
   await db.insert(documents).values({
     id,
+    tenantId: input.tenantId,
     contactId: input.contactId,
     dealId,
     stageId,
@@ -156,8 +171,12 @@ export async function confirmUpload(id: string): Promise<ConfirmResult> {
   return { ok: true };
 }
 
-export async function getDocument(id: string) {
-  const [doc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
+export async function getDocument(id: string, tenantId: string) {
+  const [doc] = await db
+    .select()
+    .from(documents)
+    .where(and(eq(documents.id, id), eq(documents.tenantId, tenantId)))
+    .limit(1);
   return doc ?? null;
 }
 
@@ -168,8 +187,8 @@ export async function documentDownloadUrl(
   return signDownload(doc.storageKey, { filename: doc.name, mime: doc.mime, inline });
 }
 
-export async function deleteDocument(id: string): Promise<void> {
-  const doc = await getDocument(id);
+export async function deleteDocument(id: string, tenantId: string): Promise<void> {
+  const doc = await getDocument(id, tenantId);
   if (!doc) return;
   // Primero el objeto: si falla, la fila queda y se puede reintentar. Al reves, el
   // archivo quedaria huerfano en el bucket sin nadie que lo referencie.
@@ -198,7 +217,7 @@ export async function purgeContactDocuments(contactId: string): Promise<void> {
 /** Contacto del documento, para la guarda de acceso en las rutas. */
 export async function documentContact(doc: { contactId: string }) {
   const [c] = await db
-    .select({ id: contacts.id, ownerId: contacts.ownerId })
+    .select({ id: contacts.id, ownerId: contacts.ownerId, tenantId: contacts.tenantId })
     .from(contacts)
     .where(eq(contacts.id, doc.contactId))
     .limit(1);

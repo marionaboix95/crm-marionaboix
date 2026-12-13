@@ -1,8 +1,10 @@
+import { timingSafeEqual } from "node:crypto";
+import { resolveDefaultTenantId } from "@/lib/tenants";
 import { NextRequest, NextResponse } from "next/server";
 import { emitContactCreated } from "@/lib/contacts/events";
 import { db } from "@/db";
 import { contacts, activities, crmSettings } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 // Field name mapping: common variations → standard field
 const FIELD_MAP: Record<string, string> = {
@@ -85,25 +87,31 @@ function extractFields(
  */
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
-  let secreto = process.env.LEADS_WEBHOOK_SECRET || "";
-  if (!secreto) {
-    const [stored] = await db
-      .select()
-      .from(crmSettings)
-      .where(eq(crmSettings.key, "webhook_secret"))
-      .limit(1);
-    secreto = stored?.value ?? "";
-  }
+function iguales(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
 
-  if (secreto) {
-    const secretHeader = request.headers.get("x-webhook-secret");
-    if (!secretHeader || secretHeader !== secreto) {
-      return NextResponse.json(
-        { error: "Secret invalido o faltante" },
-        { status: 401 }
-      );
-    }
+export async function POST(request: NextRequest) {
+  // Cada cuenta tiene su secreto: LEADS_WEBHOOK_SECRET es el de la cuenta original y
+  // `crm_settings.webhook_secret` el de cada cuenta. El secreto decide a que cuenta va el
+  // lead. Sin secreto valido no entra nada (antes, sin secreto configurado quedaba abierto).
+  const secretHeader = request.headers.get("x-webhook-secret") ?? "";
+  let tenantId: string | null = null;
+  const secretoEnv = process.env.LEADS_WEBHOOK_SECRET || "";
+  if (secretHeader && secretoEnv && iguales(secretHeader, secretoEnv)) {
+    tenantId = await resolveDefaultTenantId();
+  } else if (secretHeader.length >= 16) {
+    const [stored] = await db
+      .select({ tenantId: crmSettings.tenantId })
+      .from(crmSettings)
+      .where(and(eq(crmSettings.key, "webhook_secret"), eq(crmSettings.value, secretHeader)))
+      .limit(1);
+    tenantId = stored?.tenantId ?? null;
+  }
+  if (!tenantId) {
+    return NextResponse.json({ error: "Secret invalido o faltante" }, { status: 401 });
   }
 
   let payload: Record<string, unknown>;
@@ -131,6 +139,7 @@ export async function POST(request: NextRequest) {
     const contactRows = await db
       .insert(contacts)
       .values({
+        tenantId,
         name: fields.name,
         email: fields.email || null,
         phone: fields.phone || null,
@@ -144,13 +153,14 @@ export async function POST(request: NextRequest) {
       .returning();
     const contact = contactRows[0];
 
-    await emitContactCreated(contact.id, { name: contact.name, source: "webhook" });
+    await emitContactCreated(contact.tenantId, contact.id, { name: contact.name, source: "webhook" });
 
     // Log activity for the new lead
     await db.insert(activities).values({
       type: "note",
       description: `Lead recibido via webhook${fields.company ? ` (${fields.company})` : ""}`,
       contactId: contact.id,
+      tenantId,
       createdAt: now,
     });
 

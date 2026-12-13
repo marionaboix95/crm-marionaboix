@@ -59,14 +59,17 @@ export const metaCloud: Conector = {
 
   // webhook: pendiente (ver cabecera). La ruta legacy /api/webhooks/whatsapp sigue activa.
 
-  async estado(): Promise<EstadoConector> {
+  async estado(tenantId: string): Promise<EstadoConector> {
     const activo = (process.env.WHATSAPP_PROVIDER || "zernio").toLowerCase() === "meta";
     const faltan: string[] = [];
     let cuentas: EstadoConector["cuentas"] = [];
 
     try {
       const { getPrimaryAccount } = await import("@/lib/whatsapp-accounts");
-      const cuenta = await getPrimaryAccount();
+      const { resolveDefaultTenantId } = await import("@/lib/tenants");
+      // El numero de Meta directo es de la cuenta original: no se muestra a otras.
+      const cuenta =
+        tenantId === (await resolveDefaultTenantId()) ? await getPrimaryAccount() : null;
       if (cuenta) {
         cuentas = [
           {

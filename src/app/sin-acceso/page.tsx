@@ -1,12 +1,19 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ShieldOff } from "lucide-react";
 import { signOut } from "@/app/login/actions";
+import { getUsuarioSesion } from "@/lib/team";
+
+export const dynamic = "force-dynamic";
 
 /**
  * Usuario autenticado pero fuera del equipo: se desactivo, o entro por un signup que
  * ya no deberia estar abierto. No se le muestra nada del CRM.
  */
-export default function SinAccesoPage() {
+export default async function SinAccesoPage() {
+  // Con contrasena temporal, lo que falta es crear la propia.
+  const usuario = await getUsuarioSesion().catch(() => null);
+  if (usuario?.debeCambiarClave) redirect("/cambiar-clave");
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center gap-4 px-4">
       <div className="flex h-12 w-12 items-center justify-center rounded-xl border bg-card shadow-sm">
@@ -25,6 +32,11 @@ export default function SinAccesoPage() {
           Cerrar sesion
         </button>
       </form>
+      {usuario?.esSuperadmin && (
+        <Link href="/admin" className="text-sm text-primary hover:underline">
+          Ir al panel de administradora
+        </Link>
+      )}
       <Link href="/login" className="text-xs text-muted-foreground hover:underline">
         Ir al inicio de sesion
       </Link>

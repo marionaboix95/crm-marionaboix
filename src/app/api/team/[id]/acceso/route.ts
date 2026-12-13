@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { teamMembers } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { teamMembers, tenantMembers } from "@/db/schema";
+import { and, eq, sql } from "drizzle-orm";
 import { requireAdmin } from "@/lib/api-auth";
 import { correoDeAccesoActivo, enviarEnlaceDeAcceso } from "@/lib/auth-correo";
 
@@ -30,10 +30,12 @@ export async function POST(
     );
   }
 
+  // Solo miembros de la cuenta activa.
   const [miembro] = await db
-    .select()
-    .from(teamMembers)
-    .where(eq(teamMembers.id, id))
+    .select({ email: teamMembers.email, active: teamMembers.active })
+    .from(tenantMembers)
+    .innerJoin(teamMembers, eq(teamMembers.id, tenantMembers.userId))
+    .where(and(eq(tenantMembers.tenantId, auth.member.tenantId), eq(tenantMembers.userId, id)))
     .limit(1);
   if (!miembro) {
     return NextResponse.json({ error: "Miembro no encontrado" }, { status: 404 });

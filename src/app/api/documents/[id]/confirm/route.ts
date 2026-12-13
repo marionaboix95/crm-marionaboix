@@ -12,7 +12,7 @@ export async function POST(
   if ("response" in auth) return auth.response;
   const { id } = await params;
 
-  const doc = await getDocument(id);
+  const doc = await getDocument(id, auth.member.tenantId);
   const contact = doc ? await documentContact(doc) : null;
   if (!doc || !contact || !canAccessContact(auth.member, contact)) {
     return NextResponse.json({ error: "Documento no encontrado" }, { status: 404 });

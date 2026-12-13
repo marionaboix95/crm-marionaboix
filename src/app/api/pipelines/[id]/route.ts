@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { pipelines, pipelineStages, deals } from "@/db/schema";
-import { eq, inArray } from "drizzle-orm";
-import { requireMember } from "@/lib/api-auth";
+import { and, eq, inArray } from "drizzle-orm";
+import { requireAdmin } from "@/lib/api-auth";
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireMember();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
   const { id } = await params;
   let body;
@@ -26,7 +26,7 @@ export async function PUT(
   const updatedRows = await db
     .update(pipelines)
     .set({ name, updatedAt: new Date() })
-    .where(eq(pipelines.id, id))
+    .where(and(eq(pipelines.id, id), eq(pipelines.tenantId, auth.member.tenantId)))
     .returning();
 
   if (updatedRows.length === 0) {
@@ -40,14 +40,14 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireMember();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
   const { id } = await params;
 
   const stages = await db
     .select({ id: pipelineStages.id })
     .from(pipelineStages)
-    .where(eq(pipelineStages.pipelineId, id));
+    .where(and(eq(pipelineStages.pipelineId, id), eq(pipelineStages.tenantId, auth.member.tenantId)));
 
   if (stages.length > 0) {
     const stageIds = stages.map((s) => s.id);
@@ -70,7 +70,7 @@ export async function DELETE(
   // Cascade delete on pipeline_id removes stages automatically
   const deleted = await db
     .delete(pipelines)
-    .where(eq(pipelines.id, id))
+    .where(and(eq(pipelines.id, id), eq(pipelines.tenantId, auth.member.tenantId)))
     .returning();
 
   if (deleted.length === 0) {

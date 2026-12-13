@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { pipelineStages, pipelines } from "@/db/schema";
 import { camposContacto, getConfig } from "@/lib/config";
@@ -20,7 +20,11 @@ export async function GET(request: NextRequest) {
   if ("response" in auth) return auth.response;
 
   const { marca, pipeline: pipelineConfig } = getConfig();
-  const [pipeline] = await db.select().from(pipelines).where(eq(pipelines.isDefault, true)).limit(1);
+  const [pipeline] = await db
+    .select()
+    .from(pipelines)
+    .where(and(eq(pipelines.tenantId, auth.member.tenantId), eq(pipelines.isDefault, true)))
+    .limit(1);
   const etapas = pipeline
     ? await db
         .select({ clave: pipelineStages.key, nombre: pipelineStages.name, ganada: pipelineStages.isWon, perdida: pipelineStages.isLost })

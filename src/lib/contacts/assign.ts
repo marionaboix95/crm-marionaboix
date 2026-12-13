@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { activities, contacts } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { emitAutomationEvent } from "@/lib/automations";
 import type { ContactAssignedPayload } from "@/lib/automations/triggers";
 import { displayName, getMember, type TeamMember } from "@/lib/team";
@@ -28,6 +28,7 @@ export interface AssignResult {
 }
 
 export async function assignContact(input: {
+  tenantId: string;
   contactId: string;
   ownerId: string | null;
   by: AssignedBy;
@@ -39,14 +40,15 @@ export async function assignContact(input: {
   const [contact] = await db
     .select({ id: contacts.id, name: contacts.name, ownerId: contacts.ownerId })
     .from(contacts)
-    .where(eq(contacts.id, input.contactId))
+    .where(and(eq(contacts.id, input.contactId), eq(contacts.tenantId, input.tenantId)))
     .limit(1);
 
   if (!contact) return { ok: false, owner: null, error: "Contacto no encontrado" };
 
   let owner: TeamMember | null = null;
   if (input.ownerId) {
-    owner = await getMember(input.ownerId);
+    // Solo se puede asignar a alguien de ESTA cuenta.
+    owner = await getMember(input.ownerId, input.tenantId);
     if (!owner) return { ok: false, owner: null, error: "El asesor no existe" };
     if (!owner.active) {
       return { ok: false, owner: null, error: "El asesor esta inactivo" };
@@ -82,6 +84,7 @@ export async function assignContact(input: {
     type: "note",
     description,
     contactId: contact.id,
+    tenantId: input.tenantId,
   });
 
   const payload: ContactAssignedPayload = {
@@ -99,6 +102,7 @@ export async function assignContact(input: {
   };
 
   await emitAutomationEvent({
+    tenantId: input.tenantId,
     trigger: "contact.assigned",
     contactId: contact.id,
     payload: payload as unknown as Record<string, unknown>,

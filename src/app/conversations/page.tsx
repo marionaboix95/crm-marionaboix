@@ -11,7 +11,7 @@ export default async function ConversationsPage() {
   const member = await getCurrentMember();
   if (!member) redirect("/sin-acceso");
 
-  const conversations = await listConversations({
+  const conversations = await listConversations(member.tenantId, {
     ownerId: visibleOwnerId(member),
   });
 

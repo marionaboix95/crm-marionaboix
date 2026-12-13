@@ -18,19 +18,19 @@ import { getConfig } from "@/lib/config";
  *
  * La UI sigue pudiendo crear etapas a mano; esas quedan sin key y sobreviven.
  */
-export async function sincronizarPipeline(opts?: { borrarSobrantes?: boolean }) {
+export async function sincronizarPipeline(tenantId: string, opts?: { borrarSobrantes?: boolean }) {
   const { pipeline } = getConfig();
 
   let [principal] = await db
     .select()
     .from(pipelines)
-    .where(eq(pipelines.isDefault, true))
+    .where(and(eq(pipelines.tenantId, tenantId), eq(pipelines.isDefault, true)))
     .limit(1);
 
   if (!principal) {
     [principal] = await db
       .insert(pipelines)
-      .values({ name: pipeline.nombre, isDefault: true, order: 0 })
+      .values({ tenantId, name: pipeline.nombre, isDefault: true, order: 0 })
       .returning();
   } else if (principal.name !== pipeline.nombre) {
     await db
@@ -84,7 +84,7 @@ export async function sincronizarPipeline(opts?: { borrarSobrantes?: boolean }) 
         actualizadas++;
       }
     } else {
-      await db.insert(pipelineStages).values({ pipelineId: principal.id, ...valores });
+      await db.insert(pipelineStages).values({ tenantId, pipelineId: principal.id, ...valores });
       creadas++;
     }
   }

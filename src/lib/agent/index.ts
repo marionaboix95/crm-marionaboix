@@ -1,7 +1,7 @@
 import type OpenAI from "openai";
 import { db } from "@/db";
 import { contacts, conversations, messages } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { deliverMessage, getConversationRow } from "@/lib/channels/deliver";
 import { isChannel, type Channel } from "@/lib/channels/types";
 import { displayName, listMembers } from "@/lib/team";
@@ -35,7 +35,12 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   if (!conversation) return { ok: false, reason: "conversation_not_found" };
   if (!conversation.contactId) return { ok: false, reason: "conversation_without_contact" };
 
-  const [contact] = await db.select().from(contacts).where(eq(contacts.id, conversation.contactId)).limit(1);
+  const tenantId = conversation.tenantId;
+  const [contact] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, conversation.contactId), eq(contacts.tenantId, tenantId)))
+    .limit(1);
   if (!contact) return { ok: false, reason: "contact_not_found" };
 
   // El contacto es el kill-switch global; la conversacion pausa solo este hilo.
@@ -46,7 +51,7 @@ export async function runAgentForConversation(conversationId: string): Promise<R
 
   const channel: Channel = isChannel(conversation.channel) ? conversation.channel : "whatsapp";
 
-  const config = await getAgentConfig(channel);
+  const config = await getAgentConfig(tenantId, channel);
   if (!config.enabled) return { ok: false, reason: `agent_disabled_for_${channel}` };
 
   const collapsed = await loadHistory(conversationId);
@@ -54,12 +59,12 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   if (collapsed === "no_user") return { ok: false, reason: "no_user_messages" };
   if (collapsed === "already_replied") return { ok: false, reason: "last_message_is_assistant" };
 
-  const tools = await getEnabledToolDefinitions(config.enabledTools);
+  const tools = await getEnabledToolDefinitions(tenantId, config.enabledTools);
   const puedeAsignar = tools.some((t) => t.type === "function" && t.function.name === "asignar_asesor");
 
   const [contexto, equipo] = await Promise.all([
-    renderContexto(contact.id),
-    puedeAsignar ? renderTeamBlock(contact.ownerId) : Promise.resolve(""),
+    renderContexto(contact.id, tenantId),
+    puedeAsignar ? renderTeamBlock(tenantId, contact.ownerId) : Promise.resolve(""),
   ]);
 
   const llmMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
@@ -70,6 +75,7 @@ export async function runAgentForConversation(conversationId: string): Promise<R
     ...collapsed,
   ];
   const ctx: ToolContext = {
+    tenantId,
     contactId: contact.id,
     contactPhone: contact.phone,
     conversationId: conversation.id,
@@ -158,8 +164,8 @@ export async function runAgentForContact(contactId: string): Promise<RunAgentRes
 type CollapsedHistory = Array<{ role: "user" | "assistant"; content: string }> | "empty" | "no_user" | "already_replied";
 
 /** Seccion EQUIPO: a quien puede asignar y quien tiene hoy el contacto. */
-async function renderTeamBlock(currentOwnerId: string | null): Promise<string> {
-  const members = await listMembers({ onlyActive: true });
+async function renderTeamBlock(tenantId: string, currentOwnerId: string | null): Promise<string> {
+  const members = await listMembers({ tenantId, onlyActive: true });
   if (members.length === 0) return "";
   const etiqueta = getConfig().roles.etiquetaAsesor;
   const lines = members.map((m) => `- ${displayName(m)}${m.role === "admin" ? " (admin)" : ""}`);

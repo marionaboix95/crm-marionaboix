@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { pipelines, pipelineStages } from "@/db/schema";
-import { asc, eq } from "drizzle-orm";
-import { requireMember } from "@/lib/api-auth";
+import { and, asc, eq } from "drizzle-orm";
+import { requireAdmin, requireMember } from "@/lib/api-auth";
 
 const SEED_STAGES = [
   { name: "Prospecto", order: 0, color: "#64748b", isWon: false, isLost: false },
@@ -19,11 +19,13 @@ export async function GET() {
   const allPipelines = await db
     .select()
     .from(pipelines)
+    .where(eq(pipelines.tenantId, auth.member.tenantId))
     .orderBy(asc(pipelines.order));
 
   const allStages = await db
     .select()
     .from(pipelineStages)
+    .where(eq(pipelineStages.tenantId, auth.member.tenantId))
     .orderBy(asc(pipelineStages.order));
 
   const result = allPipelines.map((p) => ({
@@ -35,7 +37,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await requireMember();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
   let body;
   try {
@@ -49,18 +51,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Nombre requerido" }, { status: 400 });
   }
 
-  const existing = await db.select({ order: pipelines.order }).from(pipelines);
+  const tenantId = auth.member.tenantId;
+  const existing = await db
+    .select({ order: pipelines.order })
+    .from(pipelines)
+    .where(eq(pipelines.tenantId, tenantId));
   const nextOrder =
     existing.length > 0 ? Math.max(...existing.map((p) => p.order)) + 1 : 0;
 
   const insertedRows = await db
     .insert(pipelines)
-    .values({ name, order: nextOrder, isDefault: existing.length === 0 })
+    .values({ tenantId, name, order: nextOrder, isDefault: existing.length === 0 })
     .returning();
   const inserted = insertedRows[0];
 
   await db.insert(pipelineStages).values(
     SEED_STAGES.map((s) => ({
+      tenantId,
       pipelineId: inserted.id,
       name: s.name,
       order: s.order,
@@ -73,7 +80,7 @@ export async function POST(request: NextRequest) {
   const stages = await db
     .select()
     .from(pipelineStages)
-    .where(eq(pipelineStages.pipelineId, inserted.id))
+    .where(and(eq(pipelineStages.pipelineId, inserted.id), eq(pipelineStages.tenantId, tenantId)))
     .orderBy(asc(pipelineStages.order));
 
   return NextResponse.json({ ...inserted, stages }, { status: 201 });

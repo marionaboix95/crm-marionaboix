@@ -77,10 +77,7 @@ export async function getAccountForContact(
  * cuenta activa. Fase 2: resolver por el tenant del usuario logueado.
  */
 export async function getPrimaryAccount(): Promise<WhatsappAccount | null> {
-  const [row] = await db
-    .select()
-    .from(whatsappAccounts)
-    .where(eq(whatsappAccounts.status, "active"))
-    .limit(1);
-  return row ? mapRow(row) : null;
+  // Meta directo es de la cuenta original del CRM, nunca de otra.
+  const { resolveDefaultTenantId } = await import("@/lib/tenants");
+  return getAccountByTenant(await resolveDefaultTenantId());
 }

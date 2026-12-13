@@ -31,6 +31,8 @@ import { toolsDeModulos } from "@/lib/modules";
 export const ENABLED_TOOLS_SETTINGS_KEY = "agent.enabled_tools";
 
 export interface ToolContext {
+  /** Cuenta del contacto: toda lectura/escritura de la tool queda dentro de ella. */
+  tenantId: string;
   contactId: string;
   /** Solo WhatsApp. En Instagram y Messenger no hay telefono: el identificador es IGSID/PSID. */
   contactPhone: string | null;
@@ -74,7 +76,11 @@ async function moverEtapa(args: { etapa?: string; motivo?: string }, ctx: ToolCo
   const q = normalizar(String(args.etapa ?? ""));
   if (!q) return { ok: false, error: "etapa vacia" };
 
-  const [pipeline] = await db.select().from(pipelines).where(eq(pipelines.isDefault, true)).limit(1);
+  const [pipeline] = await db
+    .select()
+    .from(pipelines)
+    .where(and(eq(pipelines.tenantId, ctx.tenantId), eq(pipelines.isDefault, true)))
+    .limit(1);
   if (!pipeline) return { ok: false, error: "No hay pipeline configurado" };
 
   const stages = await db
@@ -113,26 +119,28 @@ async function moverEtapa(args: { etapa?: string; motivo?: string }, ctx: ToolCo
     if (abierta.stageId === stage.id) {
       return { ok: true, data: { etapa: stage.name, sin_cambio: true, message: `Ya estaba en ${stage.name}.` } };
     }
-    const r = await setDealStage({ dealId: abierta.id, stageId: stage.id });
+    const r = await setDealStage({ tenantId: ctx.tenantId, dealId: abierta.id, stageId: stage.id });
     if (!r.ok) return { ok: false, error: r.error ?? "No se pudo mover la etapa" };
     await db.insert(activities).values({
       type: "note",
       description: `Agente IA movio la operacion a "${stage.name}"${args.motivo ? `: ${args.motivo}` : ""}`,
       contactId: ctx.contactId,
+      tenantId: ctx.tenantId,
     });
     return { ok: true, data: { etapa: stage.name, operacion: abierta.id, creada: false } };
   }
 
-  const [contact] = await db.select({ name: contacts.name }).from(contacts).where(eq(contacts.id, ctx.contactId)).limit(1);
+  const [contact] = await db.select({ name: contacts.name }).from(contacts).where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.tenantId))).limit(1);
   const [nueva] = await db
     .insert(deals)
-    .values({ title: contact?.name ?? "Operacion", stageId: stage.id, contactId: ctx.contactId })
+    .values({ title: contact?.name ?? "Operacion", stageId: stage.id, contactId: ctx.contactId, tenantId: ctx.tenantId })
     .returning({ id: deals.id });
-  await setDealStage({ dealId: nueva.id, stageId: stage.id, justCreated: true });
+  await setDealStage({ tenantId: ctx.tenantId, dealId: nueva.id, stageId: stage.id, justCreated: true });
   await db.insert(activities).values({
     type: "note",
     description: `Agente IA creo la operacion en "${stage.name}"${args.motivo ? `: ${args.motivo}` : ""}`,
     contactId: ctx.contactId,
+    tenantId: ctx.tenantId,
   });
   return { ok: true, data: { etapa: stage.name, operacion: nueva.id, creada: true } };
 }
@@ -141,7 +149,7 @@ async function actualizarContacto(
   args: { nombre?: string; email?: string; telefono?: string; notas?: string; campos?: Record<string, unknown> },
   ctx: ToolContext
 ): Promise<ToolResult> {
-  const [actual] = await db.select().from(contacts).where(eq(contacts.id, ctx.contactId)).limit(1);
+  const [actual] = await db.select().from(contacts).where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.tenantId))).limit(1);
   if (!actual) return { ok: false, error: "contacto no encontrado" };
 
   const set: Partial<typeof contacts.$inferInsert> = { updatedAt: new Date() };
@@ -172,7 +180,7 @@ async function actualizarContacto(
   }
 
   if (cambios.length === 0) return { ok: false, error: "nada para actualizar" };
-  await db.update(contacts).set(set).where(eq(contacts.id, ctx.contactId));
+  await db.update(contacts).set(set).where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.tenantId)));
   return { ok: true, data: { actualizado: cambios } };
 }
 
@@ -199,7 +207,7 @@ async function registrarActividad(
   }
   const [row] = await db
     .insert(activities)
-    .values({ type: tipo, description: `[IA] ${descripcion}`, contactId: ctx.contactId, scheduledAt })
+    .values({ type: tipo, description: `[IA] ${descripcion}`, contactId: ctx.contactId, tenantId: ctx.tenantId, scheduledAt })
     .returning({ id: activities.id });
   return { ok: true, data: { actividad: row.id, tipo, programada: scheduledAt?.toISOString() ?? null } };
 }
@@ -219,14 +227,15 @@ async function resumenLead(
   if (args.campos && typeof args.campos === "object") {
     const v = validarCamposPersonalizados(camposContacto(), args.campos, { parcial: true });
     if (!v.ok) return { ok: false, error: v.error };
-    const [actual] = await db.select({ cf: contacts.customFields }).from(contacts).where(eq(contacts.id, ctx.contactId)).limit(1);
+    const [actual] = await db.select({ cf: contacts.customFields }).from(contacts).where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.tenantId))).limit(1);
     set.customFields = { ...((actual?.cf as Record<string, unknown> | null) ?? {}), ...v.valores };
   }
-  await db.update(contacts).set(set).where(eq(contacts.id, ctx.contactId));
+  await db.update(contacts).set(set).where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.tenantId)));
   await db.insert(activities).values({
     type: "note",
     description: `Resumen del agente IA: ${resumen.slice(0, 500)}`,
     contactId: ctx.contactId,
+    tenantId: ctx.tenantId,
   });
   return { ok: true, data: { guardado: true } };
 }
@@ -242,18 +251,19 @@ async function derivarAsesor(args: { motivo?: string }, ctx: ToolContext): Promi
     await db
       .update(conversations)
       .set({ aiEnabled: false, needsHuman: true, needsHumanReason: motivo, needsHumanAt: now, updatedAt: now })
-      .where(eq(conversations.id, ctx.conversationId));
+      .where(and(eq(conversations.id, ctx.conversationId), eq(conversations.tenantId, ctx.tenantId)));
   } else {
     await db
       .update(contacts)
       .set({ aiEnabled: false, needsHuman: true, needsHumanReason: motivo, needsHumanAt: now, updatedAt: now })
-      .where(eq(contacts.id, ctx.contactId));
+      .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.tenantId)));
   }
 
   await db.insert(activities).values({
     type: "note",
     description: `Agente IA derivo a humano. Motivo: ${motivo}`,
     contactId: ctx.contactId,
+    tenantId: ctx.tenantId,
   });
 
   return {
@@ -264,7 +274,7 @@ async function derivarAsesor(args: { motivo?: string }, ctx: ToolContext): Promi
 }
 
 async function asignarAsesor(args: { asesor?: string; motivo?: string }, ctx: ToolContext): Promise<ToolResult> {
-  const found = await findMemberByName(String(args.asesor ?? ""));
+  const found = await findMemberByName(String(args.asesor ?? ""), ctx.tenantId);
 
   if (found.status === "ambiguous") {
     return {
@@ -283,6 +293,7 @@ async function asignarAsesor(args: { asesor?: string; motivo?: string }, ctx: To
   }
 
   const result = await assignContact({
+    tenantId: ctx.tenantId,
     contactId: ctx.contactId,
     ownerId: found.member.id,
     by: { type: "agent" },
@@ -464,10 +475,14 @@ export async function executeTool(name: string, args: unknown, ctx: ToolContext)
  * Tools habilitadas globalmente (`crm_settings`). Sin fila = todas. Los nombres que ya
  * no existen (modulo apagado, tool renombrada) se descartan.
  */
-export async function getEnabledToolNames(): Promise<string[]> {
+export async function getEnabledToolNames(tenantId: string): Promise<string[]> {
   const todas = nombresDeTools();
   try {
-    const [row] = await db.select().from(crmSettings).where(eq(crmSettings.key, ENABLED_TOOLS_SETTINGS_KEY)).limit(1);
+    const [row] = await db
+      .select()
+      .from(crmSettings)
+      .where(and(eq(crmSettings.tenantId, tenantId), eq(crmSettings.key, ENABLED_TOOLS_SETTINGS_KEY)))
+      .limit(1);
     if (!row) return todas;
     const parsed: unknown = JSON.parse(row.value);
     if (!Array.isArray(parsed)) return todas;
@@ -480,8 +495,8 @@ export async function getEnabledToolNames(): Promise<string[]> {
 }
 
 /** Definiciones para el LLM, filtradas a las habilitadas. */
-export async function getEnabledToolDefinitions(names?: string[]): Promise<OpenAI.Chat.Completions.ChatCompletionTool[]> {
-  const enabled = new Set(names ?? (await getEnabledToolNames()));
+export async function getEnabledToolDefinitions(tenantId: string, names?: string[]): Promise<OpenAI.Chat.Completions.ChatCompletionTool[]> {
+  const enabled = new Set(names ?? (await getEnabledToolNames(tenantId)));
   return listarTools()
     .filter((t) => enabled.has(t.definicion.function.name))
     .map((t) => t.definicion);

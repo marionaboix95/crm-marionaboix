@@ -24,7 +24,13 @@ export async function GET() {
     })
     .from(activities)
     .leftJoin(contacts, eq(activities.contactId, contacts.id))
-    .where(and(isNull(activities.completedAt), ownerFilter(auth.member)))
+    .where(
+      and(
+        eq(activities.tenantId, auth.member.tenantId),
+        isNull(activities.completedAt),
+        ownerFilter(auth.member)
+      )
+    )
     .orderBy(asc(activities.scheduledAt));
 
   const now = Date.now() / 1000;

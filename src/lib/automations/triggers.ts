@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { pipelineStages, pipelines } from "@/db/schema";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { SOURCE_LABELS } from "@/lib/constants";
 import { CHANNEL_LABELS } from "@/lib/channels/types";
 import { displayName, listMembers } from "@/lib/team";
@@ -27,7 +27,7 @@ export interface SelectOption {
 export interface FilterField {
   key: string;
   label: string;
-  options: () => Promise<SelectOption[]>;
+  options: (tenantId: string) => Promise<SelectOption[]>;
 }
 
 export interface TriggerDef {
@@ -49,6 +49,8 @@ export interface AutomationFilter {
 
 /** Lo que viaja con cada evento. `payload` es especifico del disparador. */
 export interface AutomationEvent {
+  /** Cuenta donde paso el evento: solo corren las reglas de esa cuenta. */
+  tenantId: string;
   trigger: TriggerKey;
   contactId: string | null;
   payload: Record<string, unknown>;
@@ -97,21 +99,29 @@ export interface DealStageChangedPayload {
 // Opciones
 // ---------------------------------------------------------------------------
 
-async function memberOptions(): Promise<SelectOption[]> {
-  const members = await listMembers({ onlyActive: true });
+async function memberOptions(tenantId: string): Promise<SelectOption[]> {
+  const members = await listMembers({ tenantId, onlyActive: true });
   return members.map((m) => ({ value: m.id, label: displayName(m) }));
 }
 
-async function pipelineOptions(): Promise<SelectOption[]> {
-  const rows = await db.select().from(pipelines).orderBy(asc(pipelines.order));
+async function pipelineOptions(tenantId: string): Promise<SelectOption[]> {
+  const rows = await db
+    .select()
+    .from(pipelines)
+    .where(eq(pipelines.tenantId, tenantId))
+    .orderBy(asc(pipelines.order));
   return rows.map((p) => ({ value: p.id, label: p.name }));
 }
 
 /** Etapas de todos los pipelines, etiquetadas "Pipeline › Etapa" para que no se confundan. */
-async function stageOptions(): Promise<SelectOption[]> {
+async function stageOptions(tenantId: string): Promise<SelectOption[]> {
   const [ps, stages] = await Promise.all([
-    db.select().from(pipelines).orderBy(asc(pipelines.order)),
-    db.select().from(pipelineStages).orderBy(asc(pipelineStages.order)),
+    db.select().from(pipelines).where(eq(pipelines.tenantId, tenantId)).orderBy(asc(pipelines.order)),
+    db
+      .select()
+      .from(pipelineStages)
+      .where(eq(pipelineStages.tenantId, tenantId))
+      .orderBy(asc(pipelineStages.order)),
   ]);
   const nameOf = new Map(ps.map((p) => [p.id, p.name]));
   const varios = ps.length > 1;

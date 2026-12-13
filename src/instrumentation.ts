@@ -22,7 +22,12 @@ export async function register() {
     // request. Si la base no esta, se avisa y la app arranca igual.
     try {
       const { sincronizarPipeline } = await import("./lib/pipeline/sincronizar");
-      const r = await sincronizarPipeline();
+      const { resolveDefaultTenantId } = await import("./lib/tenants");
+      // Solo la cuenta original sigue a config/cliente.ts; las demas cuentas reciben
+      // una copia al crearse y luego la adaptan ellas.
+      const cuenta = await resolveDefaultTenantId();
+      if (!cuenta) throw new Error("no existe la cuenta por defecto");
+      const r = await sincronizarPipeline(cuenta);
       console.log(`[boot] pipeline sincronizado: ${r.creadas} creadas, ${r.actualizadas} actualizadas, ${r.conservadas} conservadas`);
     } catch (err) {
       console.error("[boot] no se pudo sincronizar el pipeline:", err instanceof Error ? err.message : err);

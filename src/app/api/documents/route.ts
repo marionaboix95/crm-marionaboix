@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { contacts } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireMember } from "@/lib/api-auth";
 import { canAccessContact, type TeamMember } from "@/lib/team";
 import { beginUpload, listDocuments } from "@/lib/documents";
@@ -9,9 +9,9 @@ import { storageConfigured } from "@/lib/storage";
 
 async function accessibleContact(member: TeamMember, contactId: string) {
   const [contact] = await db
-    .select({ id: contacts.id, ownerId: contacts.ownerId })
+    .select({ id: contacts.id, ownerId: contacts.ownerId, tenantId: contacts.tenantId })
     .from(contacts)
-    .where(eq(contacts.id, contactId))
+    .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, member.tenantId)))
     .limit(1);
   // Ajeno = inexistente.
   if (!contact || !canAccessContact(member, contact)) return null;
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Contacto no encontrado" }, { status: 404 });
   }
 
-  const items = await listDocuments(contactId);
+  const items = await listDocuments(contactId, auth.member.tenantId);
   return NextResponse.json({ items, storage: storageConfigured() });
 }
 
@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
   }
 
   const result = await beginUpload({
+    tenantId: auth.member.tenantId,
     contactId: body.contactId,
     name: body.name,
     mime: body.mime,

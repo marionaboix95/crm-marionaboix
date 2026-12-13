@@ -92,6 +92,7 @@ export async function findExistingContactByIdentity(
     .from(contactIdentities)
     .where(
       and(
+        eq(contactIdentities.tenantId, input.tenantId),
         eq(contactIdentities.channel, input.channel),
         eq(contactIdentities.externalId, input.externalId)
       )
@@ -107,6 +108,7 @@ export async function findExistingContactByIdentity(
     .from(contactIdentities)
     .where(
       and(
+        eq(contactIdentities.tenantId, input.tenantId),
         eq(contactIdentities.channel, input.channel),
         sql`lower(regexp_replace(${contactIdentities.handle}, '^@', '')) = ${handle}`
       )
@@ -140,6 +142,7 @@ export async function findOrCreateContactByIdentity(
     .from(contactIdentities)
     .where(
       and(
+        eq(contactIdentities.tenantId, input.tenantId),
         eq(contactIdentities.channel, input.channel),
         eq(contactIdentities.externalId, input.externalId)
       )
@@ -188,10 +191,11 @@ export async function findOrCreateContactByIdentity(
     type: "note",
     description: `Nuevo contacto via ${CHANNEL_LABELS[input.channel]} (escribio primero)`,
     contactId: created.id,
+    tenantId: input.tenantId,
     createdAt: now,
   });
 
-  await emitContactCreated(created.id, {
+  await emitContactCreated(input.tenantId, created.id, {
     name: input.name?.trim() || placeholderName(input),
     source: input.channel,
     channel: input.channel,
@@ -205,6 +209,7 @@ export async function findOrCreateContactByIdentity(
  * WhatsApp: un mismo cliente puede llegar por telefono hoy y por BSUID manana.
  */
 export async function linkExtraIdentity(
+  tenantId: string,
   contactId: string,
   channel: Channel,
   externalId: string,
@@ -212,7 +217,7 @@ export async function linkExtraIdentity(
 ): Promise<void> {
   await db
     .insert(contactIdentities)
-    .values({ contactId, channel, externalId, handle: handle ?? null })
+    .values({ tenantId, contactId, channel, externalId, handle: handle ?? null })
     .onConflictDoNothing();
 }
 
@@ -220,6 +225,7 @@ async function linkIdentity(contactId: string, input: IdentityInput): Promise<vo
   await db
     .insert(contactIdentities)
     .values({
+      tenantId: input.tenantId,
       contactId,
       channel: input.channel,
       externalId: input.externalId,
@@ -442,7 +448,7 @@ export async function ingestMessage(
     return { duplicate: false, messageId, jobId: null };
   }
 
-  await maybeReactivateAfterInactivity(conv.id, conv.contactId);
+  await maybeReactivateAfterInactivity(conv.id, conv.contactId, conv.tenantId);
 
   const tooOld = Date.now() - sentAt.getTime() > MAX_AGE_FOR_AGENT_MS;
   const shouldEnqueue = (input.enqueueAgent ?? true) && !tooOld;
@@ -451,6 +457,7 @@ export async function ingestMessage(
   }
 
   const { jobId } = await enqueueAgentJob(
+    conv.tenantId,
     conv.contactId,
     input.externalId ?? messageId,
     conv.id
@@ -487,7 +494,8 @@ export async function touchConversation(
  */
 async function maybeReactivateAfterInactivity(
   conversationId: string,
-  contactId: string | null
+  contactId: string | null,
+  tenantId: string
 ): Promise<void> {
   const [conv] = await db
     .select({
@@ -528,6 +536,7 @@ async function maybeReactivateAfterInactivity(
       type: "note",
       description: "Bot reactivado automaticamente por inactividad (7 dias)",
       contactId,
+      tenantId,
       createdAt: new Date(),
     });
   }

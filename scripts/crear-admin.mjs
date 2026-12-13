@@ -95,6 +95,11 @@ try {
     values (${userId}, ${email}, ${nombre}, 'admin', true)
     on conflict (id) do update
       set role = 'admin', active = true, name = coalesce(excluded.name, team_members.name), updated_at = now()`;
+  // Espacios: queda como propietaria de la cuenta original.
+  await sql`
+    insert into tenant_members (tenant_id, user_id, role, active)
+    select id, ${userId}, 'propietaria', true from tenants where slug = 'default'
+    on conflict (tenant_id, user_id) do update set role = 'propietaria', active = true`;
   console.log(`[admin] ${email} es administrador activo`);
 } finally {
   await sql.end({ timeout: 5 });

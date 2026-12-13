@@ -22,7 +22,7 @@ export const simulador: Conector = {
     return { success: true, externalId: `sim:out:${crypto.randomUUID()}` };
   },
 
-  async estado(): Promise<EstadoConector> {
+  async estado(_tenantId: string): Promise<EstadoConector> {
     return {
       id: "simulador",
       nombre: "Simulador",

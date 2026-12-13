@@ -183,6 +183,13 @@ try {
         [ID_ADMIN, EMAIL_ADMIN]
       );
     }
+    // Espacios: el admin de la demo es propietaria de la cuenta original.
+    await db.query(
+      `insert into public.tenant_members (tenant_id, user_id, role, active)
+       select id, $1, 'propietaria', true from public.tenants where slug = 'default'
+       on conflict do nothing`,
+      [ID_ADMIN]
+    );
     paso(`administrador de la demo listo (${EMAIL_ADMIN})`);
   }
 

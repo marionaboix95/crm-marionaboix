@@ -16,6 +16,7 @@ const DEBOUNCE_MS = 6000;
  * al comportamiento viejo por contacto, aislado de los jobs que si tienen conversacion.
  */
 export async function enqueueAgentJob(
+  tenantId: string,
   contactId: string,
   triggerMessageId: string,
   conversationId?: string | null
@@ -54,6 +55,7 @@ export async function enqueueAgentJob(
   const [created] = await db
     .insert(agentJobs)
     .values({
+      tenantId,
       contactId,
       conversationId: conversationId ?? null,
       status: "pending",

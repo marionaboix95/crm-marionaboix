@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { activities, contacts, pipelineStages, pipelines } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { notifyMember } from "@/lib/notifications";
 import { resolveConversationId } from "@/lib/conversations";
 import { displayName, getMember, listMembers } from "@/lib/team";
@@ -30,7 +30,7 @@ export interface ActionParam {
   required?: boolean;
   placeholder?: string;
   /** Solo `select`. */
-  options?: () => Promise<SelectOption[]>;
+  options?: (tenantId: string) => Promise<SelectOption[]>;
   /** Solo texto: acepta {{placeholders}} del disparador. */
   templated?: boolean;
 }
@@ -81,7 +81,7 @@ export function buildRenderer(event: AutomationEvent, contactId: string) {
         const [c] = await db
           .select({ name: contacts.name })
           .from(contacts)
-          .where(eq(contacts.id, contactId))
+          .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, event.tenantId)))
           .limit(1);
         return c?.name ?? "el contacto";
       }
@@ -93,11 +93,11 @@ export function buildRenderer(event: AutomationEvent, contactId: string) {
                 await db
                   .select({ ownerId: contacts.ownerId })
                   .from(contacts)
-                  .where(eq(contacts.id, contactId))
+                  .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, event.tenantId)))
                   .limit(1)
               )[0]?.ownerId;
         if (!ownerId) return "sin asesor";
-        const m = await getMember(ownerId);
+        const m = await getMember(ownerId, event.tenantId);
         return m ? displayName(m) : "sin asesor";
       }
       case "quien": {
@@ -134,8 +134,8 @@ export function buildRenderer(event: AutomationEvent, contactId: string) {
 // Opciones compartidas
 // ---------------------------------------------------------------------------
 
-async function recipientOptions(): Promise<SelectOption[]> {
-  const members = await listMembers({ onlyActive: true });
+async function recipientOptions(tenantId: string): Promise<SelectOption[]> {
+  const members = await listMembers({ tenantId, onlyActive: true });
   return [
     { value: "owner", label: "Asesor asignado al contacto" },
     { value: "admins", label: "Todos los administradores" },
@@ -143,8 +143,8 @@ async function recipientOptions(): Promise<SelectOption[]> {
   ];
 }
 
-async function memberOptions(): Promise<SelectOption[]> {
-  const members = await listMembers({ onlyActive: true });
+async function memberOptions(tenantId: string): Promise<SelectOption[]> {
+  const members = await listMembers({ tenantId, onlyActive: true });
   return members.map((m) => ({ value: m.id, label: displayName(m) }));
 }
 
@@ -177,12 +177,12 @@ const push: ActionDef = {
       const [c] = await db
         .select({ ownerId: contacts.ownerId })
         .from(contacts)
-        .where(eq(contacts.id, ctx.contactId))
+        .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.event.tenantId)))
         .limit(1);
       if (!c?.ownerId) return { status: "skipped", detail: "El contacto no tiene asesor asignado" };
       recipients.push(c.ownerId);
     } else if (params.to === "admins") {
-      const admins = (await listMembers({ onlyActive: true })).filter((m) => m.role === "admin");
+      const admins = (await listMembers({ tenantId: ctx.event.tenantId, onlyActive: true })).filter((m) => m.role === "admin");
       recipients.push(...admins.map((m) => m.id));
     } else if (params.to?.startsWith("member:")) {
       recipients.push(params.to.slice("member:".length));
@@ -194,7 +194,7 @@ const push: ActionDef = {
     const body = await ctx.render(params.body ?? "");
     // Al tocar el aviso se abre la conversacion (el hilo mas reciente del contacto):
     // el aviso es para atender al cliente. Sin hilo todavia, la ficha.
-    const conversationId = await resolveConversationId(ctx.contactId);
+    const conversationId = await resolveConversationId(ctx.contactId, ctx.event.tenantId);
     const url = conversationId
       ? `/conversations/${conversationId}`
       : `/contacts/${ctx.contactId}`;
@@ -204,9 +204,11 @@ const push: ActionDef = {
     const parts: string[] = [];
     let delivered = 0;
     for (const id of [...new Set(recipients)]) {
-      const m = await getMember(id);
+      // Solo miembros de ESTA cuenta: un id de otra cuenta en la regla no recibe nada.
+      const m = await getMember(id, ctx.event.tenantId);
       if (!m || !m.active) continue;
       const out = await notifyMember({
+        tenantId: ctx.event.tenantId,
         memberId: id,
         title,
         body,
@@ -236,14 +238,14 @@ const addTag: ActionDef = {
     const [c] = await db
       .select({ tags: contacts.tags })
       .from(contacts)
-      .where(eq(contacts.id, ctx.contactId))
+      .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.event.tenantId)))
       .limit(1);
     if (!c) return { status: "skipped", detail: "Contacto no encontrado" };
     if (c.tags.includes(tag)) return { status: "skipped", detail: `Ya tenia "${tag}"` };
     await db
       .update(contacts)
       .set({ tags: [...c.tags, tag], updatedAt: new Date() })
-      .where(eq(contacts.id, ctx.contactId));
+      .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.event.tenantId)));
     return { status: "done", detail: `Etiqueta "${tag}" agregada` };
   },
 };
@@ -259,13 +261,13 @@ const removeTag: ActionDef = {
     const [c] = await db
       .select({ tags: contacts.tags })
       .from(contacts)
-      .where(eq(contacts.id, ctx.contactId))
+      .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.event.tenantId)))
       .limit(1);
     if (!c || !c.tags.includes(tag)) return { status: "skipped", detail: `No tenia "${tag}"` };
     await db
       .update(contacts)
       .set({ tags: c.tags.filter((t) => t !== tag), updatedAt: new Date() })
-      .where(eq(contacts.id, ctx.contactId));
+      .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.event.tenantId)));
     return { status: "done", detail: `Etiqueta "${tag}" quitada` };
   },
 };
@@ -278,6 +280,7 @@ const assignOwner: ActionDef = {
   async run(ctx, params) {
     if (!params.memberId) return { status: "skipped", detail: "Sin asesor elegido" };
     const r = await assignContact({
+      tenantId: ctx.event.tenantId,
       contactId: ctx.contactId,
       ownerId: params.memberId,
       by: { type: "automation" },
@@ -306,6 +309,7 @@ const createActivity: ActionDef = {
       type: params.type || "note",
       description,
       contactId: ctx.contactId,
+      tenantId: ctx.event.tenantId,
     });
     return { status: "done", detail: `Actividad creada: ${description.slice(0, 60)}` };
   },
@@ -347,7 +351,7 @@ export function sanitizeActions(raw: unknown): { actions: ActionSpec[]; errors: 
 }
 
 /** Texto corto para la lista: "Push al asesor asignado, Etiqueta \"urgente\"". */
-export async function describeActions(actions: ActionSpec[]): Promise<string> {
+export async function describeActions(tenantId: string, actions: ActionSpec[]): Promise<string> {
   const parts: string[] = [];
   for (const a of actions) {
     const def = actionFor(a.type);
@@ -358,7 +362,7 @@ export async function describeActions(actions: ActionSpec[]): Promise<string> {
         let who = "asesor asignado";
         if (to === "admins") who = "administradores";
         else if (to.startsWith("member:")) {
-          const m = await getMember(to.slice(7));
+          const m = await getMember(to.slice(7), tenantId);
           who = m ? displayName(m) : "asesor";
         }
         parts.push(`Push a ${who}`);
@@ -371,7 +375,7 @@ export async function describeActions(actions: ActionSpec[]): Promise<string> {
         parts.push(`Quitar "${a.params.tag}"`);
         break;
       case "assign_owner": {
-        const m = a.params.memberId ? await getMember(a.params.memberId) : null;
+        const m = a.params.memberId ? await getMember(a.params.memberId, tenantId) : null;
         parts.push(`Asignar a ${m ? displayName(m) : "asesor"}`);
         break;
       }
@@ -384,14 +388,17 @@ export async function describeActions(actions: ActionSpec[]): Promise<string> {
 }
 
 /** Nombre legible de una etapa, para el resumen de filtros. */
-export async function stageLabel(stageId: string): Promise<string> {
+export async function stageLabel(stageId: string, tenantId: string): Promise<string> {
   const [s] = await db
     .select({ name: pipelineStages.name, pipelineId: pipelineStages.pipelineId })
     .from(pipelineStages)
-    .where(eq(pipelineStages.id, stageId))
+    .where(and(eq(pipelineStages.id, stageId), eq(pipelineStages.tenantId, tenantId)))
     .limit(1);
   if (!s) return "etapa";
-  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(pipelines);
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(pipelines)
+    .where(eq(pipelines.tenantId, tenantId));
   if (n <= 1) return s.name;
   const [p] = await db
     .select({ name: pipelines.name })

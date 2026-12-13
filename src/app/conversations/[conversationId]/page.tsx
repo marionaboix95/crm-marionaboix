@@ -23,12 +23,12 @@ export default async function ConversationPage({ params }: Props) {
   const member = await getCurrentMember();
   if (!member) redirect("/sin-acceso");
 
-  const { conversation, contact, messages } = await getConversation(conversationId);
+  const { conversation, contact, messages } = await getConversation(conversationId, member.tenantId);
 
   // Retrocompatibilidad: hasta la migracion multicanal la ruta era /conversations/<contactId>.
   // Los links y bookmarks viejos se redirigen al hilo mas reciente de ese contacto.
   if (!conversation) {
-    const resolved = await resolveConversationId(conversationId);
+    const resolved = await resolveConversationId(conversationId, member.tenantId);
     if (resolved && resolved !== conversationId) {
       redirect(`/conversations/${resolved}`);
     }
@@ -41,11 +41,11 @@ export default async function ConversationPage({ params }: Props) {
     : member.role === "admin";
   if (!accesible) notFound();
 
-  await markConversationAsRead(conversationId);
+  await markConversationAsRead(conversationId, member.tenantId);
 
   const [conversations, contactThreads] = await Promise.all([
-    listConversations({ ownerId: visibleOwnerId(member) }),
-    contact ? listConversationsForContact(contact.id) : Promise.resolve([]),
+    listConversations(member.tenantId, { ownerId: visibleOwnerId(member) }),
+    contact ? listConversationsForContact(contact.id, member.tenantId) : Promise.resolve([]),
   ]);
 
   return (

@@ -51,7 +51,13 @@ export async function emitAutomationEvent(event: AutomationEvent): Promise<strin
   const candidates = await db
     .select({ key: automations.key, filters: automations.filters })
     .from(automations)
-    .where(and(eq(automations.trigger, event.trigger), eq(automations.enabled, true)));
+    .where(
+      and(
+        eq(automations.tenantId, event.tenantId),
+        eq(automations.trigger, event.trigger),
+        eq(automations.enabled, true)
+      )
+    );
 
   const matched = candidates.filter((r) =>
     evaluateFilters(r.filters as AutomationFilter[], event.payload)
@@ -62,6 +68,7 @@ export async function emitAutomationEvent(event: AutomationEvent): Promise<strin
     .insert(automationRuns)
     .values(
       matched.map((r) => ({
+        tenantId: event.tenantId,
         automationKey: r.key,
         trigger: event.trigger,
         contactId: event.contactId,
@@ -107,7 +114,7 @@ export async function processRuns(ids: string[]): Promise<void> {
     const [rule] = await db
       .select()
       .from(automations)
-      .where(eq(automations.key, claimed.automationKey))
+      .where(and(eq(automations.tenantId, claimed.tenantId), eq(automations.key, claimed.automationKey)))
       .limit(1);
     if (!rule) {
       await finish(id, "failed", null, "La regla ya no existe");
@@ -121,6 +128,7 @@ export async function processRuns(ids: string[]): Promise<void> {
     const rawPayload = (claimed.payload as Record<string, unknown>) ?? {};
     const { __depth, ...payload } = rawPayload;
     const event: AutomationEvent = {
+      tenantId: claimed.tenantId,
       trigger: claimed.trigger as TriggerKey,
       contactId: claimed.contactId,
       payload,
@@ -215,7 +223,7 @@ export async function processStaleRuns(limit = 20): Promise<number> {
 // Catalogo para la UI
 // ---------------------------------------------------------------------------
 
-export async function getCatalog() {
+export async function getCatalog(tenantId: string) {
   const triggers = await Promise.all(
     TRIGGERS.map(async (t) => ({
       key: t.key,
@@ -226,7 +234,7 @@ export async function getCatalog() {
         t.filterFields.map(async (f) => ({
           key: f.key,
           label: f.label,
-          options: await f.options(),
+          options: await f.options(tenantId),
         }))
       ),
     }))
@@ -244,7 +252,7 @@ export async function getCatalog() {
           required: p.required ?? false,
           placeholder: p.placeholder ?? null,
           templated: p.templated ?? false,
-          options: p.options ? await p.options() : null,
+          options: p.options ? await p.options(tenantId) : null,
         }))
       ),
     }))
@@ -332,45 +340,50 @@ export function validateAutomation(
   };
 }
 
-export async function createAutomation(data: AutomationData): Promise<AutomationRecord> {
+export async function createAutomation(tenantId: string, data: AutomationData): Promise<AutomationRecord> {
   const [row] = await db
     .insert(automations)
-    .values({ key: crypto.randomUUID(), ...data, source: "user" })
+    .values({ tenantId, key: crypto.randomUUID(), ...data, source: "user" })
     .returning();
   return toRecord(row);
 }
 
 export async function updateAutomation(
+  tenantId: string,
   key: string,
   data: AutomationData
 ): Promise<AutomationRecord | null> {
   const [row] = await db
     .update(automations)
     .set({ ...data, updatedAt: new Date() })
-    .where(eq(automations.key, key))
+    .where(and(eq(automations.tenantId, tenantId), eq(automations.key, key)))
     .returning();
   return row ? toRecord(row) : null;
 }
 
-export async function getAutomation(key: string): Promise<AutomationRecord | null> {
-  const [row] = await db.select().from(automations).where(eq(automations.key, key)).limit(1);
+export async function getAutomation(tenantId: string, key: string): Promise<AutomationRecord | null> {
+  const [row] = await db
+    .select()
+    .from(automations)
+    .where(and(eq(automations.tenantId, tenantId), eq(automations.key, key)))
+    .limit(1);
   return row ? toRecord(row) : null;
 }
 
 /** Las sembradas no se borran (se apagan): son el ejemplo de como se arma una regla. */
-export async function deleteAutomation(key: string): Promise<"deleted" | "not_found" | "seed"> {
-  const existing = await getAutomation(key);
+export async function deleteAutomation(tenantId: string, key: string): Promise<"deleted" | "not_found" | "seed"> {
+  const existing = await getAutomation(tenantId, key);
   if (!existing) return "not_found";
   if (existing.source === "seed") return "seed";
-  await db.delete(automations).where(eq(automations.key, key));
+  await db.delete(automations).where(and(eq(automations.tenantId, tenantId), eq(automations.key, key)));
   return "deleted";
 }
 
-export async function setAutomationEnabled(key: string, enabled: boolean): Promise<boolean> {
+export async function setAutomationEnabled(tenantId: string, key: string, enabled: boolean): Promise<boolean> {
   const rows = await db
     .update(automations)
     .set({ enabled, updatedAt: new Date() })
-    .where(eq(automations.key, key))
+    .where(and(eq(automations.tenantId, tenantId), eq(automations.key, key)))
     .returning({ key: automations.key });
   return rows.length > 0;
 }
@@ -386,7 +399,7 @@ export interface AutomationListItem extends AutomationRecord {
   stats: { done: number; skipped: number; failed: number; pending: number };
 }
 
-async function describeFilters(trigger: TriggerKey, filters: AutomationFilter[]): Promise<string> {
+async function describeFilters(tenantId: string, trigger: TriggerKey, filters: AutomationFilter[]): Promise<string> {
   const def = triggerFor(trigger);
   const base = def?.label ?? trigger;
   if (filters.length === 0) return base;
@@ -394,7 +407,7 @@ async function describeFilters(trigger: TriggerKey, filters: AutomationFilter[])
   const parts: string[] = [];
   for (const f of filters) {
     const values = Array.isArray(f.value) ? f.value : [f.value];
-    const labels = await Promise.all(values.map((v) => labelFor(f.field, v)));
+    const labels = await Promise.all(values.map((v) => labelFor(tenantId, f.field, v)));
     const field = def?.filterFields.find((x) => x.key === f.field)?.label ?? f.field;
     const op = f.op === "neq" ? "no es" : "es";
     parts.push(`${field} ${op} ${labels.join(" o ")}`);
@@ -402,16 +415,16 @@ async function describeFilters(trigger: TriggerKey, filters: AutomationFilter[])
   return `${base} · ${parts.join(" · ")}`;
 }
 
-async function labelFor(field: string, value: string): Promise<string> {
-  if (field === "stageId" || field === "previousStageId") return stageLabel(value);
+async function labelFor(tenantId: string, field: string, value: string): Promise<string> {
+  if (field === "stageId" || field === "previousStageId") return stageLabel(value, tenantId);
   if (field === "pipelineId") {
     const [p] = await db.execute<{ name: string }>(
-      sql`select name from pipelines where id = ${value} limit 1`
+      sql`select name from pipelines where id = ${value} and tenant_id = ${tenantId}::uuid limit 1`
     );
     return p?.name ?? value;
   }
   if (field === "ownerId") {
-    const m = await getMember(value);
+    const m = await getMember(value, tenantId);
     return m ? displayName(m) : value;
   }
   if (field === "source") return SOURCE_LABELS[value as LeadSource] ?? value;
@@ -419,8 +432,12 @@ async function labelFor(field: string, value: string): Promise<string> {
   return value;
 }
 
-export async function listAutomations(): Promise<AutomationListItem[]> {
-  const rows = await db.select().from(automations).orderBy(desc(automations.createdAt));
+export async function listAutomations(tenantId: string): Promise<AutomationListItem[]> {
+  const rows = await db
+    .select()
+    .from(automations)
+    .where(eq(automations.tenantId, tenantId))
+    .orderBy(desc(automations.createdAt));
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const counts = await db
     .select({
@@ -429,7 +446,7 @@ export async function listAutomations(): Promise<AutomationListItem[]> {
       total: sql<number>`count(*)::int`,
     })
     .from(automationRuns)
-    .where(gte(automationRuns.createdAt, since))
+    .where(and(eq(automationRuns.tenantId, tenantId), gte(automationRuns.createdAt, since)))
     .groupBy(automationRuns.automationKey, automationRuns.status);
 
   return Promise.all(
@@ -447,8 +464,8 @@ export async function listAutomations(): Promise<AutomationListItem[]> {
         ...rec,
         triggerLabel: triggerFor(rec.trigger)?.label ?? rec.trigger,
         summary: {
-          when: await describeFilters(rec.trigger, rec.filters),
-          then: await describeActions(rec.actions),
+          when: await describeFilters(tenantId, rec.trigger, rec.filters),
+          then: await describeActions(tenantId, rec.actions),
         },
         stats,
       };
@@ -471,7 +488,7 @@ export interface AutomationRunItem {
   processedAt: Date | null;
 }
 
-export async function listRuns(opts?: { limit?: number; key?: string }): Promise<AutomationRunItem[]> {
+export async function listRuns(tenantId: string, opts?: { limit?: number; key?: string }): Promise<AutomationRunItem[]> {
   const base = db
     .select({
       id: automationRuns.id,
@@ -488,10 +505,19 @@ export async function listRuns(opts?: { limit?: number; key?: string }): Promise
       processedAt: automationRuns.processedAt,
     })
     .from(automationRuns)
-    .leftJoin(automations, eq(automations.key, automationRuns.automationKey))
+    .leftJoin(
+      automations,
+      and(eq(automations.key, automationRuns.automationKey), eq(automations.tenantId, automationRuns.tenantId))
+    )
     .leftJoin(contacts, eq(contacts.id, automationRuns.contactId));
 
-  const rows = await (opts?.key ? base.where(eq(automationRuns.automationKey, opts.key)) : base)
+  const rows = await base
+    .where(
+      and(
+        eq(automationRuns.tenantId, tenantId),
+        opts?.key ? eq(automationRuns.automationKey, opts.key) : undefined
+      )
+    )
     .orderBy(desc(automationRuns.createdAt))
     .limit(opts?.limit ?? 50);
 

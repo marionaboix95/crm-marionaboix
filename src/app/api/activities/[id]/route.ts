@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { activities } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { canAccessContactId } from "@/lib/team";
 import { requireMember } from "@/lib/api-auth";
 
@@ -25,7 +25,7 @@ export async function PUT(
     const existingRows = await db
       .select()
       .from(activities)
-      .where(eq(activities.id, id))
+      .where(and(eq(activities.id, id), eq(activities.tenantId, member.tenantId)))
       .limit(1);
     const existing = existingRows[0];
 
@@ -88,7 +88,7 @@ export async function PUT(
     const resultRows = await db
       .update(activities)
       .set(updateData)
-      .where(eq(activities.id, id))
+      .where(and(eq(activities.id, id), eq(activities.tenantId, member.tenantId)))
       .returning();
     const result = resultRows[0];
 
@@ -114,7 +114,7 @@ export async function DELETE(
     const existingRows = await db
       .select()
       .from(activities)
-      .where(eq(activities.id, id))
+      .where(and(eq(activities.id, id), eq(activities.tenantId, member.tenantId)))
       .limit(1);
     const existing = existingRows[0];
 
@@ -125,7 +125,7 @@ export async function DELETE(
       );
     }
 
-    await db.delete(activities).where(eq(activities.id, id));
+    await db.delete(activities).where(and(eq(activities.id, id), eq(activities.tenantId, member.tenantId)));
     return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json(

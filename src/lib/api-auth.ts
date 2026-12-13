@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { getCurrentMember, type TeamMember } from "@/lib/team";
+import { getCurrentMember, getUsuarioSesion, type TeamMember } from "@/lib/team";
+import type { teamMembers } from "@/db/schema";
 
 /**
  * Guardas para route handlers. Devuelven el miembro o la respuesta de error ya
@@ -38,4 +39,18 @@ export async function requireAdmin(): Promise<Guard> {
     };
   }
   return auth;
+}
+
+/**
+ * Superadmin de la plataforma (solo Mariona). No depende de la cuenta activa: el panel
+ * de administradora gestiona usuarios y cuentas, no los datos de una cuenta.
+ */
+export async function requireSuperadmin(): Promise<
+  { usuario: typeof teamMembers.$inferSelect } | { response: NextResponse }
+> {
+  const usuario = await getUsuarioSesion();
+  if (!usuario || !usuario.esSuperadmin || usuario.debeCambiarClave) {
+    return { response: NextResponse.json({ error: "No encontrado" }, { status: 404 }) };
+  }
+  return { usuario };
 }

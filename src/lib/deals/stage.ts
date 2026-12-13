@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { contacts, deals, pipelineStages, pipelines } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { emitAutomationEvent } from "@/lib/automations";
 import type { DealStageChangedPayload } from "@/lib/automations/triggers";
 
@@ -14,6 +14,7 @@ import type { DealStageChangedPayload } from "@/lib/automations/triggers";
  * escribe `stageId` por otro lado, las automatizaciones no se enteran.
  */
 export async function setDealStage(input: {
+  tenantId: string;
   dealId: string;
   stageId: string;
   /** Solo para la creacion: la fila ya tiene la etapa, no hay que actualizarla. */
@@ -25,16 +26,18 @@ export async function setDealStage(input: {
       title: deals.title,
       stageId: deals.stageId,
       contactId: deals.contactId,
+      tenantId: deals.tenantId,
     })
     .from(deals)
-    .where(eq(deals.id, input.dealId))
+    .where(and(eq(deals.id, input.dealId), eq(deals.tenantId, input.tenantId)))
     .limit(1);
   if (!deal) return { ok: false, error: "Deal no encontrado", changed: false };
 
   const [stage] = await db
     .select()
     .from(pipelineStages)
-    .where(eq(pipelineStages.id, input.stageId))
+    // La etapa tiene que ser de la MISMA cuenta que la operacion.
+    .where(and(eq(pipelineStages.id, input.stageId), eq(pipelineStages.tenantId, deal.tenantId)))
     .limit(1);
   if (!stage) return { ok: false, error: "Etapa no encontrada", changed: false };
 
@@ -81,6 +84,7 @@ export async function setDealStage(input: {
   };
 
   await emitAutomationEvent({
+    tenantId: deal.tenantId,
     trigger: "deal.stage_changed",
     contactId: deal.contactId,
     payload: payload as unknown as Record<string, unknown>,

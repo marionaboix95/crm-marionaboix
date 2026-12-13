@@ -13,5 +13,5 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(200, Math.max(1, Number(params.get("limit") ?? 50)));
   const key = params.get("key") ?? undefined;
 
-  return NextResponse.json(await listRuns({ limit, key }));
+  return NextResponse.json(await listRuns(auth.member.tenantId, { limit, key }));
 }

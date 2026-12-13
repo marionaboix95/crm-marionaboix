@@ -15,6 +15,7 @@ import { sendPushToMember, type PushOutcome } from "@/lib/push";
  */
 
 export interface NotifyInput {
+  tenantId: string;
   memberId: string;
   title: string;
   body?: string;
@@ -35,6 +36,7 @@ export async function notifyMember(input: NotifyInput): Promise<NotifyOutcome> {
   const [row] = await db
     .insert(notifications)
     .values({
+      tenantId: input.tenantId,
       memberId: input.memberId,
       kind: input.kind ?? "automation",
       title: input.title,
@@ -72,6 +74,7 @@ export interface NotificationItem {
 
 export async function listNotifications(
   memberId: string,
+  tenantId: string,
   limit = 20
 ): Promise<{ items: NotificationItem[]; unread: number }> {
   const [items, [{ unread }]] = await Promise.all([
@@ -87,13 +90,19 @@ export async function listNotifications(
         createdAt: notifications.createdAt,
       })
       .from(notifications)
-      .where(eq(notifications.memberId, memberId))
+      .where(and(eq(notifications.memberId, memberId), eq(notifications.tenantId, tenantId)))
       .orderBy(desc(notifications.createdAt))
       .limit(limit),
     db
       .select({ unread: sql<number>`count(*)::int` })
       .from(notifications)
-      .where(and(eq(notifications.memberId, memberId), isNull(notifications.readAt))),
+      .where(
+        and(
+          eq(notifications.memberId, memberId),
+          eq(notifications.tenantId, tenantId),
+          isNull(notifications.readAt)
+        )
+      ),
   ]);
   return { items, unread };
 }
@@ -101,6 +110,7 @@ export async function listNotifications(
 /** Marca leidas: las indicadas, o todas las del miembro si no se pasan ids. */
 export async function markNotificationsRead(
   memberId: string,
+  tenantId: string,
   ids?: string[]
 ): Promise<number> {
   const rows = await db
@@ -109,6 +119,7 @@ export async function markNotificationsRead(
     .where(
       and(
         eq(notifications.memberId, memberId),
+        eq(notifications.tenantId, tenantId),
         isNull(notifications.readAt),
         ids && ids.length > 0 ? inArray(notifications.id, ids) : undefined
       )

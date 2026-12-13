@@ -155,3 +155,39 @@ begin
       t || '_por_cuenta', t);
   end loop;
 end $$;
+
+-- 7. Primer usuario de una instalacion nueva: superadmin y propietaria de la cuenta original.
+create or replace function public.alta_miembro_desde_auth() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  hay_miembros boolean;
+  cuenta uuid;
+begin
+  select exists (select 1 from public.team_members) into hay_miembros;
+  -- Ya hay usuarios: el alta la decide una administradora, no el registro de Auth.
+  if hay_miembros then
+    return new;
+  end if;
+
+  insert into public.team_members (id, email, name, role, active, es_superadmin)
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'),
+    'admin',
+    true,
+    true
+  )
+  on conflict (id) do nothing;
+
+  select id into cuenta from public.tenants where slug = 'default';
+  if cuenta is not null then
+    insert into public.tenant_members (tenant_id, user_id, role, active)
+    values (cuenta, new.id, 'propietaria', true)
+    on conflict do nothing;
+    update public.tenants set owner_id = new.id where id = cuenta and owner_id is null;
+  end if;
+
+  return new;
+end $$;
+revoke execute on function public.alta_miembro_desde_auth() from public, anon, authenticated;

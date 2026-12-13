@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { upsertZernioAccount } from "@/lib/channels/accounts";
 import { getAccount } from "@/lib/zernio/accounts";
 import { isChannel } from "@/lib/channels/types";
-import { resolveDefaultTenantId } from "@/lib/tenants";
-import { requireMember } from "@/lib/api-auth";
+import { requireAdmin } from "@/lib/api-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +23,7 @@ export const dynamic = "force-dynamic";
  * este CRM. La clave de la API solo ve las cuentas propias, asi que una ajena no existe.
  */
 export async function GET(request: NextRequest) {
-  const auth = await requireMember();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
   const params = request.nextUrl.searchParams;
   const platform = params.get("connected");
@@ -44,9 +43,10 @@ export async function GET(request: NextRequest) {
         `[channels] el accountId ${accountId} es de ${cuenta.data.platform}, no de ${platform}: se ignora`
       );
     } else {
-      const tenantId = await resolveDefaultTenantId();
-      if (tenantId) {
-        await upsertZernioAccount({
+      // La cuenta conectada es de la cuenta ACTIVA de quien inicio la conexion.
+      const tenantId = auth.member.tenantId;
+      {
+        const guardada = await upsertZernioAccount({
           tenantId,
           platform,
           // Lo que se guarda sale de la respuesta de Zernio, no del query.
@@ -55,7 +55,9 @@ export async function GET(request: NextRequest) {
           username: cuenta.data.username ?? username,
           displayName: cuenta.data.displayName ?? cuenta.data.name ?? username,
         });
-        ok = true;
+        // Si esa cuenta de Instagram/Facebook ya estaba conectada a OTRA cuenta del CRM,
+        // no se mueve: sigue siendo de quien la conecto primero.
+        ok = Boolean(guardada && guardada.tenantId === tenantId);
       }
     }
   }

@@ -51,6 +51,7 @@ export interface BackfillResult {
 }
 
 export async function backfillFromZernio(
+  tenantId: string,
   options: BackfillOptions = {}
 ): Promise<BackfillResult> {
   const {
@@ -103,6 +104,7 @@ export async function backfillFromZernio(
 
       try {
         const imported = await importConversation(
+          tenantId,
           conv,
           messagesPerConversation,
           startedAt
@@ -127,6 +129,7 @@ export async function backfillFromZernio(
 
 /** @returns cantidad de mensajes importados, o null si la conversacion se salteo. */
 async function importConversation(
+  tenantId: string,
   conv: ZernioConversation,
   limit: number,
   startedAt: number
@@ -135,7 +138,8 @@ async function importConversation(
   const channel = conv.platform;
 
   const account = await getAccountByZernioId(conv.accountId);
-  if (!account) return null;
+  // Solo los hilos de las cuentas de ESTA cuenta del CRM.
+  if (!account || account.tenantId !== tenantId) return null;
 
   const participantId = conv.participantId
     ? channel === "whatsapp"

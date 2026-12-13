@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { pipelineStages, pipelines } from "@/db/schema";
-import { asc, eq } from "drizzle-orm";
-import { requireMember } from "@/lib/api-auth";
+import { and, asc, eq } from "drizzle-orm";
+import { requireAdmin } from "@/lib/api-auth";
 
 export async function POST(request: NextRequest) {
-  const auth = await requireMember();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
   let body;
   try {
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   const pipelineExists = await db
     .select({ id: pipelines.id })
     .from(pipelines)
-    .where(eq(pipelines.id, pipelineId))
+    .where(and(eq(pipelines.id, pipelineId), eq(pipelines.tenantId, auth.member.tenantId)))
     .limit(1);
 
   if (pipelineExists.length === 0) {
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   const existing = await db
     .select({ order: pipelineStages.order })
     .from(pipelineStages)
-    .where(eq(pipelineStages.pipelineId, pipelineId))
+    .where(and(eq(pipelineStages.pipelineId, pipelineId), eq(pipelineStages.tenantId, auth.member.tenantId)))
     .orderBy(asc(pipelineStages.order));
 
   const nextOrder =
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
 
   const insertedRows = await db
     .insert(pipelineStages)
-    .values({ pipelineId, name, color, order: nextOrder })
+    .values({ tenantId: auth.member.tenantId, pipelineId, name, color, order: nextOrder })
     .returning();
 
   return NextResponse.json(insertedRows[0], { status: 201 });

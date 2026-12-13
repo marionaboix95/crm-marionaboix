@@ -7,6 +7,7 @@ import {
   jsonb,
   uuid,
   unique,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -46,7 +47,9 @@ export const contacts = pgTable("contacts", {
     onDelete: "set null",
   }),
   assignedAt: timestamp("assigned_at", { withTimezone: true }),
-  tenantId: uuid("tenant_id").references(() => tenants.id),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -68,7 +71,9 @@ export const agentJobs = pgTable("agent_jobs", {
   status: text("status").notNull().default("pending"),
   processAfter: timestamp("process_after", { withTimezone: true }).notNull(),
   triggerMessageId: text("trigger_message_id"),
-  tenantId: uuid("tenant_id").references(() => tenants.id),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   attempts: integer("attempts").notNull().default(0),
   error: text("error"),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -83,6 +88,9 @@ export const pipelines = pgTable("pipelines", {
   id: text("id")
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   isDefault: boolean("is_default").notNull().default(false),
   order: integer("order").notNull().default(0),
@@ -100,6 +108,9 @@ export const pipelineStages = pgTable(
     id: text("id")
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
     pipelineId: text("pipeline_id")
       .notNull()
       .references(() => pipelines.id, { onDelete: "cascade" }),
@@ -122,6 +133,9 @@ export const deals = pgTable("deals", {
   id: text("id")
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   value: integer("value").notNull().default(0),
   stageId: text("stage_id")
@@ -145,6 +159,9 @@ export const activities = pgTable("activities", {
   id: text("id")
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   type: text("type").notNull(),
   description: text("description").notNull(),
   contactId: text("contact_id")
@@ -158,10 +175,17 @@ export const activities = pgTable("activities", {
     .defaultNow(),
 });
 
-export const crmSettings = pgTable("crm_settings", {
-  key: text("key").primaryKey(),
-  value: text("value").notNull(),
-});
+export const crmSettings = pgTable(
+  "crm_settings",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+  },
+  (t) => [primaryKey({ name: "crm_settings_tenant_key_pk", columns: [t.tenantId, t.key] })]
+);
 
 // Mensajes de TODOS los canales (antes `whatsapp_messages`). `external_id` es el id del
 // proveedor y la clave de idempotencia del webhook via el indice unico (provider, external_id).
@@ -192,7 +216,9 @@ export const messages = pgTable("messages", {
   sentAt: timestamp("sent_at", { withTimezone: true }),
   deliveredAt: timestamp("delivered_at", { withTimezone: true }),
   readAt: timestamp("read_at", { withTimezone: true }),
-  tenantId: uuid("tenant_id").references(() => tenants.id),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -202,6 +228,9 @@ export const whatsappTemplates = pgTable("whatsapp_templates", {
   id: text("id")
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   language: text("language").notNull().default("es"),
   category: text("category").notNull(),
@@ -221,10 +250,42 @@ export const tenants = pgTable("tenants", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
+  /** Usuario propietario de la cuenta (team_members.id). */
+  ownerId: uuid("owner_id"),
+  /** sin_plan | ... (FR-041) */
+  plan: text("plan").notNull().default("sin_plan"),
+  /** activa | suspendida */
+  status: text("status").notNull().default("activa"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
+
+/**
+ * A que cuentas entra cada usuario y con que rol en cada una.
+ * propietaria | administrador -> ven todo en la cuenta; equipo -> solo lo asignado;
+ * lectura -> solo ve.
+ */
+export const tenantMembers = pgTable(
+  "tenant_members",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => teamMembers.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("equipo"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId] })]
+);
 
 // Una fila por numero de WhatsApp conectado. `phone_number_id` es la clave de
 // routing entrante; `access_token` es texto plano en Fase 1 (solo server-side).
@@ -283,7 +344,9 @@ export const conversations = pgTable(
     id: text("id")
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
-    tenantId: uuid("tenant_id").references(() => tenants.id),
+    tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
     contactId: text("contact_id").references(() => contacts.id, {
       onDelete: "cascade",
     }),
@@ -333,6 +396,9 @@ export const contactIdentities = pgTable(
   "contact_identities",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
     contactId: text("contact_id")
       .notNull()
       .references(() => contacts.id, { onDelete: "cascade" }),
@@ -344,7 +410,8 @@ export const contactIdentities = pgTable(
       .defaultNow(),
   },
   (t) => [
-    unique("contact_identities_channel_external_key").on(
+    unique("contact_identities_tenant_channel_external_key").on(
+      t.tenantId,
       t.channel,
       t.externalId
     ),
@@ -413,6 +480,12 @@ export const teamMembers = pgTable("team_members", {
   /** admin | asesor */
   role: text("role").notNull().default("asesor"),
   active: boolean("active").notNull().default(true),
+  /** Superadmin de la plataforma (solo Mariona): ve el panel de administradora. */
+  esSuperadmin: boolean("es_superadmin").notNull().default(false),
+  /** true tras crear el usuario con contrasena temporal: debe cambiarla al entrar. */
+  debeCambiarClave: boolean("debe_cambiar_clave").notNull().default(false),
+  claveTemporalCaduca: timestamp("clave_temporal_caduca", { withTimezone: true }),
+  ultimoAcceso: timestamp("ultimo_acceso", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -447,7 +520,10 @@ export const pushSubscriptions = pgTable(
  * uno) vive en codigo, en `src/lib/automations/triggers.ts` y `actions.ts`.
  */
 export const automations = pgTable("automations", {
-  key: text("key").primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
   name: text("name").notNull(),
   description: text("description"),
   trigger: text("trigger").notNull(),
@@ -465,7 +541,7 @@ export const automations = pgTable("automations", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+}, (t) => [primaryKey({ name: "automations_tenant_key_pk", columns: [t.tenantId, t.key] })]);
 
 /**
  * Cola e historial en una sola tabla. Un evento genera una fila `pending` por regla
@@ -474,9 +550,10 @@ export const automations = pgTable("automations", {
  */
 export const automationRuns = pgTable("automation_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
-  automationKey: text("automation_key")
+  tenantId: uuid("tenant_id")
     .notNull()
-    .references(() => automations.key, { onDelete: "cascade" }),
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  automationKey: text("automation_key").notNull(),
   trigger: text("trigger").notNull(),
   contactId: text("contact_id").references(() => contacts.id, {
     onDelete: "set null",
@@ -502,6 +579,9 @@ export const automationRuns = pgTable("automation_runs", {
  */
 export const notifications = pgTable("notifications", {
   id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   memberId: uuid("member_id")
     .notNull()
     .references(() => teamMembers.id, { onDelete: "cascade" }),
@@ -524,6 +604,9 @@ export const notifications = pgTable("notifications", {
  */
 export const documents = pgTable("documents", {
   id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
   contactId: text("contact_id")
     .notNull()
     .references(() => contacts.id, { onDelete: "cascade" }),
