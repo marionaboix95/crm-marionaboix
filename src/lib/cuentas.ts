@@ -5,15 +5,16 @@ import {
   channelAccounts,
   contacts,
   messages,
+  pipelineStages,
+  pipelines,
   teamMembers,
   tenantMembers,
   tenants,
 } from "@/db/schema";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { costeEstimadoMes, inicioDeMes, planPorId } from "@/lib/planes";
-import { ACOMPANAMIENTO } from "../../config/planes";
+import { ACOMPANAMIENTO, ETAPAS_BASE } from "../../config/planes";
 import { CHANNELS } from "@/lib/channels/types";
-import { sincronizarPipeline } from "@/lib/pipeline/sincronizar";
 
 /**
  * Cuentas (espacios) de la plataforma. Spec: specs/goodwood/espacios-y-acceso.md.
@@ -33,6 +34,29 @@ function slugAleatorio(nombre: string): string {
       .replace(/^-|-$/g, "")
       .slice(0, 30) || "cuenta";
   return `${base}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+/** Pipeline con el que nace una cuenta de cliente (config/planes.ts › ETAPAS_BASE). */
+export async function crearPipelineBase(tenantId: string) {
+  const [existe] = await db.select({ id: pipelines.id }).from(pipelines).where(eq(pipelines.tenantId, tenantId)).limit(1);
+  if (existe) return;
+  const [p] = await db
+    .insert(pipelines)
+    .values({ tenantId, name: "Setter Instagram", isDefault: true, order: 0 })
+    .returning({ id: pipelines.id });
+  await db.insert(pipelineStages).values(
+    ETAPAS_BASE.map((e, i) => ({
+      tenantId,
+      pipelineId: p.id,
+      key: e.clave,
+      name: e.nombre,
+      color: e.color,
+      order: i,
+      isWon: Boolean(e.ganada),
+      isLost: Boolean(e.perdida),
+      instruccion: e.instruccion,
+    }))
+  );
 }
 
 export async function crearCuenta(input: {
@@ -60,7 +84,7 @@ export async function crearCuenta(input: {
     .values({ tenantId: cuenta.id, userId: input.propietariaId, role: "propietaria", active: true })
     .onConflictDoNothing();
 
-  await sincronizarPipeline(cuenta.id);
+  await crearPipelineBase(cuenta.id);
 
   // Agente apagado en todos los canales hasta que la propietaria lo encienda.
   await db

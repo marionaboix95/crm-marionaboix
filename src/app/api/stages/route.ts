@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { pipelineStages, pipelines } from "@/db/schema";
 import { and, asc, eq } from "drizzle-orm";
+import { puedeCrear } from "@/lib/limites";
 import { requireAdmin } from "@/lib/api-auth";
 
 export async function POST(request: NextRequest) {
@@ -17,6 +18,8 @@ export async function POST(request: NextRequest) {
   const pipelineId = typeof body.pipelineId === "string" ? body.pipelineId : "";
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const color = typeof body.color === "string" ? body.color : "#64748b";
+  const instruccion = typeof body.instruccion === "string" ? body.instruccion.trim().slice(0, 500) : "";
+  const tipo = body.tipo === "ganada" || body.tipo === "perdida" ? body.tipo : "normal";
 
   if (!pipelineId || !name) {
     return NextResponse.json(
@@ -35,6 +38,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Pipeline no encontrado" }, { status: 404 });
   }
 
+  const lim = await puedeCrear(auth.member.tenantId, "etapas", { pipelineId });
+  if (!lim.ok) return NextResponse.json({ error: lim.error, limite: true }, { status: 403 });
+
   const existing = await db
     .select({ order: pipelineStages.order })
     .from(pipelineStages)
@@ -50,7 +56,16 @@ export async function POST(request: NextRequest) {
 
   const insertedRows = await db
     .insert(pipelineStages)
-    .values({ tenantId: auth.member.tenantId, pipelineId, name, color, order: nextOrder })
+    .values({
+      tenantId: auth.member.tenantId,
+      pipelineId,
+      name: name.slice(0, 60),
+      color,
+      order: nextOrder,
+      instruccion: instruccion || null,
+      isWon: tipo === "ganada",
+      isLost: tipo === "perdida",
+    })
     .returning();
 
   return NextResponse.json(insertedRows[0], { status: 201 });

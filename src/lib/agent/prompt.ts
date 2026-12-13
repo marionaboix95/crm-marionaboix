@@ -177,7 +177,9 @@ export async function renderContexto(contactId: string, tenantId: string): Promi
       .from(pipelineStages)
       .where(eq(pipelineStages.pipelineId, pipeline.id))
       .orderBy(pipelineStages.order);
-    etapasTxt = stages.map((s) => `- ${s.key ?? s.name}: ${s.name}${s.isWon ? " (ganada)" : s.isLost ? " (perdida)" : ""}`).join("\n");
+    etapasTxt = stages
+      .map((s) => `- ${s.key ?? s.name}: ${s.name}${s.isWon ? " (ganada)" : s.isLost ? " (perdida)" : ""}${s.instruccion ? ` — pasa aqui cuando: ${s.instruccion}` : ""}`)
+      .join("\n");
     const [abierta] = await db
       .select({ name: pipelineStages.name })
       .from(deals)

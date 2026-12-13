@@ -152,11 +152,27 @@ export function PipelineEditor({
           name: "Nueva etapa",
         }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}));
+        toast.error(b.error ?? "No se pudo agregar la etapa");
+        return;
+      }
       router.refresh();
     } catch {
       toast.error("No se pudo agregar la etapa");
     }
+  };
+
+  const handleStageInstruccion = async (stage: PipelineStage, instruccion: string) => {
+    if ((stage.instruccion ?? "") === instruccion.trim()) return;
+    const res = await fetch(`/api/stages/${stage.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instruccion }),
+    });
+    if (!res.ok) return toast.error("No se pudo guardar la instruccion");
+    toast.success("Instruccion guardada");
+    router.refresh();
   };
 
   const handleDeleteStage = async (stage: PipelineStage) => {
@@ -301,6 +317,7 @@ export function PipelineEditor({
                         stage={stage}
                         dealCount={dealsByStage[stage.id] ?? 0}
                         onRename={(name) => handleStageRename(stage, name)}
+                        onInstruccion={(t) => handleStageInstruccion(stage, t)}
                         onDelete={() => handleDeleteStage(stage)}
                       />
                     ))}
@@ -386,6 +403,7 @@ interface SortableStageRowProps {
   stage: PipelineStage;
   dealCount: number;
   onRename: (name: string) => void;
+  onInstruccion: (texto: string) => void;
   onDelete: () => void;
 }
 
@@ -393,6 +411,7 @@ function SortableStageRow({
   stage,
   dealCount,
   onRename,
+  onInstruccion,
   onDelete,
 }: SortableStageRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -408,8 +427,9 @@ function SortableStageRow({
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-2 rounded-lg border border-border/60 bg-card p-2"
+      className="rounded-lg border border-border/60 bg-card p-2 space-y-1.5"
     >
+      <div className="flex items-center gap-2">
       <button
         type="button"
         {...attributes}
@@ -450,6 +470,17 @@ function SortableStageRow({
       >
         <Trash2 className="h-3.5 w-3.5" />
       </Button>
+      </div>
+      <Input
+        key={stage.id + "-i-" + (stage.instruccion ?? "")}
+        defaultValue={stage.instruccion ?? ""}
+        placeholder="Cuando pasa un contacto aqui (lo lee la IA)"
+        onBlur={(e) => onInstruccion(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+        className="h-8 text-xs ml-6 w-[calc(100%-1.5rem)]"
+      />
     </div>
   );
 }

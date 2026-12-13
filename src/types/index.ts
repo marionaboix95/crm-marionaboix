@@ -63,6 +63,8 @@ export interface PipelineStage {
   color: string;
   isWon: boolean;
   isLost: boolean;
+  /** Cuando pasa un contacto a esta etapa (lo lee la IA). */
+  instruccion?: string | null;
 }
 
 export interface Pipeline {

@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { Pipeline } from "@/types";
+import { NuevaEtapa } from "./NuevaEtapa";
 
 interface PipelineHeaderProps {
   pipelines: Pipeline[];
@@ -63,7 +64,11 @@ export function PipelineHeader({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
       });
-      if (!res.ok) throw new Error("error");
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}));
+        toast.error(b.error ?? "No se pudo crear el pipeline");
+        return;
+      }
       const created = (await res.json()) as { id: string };
       toast.success("Pipeline creado");
       setNewName("");
@@ -128,6 +133,7 @@ export function PipelineHeader({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <NuevaEtapa pipelineId={selected?.id ?? null} />
           <div className="inline-flex rounded-lg border border-border/60 bg-card p-0.5">
             <button
               type="button"
