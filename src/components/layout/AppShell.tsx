@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="space-y-6">{children}</div>
 
             <p className="text-center text-xs text-muted-foreground">
-              Al continuar aceptas los terminos y la politica de privacidad.
+              Al continuar aceptas los términos y la política de privacidad.
             </p>
           </div>
         </div>

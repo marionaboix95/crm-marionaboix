@@ -157,13 +157,13 @@ export function FormDefinirClave() {
         </p>
       )}
       <div className="space-y-1.5">
-        <Label htmlFor="clave">Tu contrasena</Label>
+        <Label htmlFor="clave">Tu contraseña</Label>
         <CampoClave
           id="clave"
           
           value={clave}
           onChange={(e) => setClave(e.target.value)}
-          placeholder={"Minimo " + MINIMO + " caracteres"}
+          placeholder={"Mínimo " + MINIMO + " caracteres"}
           autoComplete="new-password"
           minLength={MINIMO}
           required
@@ -171,7 +171,7 @@ export function FormDefinirClave() {
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="repetida">Repetila</Label>
+        <Label htmlFor="repetida">Repítela</Label>
         <CampoClave
           id="repetida"
           

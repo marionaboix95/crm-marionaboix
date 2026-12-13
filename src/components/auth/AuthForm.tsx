@@ -102,7 +102,7 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
           <CampoClave
             id="password"
             name="password"
-            placeholder={isSignup ? "Minimo 6 caracteres" : "Tu contrasena"}
+            placeholder={isSignup ? "Mínimo 6 caracteres" : "Tu contraseña"}
             autoComplete={isSignup ? "new-password" : "current-password"}
             required
             minLength={6}

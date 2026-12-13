@@ -18,7 +18,7 @@ export function FormCambiarClave({ email, caducada }: { email: string; caducada:
   if (caducada) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold tracking-tight">Tu contrasena temporal ha caducado</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Tu contraseña temporal ha caducado</h1>
         <p className="text-sm text-muted-foreground">
           Pide a la administradora que te ponga una nueva desde su panel.
         </p>
