@@ -1,6 +1,6 @@
 /**
  * Reglas puras de varias cuentas por plan y de los ingresos (sin base de datos, con tests).
- * Spec: Premium incluye 3 cuentas; en cualquier plan, cuenta extra por 97 €/mes con 1.000
+ * Spec: Premium incluye 3 cuentas; desde el Basico, cuenta extra por 97 €/mes con 1.000
  * respuestas mas al mes. Todas las cuentas de un grupo comparten las respuestas del plan.
  */
 import {
@@ -8,8 +8,15 @@ import {
   CUENTA_EXTRA,
   MESES_PAGADOS_ANUAL,
   PLANES_CATALOGO,
+  precioTrimestral,
   type Periodo,
 } from "../../config/planes";
+
+/** false si el plan no admite cuentas extra ni recargas (Inicio: para mas, se sube de plan). */
+export function planConExtras(planId: string | null | undefined): boolean {
+  const p = PLANES_CATALOGO.find((x) => x.id === planId);
+  return p ? p.extras !== false : true;
+}
 
 export interface Capacidad {
   /** Incluidas en el plan (la principal cuenta). */
@@ -24,6 +31,8 @@ export interface Capacidad {
   hayHueco: boolean;
   /** Se puede comprar otra cuenta extra (no se ha llegado al maximo). */
   puedeComprarExtra: boolean;
+  /** El plan no admite cuentas extra (Inicio): para tener mas, se sube de plan. */
+  planSinExtras: boolean;
 }
 
 export function cuentasIncluidas(planId: string | null | undefined): number {
@@ -40,7 +49,8 @@ export function capacidadCuentas(planId: string | null | undefined, extra: numbe
     usadas,
     total,
     hayHueco: usadas < total,
-    puedeComprarExtra: planId !== "interno" && extra < CUENTA_EXTRA.maximo,
+    puedeComprarExtra: planId !== "interno" && planConExtras(planId) && extra < CUENTA_EXTRA.maximo,
+    planSinExtras: !planConExtras(planId),
   };
 }
 
@@ -71,10 +81,12 @@ export function cuotaMensual(c: {
   if (c.cortesia || c.plan === "interno") return 0;
   if (!["activa", "impago"].includes(c.estadoPago)) return 0;
   const p = PLANES_CATALOGO.find((x) => x.id === c.plan);
-  const anual = (c.periodo as Periodo) === "anual";
-  const factor = anual ? MESES_PAGADOS_ANUAL / 12 : 1;
-  const plan = p ? p.precio * factor : 0;
-  const extras = Math.max(0, c.cuentasExtra) * CUENTA_EXTRA.precio * factor;
+  const periodo = c.periodo as Periodo;
+  // Equivalente mensual: anual = 10 meses / 12; trimestral = precio de 3 meses / 3.
+  const mensual = (precio: number) =>
+    periodo === "anual" ? (precio * MESES_PAGADOS_ANUAL) / 12 : periodo === "trimestral" ? precioTrimestral({ precio }) / 3 : precio;
+  const plan = p ? mensual(p.precio) : 0;
+  const extras = Math.max(0, c.cuentasExtra) * mensual(CUENTA_EXTRA.precio);
   const acomp = c.acompanamiento ? ACOMPANAMIENTO.mensual : 0;
   return Math.round((plan + extras + acomp) * 100) / 100;
 }

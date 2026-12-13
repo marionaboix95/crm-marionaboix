@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { db } from "@/db";
 import { billingEventos, billingPrecios, cobros, tenants } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
-import { RETENCION, ACOMPANAMIENTO, CUENTA_EXTRA, DIAS_PRUEBA, MONTAJE_EXPRESS, PLANES_CATALOGO, RECARGA_ANALISIS, RECARGA_RESPUESTAS, precioAnual, type Periodo } from "../../config/planes";
+import { RETENCION, ACOMPANAMIENTO, CUENTA_EXTRA, DIAS_PRUEBA, MONTAJE_EXPRESS, PLANES_CATALOGO, RECARGA_ANALISIS, RECARGA_RESPUESTAS, precioAnual, precioTrimestral, type Periodo } from "../../config/planes";
 
 /**
  * Cobros con Stripe Billing (como SetSmart, ManyChat o CloseBot):
@@ -49,8 +49,8 @@ export function urlApp(origen?: string): string {
 /** Todo lo que se vende: los tres planes (mensuales) y el acompanamiento (alta + cuota). */
 interface Articulo {
   plan: string;
-  /** mensual | anual | alta (pago unico) */
-  tipo: "mensual" | "anual" | "alta";
+  /** mensual | trimestral | anual | alta (pago unico) */
+  tipo: "mensual" | "trimestral" | "anual" | "alta";
   importeCentimos: number;
   nombre: string;
   descripcion: string;
@@ -81,6 +81,15 @@ export function articulos(): Articulo[] {
       nombre: `Settervia ${p.nombre} · anual`,
       descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes, pago anual (2 meses gratis)`,
     })),
+    // Pago trimestral: 10 % menos (config/planes.ts › precioTrimestral). No se vende en la web:
+    // se ofrece despues del primer cobro mensual.
+    ...PLANES_CATALOGO.map((p) => ({
+      plan: p.id,
+      tipo: "trimestral" as const,
+      importeCentimos: Math.round(precioTrimestral(p) * 100),
+      nombre: `Settervia ${p.nombre} · trimestral`,
+      descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes, pago cada 3 meses (10 % menos)`,
+    })),
     // Cuenta extra (otro Instagram + Facebook): va dentro de la suscripcion del plan, con el
     // mismo periodo (Stripe no mezcla periodos en una suscripcion).
     {
@@ -89,6 +98,13 @@ export function articulos(): Articulo[] {
       importeCentimos: CUENTA_EXTRA.precio * 100,
       nombre: "Settervia · Cuenta extra",
       descripcion: `Otra cuenta de Instagram y Facebook, con ${CUENTA_EXTRA.respuestas.toLocaleString("es")} respuestas mas al mes`,
+    },
+    {
+      plan: "cuenta_extra",
+      tipo: "trimestral",
+      importeCentimos: precioTrimestral({ precio: CUENTA_EXTRA.precio }) * 100,
+      nombre: "Settervia · Cuenta extra · trimestral",
+      descripcion: `Otra cuenta de Instagram y Facebook, con ${CUENTA_EXTRA.respuestas.toLocaleString("es")} respuestas mas al mes, pago cada 3 meses`,
     },
     {
       plan: "cuenta_extra",
@@ -153,6 +169,7 @@ export async function sincronizarPrecios(): Promise<{ creados: number; existente
           currency: "eur",
           unit_amount: art.importeCentimos,
           ...(art.tipo === "mensual" ? { recurring: { interval: "month" as const } } : {}),
+          ...(art.tipo === "trimestral" ? { recurring: { interval: "month" as const, interval_count: 3 } } : {}),
           ...(art.tipo === "anual" ? { recurring: { interval: "year" as const } } : {}),
           lookup_key: lookup,
           tax_behavior: "exclusive",
@@ -178,7 +195,7 @@ export async function sincronizarPrecios(): Promise<{ creados: number; existente
   return { creados, existentes };
 }
 
-async function precioActual(plan: string, tipo: "mensual" | "anual" | "alta"): Promise<string | null> {
+async function precioActual(plan: string, tipo: Articulo["tipo"]): Promise<string | null> {
   const art = articulos().find((a) => a.plan === plan && a.tipo === tipo);
   if (!art) return null;
   const [fila] = await db
@@ -195,7 +212,15 @@ async function precioActual(plan: string, tipo: "mensual" | "anual" | "alta"): P
   return fila?.id ?? null;
 }
 
-/** Precio vigente de un plan en Stripe, mensual o anual (null si aun no se sincronizo). */
+/** Periodo de un precio recurrente de Stripe: anual, trimestral (cada 3 meses) o mensual. */
+export function periodoDePrecio(precio: Pick<Stripe.Price, "recurring"> | null | undefined): Periodo {
+  const r = precio?.recurring;
+  if (r?.interval === "year") return "anual";
+  if (r?.interval === "month" && (r.interval_count ?? 1) === 3) return "trimestral";
+  return "mensual";
+}
+
+/** Precio vigente de un plan en Stripe, mensual, trimestral o anual (null si aun no se sincronizo). */
 export function precioDePlan(plan: string, periodo: Periodo = "mensual"): Promise<string | null> {
   return precioActual(plan, periodo);
 }
@@ -304,8 +329,8 @@ export async function crearCheckoutMontaje(input: { tenantId: string; email: str
   return sesion.url ? { url: sesion.url } : { error: "Stripe no devolvio la pagina de pago" };
 }
 
-/** 1.000 respuestas extra para este mes, compradas a mano: pago unico. */
-export async function crearCheckoutRespuestas(input: { tenantId: string; email: string; origen: string }): Promise<{ url: string } | { error: string }> {
+/** 1.000 respuestas extra para este mes, compradas a mano: pago unico al precio del plan. */
+export async function crearCheckoutRespuestas(input: { tenantId: string; email: string; origen: string; precio: number }): Promise<{ url: string } | { error: string }> {
   const customer = await clienteStripeDe(input.tenantId, input.email);
   const base = urlApp(input.origen);
   const sesion = await stripe().checkout.sessions.create({
@@ -316,7 +341,7 @@ export async function crearCheckoutRespuestas(input: { tenantId: string; email: 
         quantity: 1,
         price_data: {
           currency: "eur",
-          unit_amount: RECARGA_RESPUESTAS.precio * 100,
+          unit_amount: input.precio * 100,
           tax_behavior: "exclusive",
           product_data: { name: `Settervia · ${RECARGA_RESPUESTAS.cantidad.toLocaleString("es")} respuestas extra`, description: "Para el mes en curso" },
         },
@@ -324,7 +349,7 @@ export async function crearCheckoutRespuestas(input: { tenantId: string; email: 
     ],
     client_reference_id: input.tenantId,
     invoice_creation: { enabled: true, invoice_data: { footer: PIE_FACTURA, metadata: { tenantId: input.tenantId, tipo: "recarga_respuestas" } } },
-    metadata: { tenantId: input.tenantId, tipo: "recarga_respuestas" },
+    metadata: { tenantId: input.tenantId, tipo: "recarga_respuestas", precio: String(input.precio) },
     success_url: `${base}/plan?recarga=ok`,
     cancel_url: `${base}/plan`,
   });
@@ -332,10 +357,10 @@ export async function crearCheckoutRespuestas(input: { tenantId: string; email: 
 }
 
 /**
- * Recarga automatica: factura de 49 € cobrada a la tarjeta de la suscripcion. Solo la
- * llama src/lib/recargas.ts cuando el cliente la activo y no ha pasado su tope.
+ * Recarga automatica: factura al precio de la recarga de su plan, cobrada a la tarjeta de la
+ * suscripcion. Solo la llama src/lib/recargas.ts cuando el cliente la activo y no ha pasado su tope.
  */
-export async function cobrarRecargaAuto(input: { customer: string; suscripcion: string | null; tenantId: string }): Promise<string> {
+export async function cobrarRecargaAuto(input: { customer: string; suscripcion: string | null; tenantId: string; precio: number }): Promise<string> {
   const s = stripe();
   let metodo: string | undefined;
   if (input.suscripcion) {
@@ -352,7 +377,7 @@ export async function cobrarRecargaAuto(input: { customer: string; suscripcion: 
   await s.invoiceItems.create({
     customer: input.customer,
     invoice: factura.id,
-    amount: RECARGA_RESPUESTAS.precio * 100,
+    amount: input.precio * 100,
     currency: "eur",
     description: `${RECARGA_RESPUESTAS.cantidad.toLocaleString("es")} respuestas extra (recarga automatica)`,
   });
@@ -529,7 +554,7 @@ export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<stri
   const lineaExtra = sub.items.data.find((i) => i.price?.metadata?.plan === "cuenta_extra");
   const vigenteSub = estado !== "cancelada";
   const cuentasExtra = vigenteSub ? lineaExtra?.quantity ?? 0 : 0;
-  const periodo = item?.price?.recurring?.interval === "year" ? "anual" : "mensual";
+  const periodo = periodoDePrecio(item?.price);
   const [antes] = await db
     .select({ desde: tenants.pagoFallidoDesde })
     .from(tenants)
@@ -545,6 +570,7 @@ export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<stri
       cuentasExtra,
       periodo,
       pagoFallidoDesde: estado === "impago" ? antes?.desde ?? new Date() : null,
+      ...(estado === "impago" ? {} : { avisoImpago: null }),
       suscripcionHasta: fin ? new Date(fin * 1000) : null,
       updatedAt: new Date(),
     })
@@ -569,7 +595,7 @@ export async function ajustarCuentasExtra(principalId: string, cantidad: number)
   const sub = await s.subscriptions.retrieve(t.sub);
   if (!["active", "trialing", "past_due"].includes(sub.status)) return { error: "Tu suscripcion no esta activa" };
   const lineaPlan = sub.items.data.find((i) => PLANES_CATALOGO.some((p) => p.id === i.price?.metadata?.plan));
-  const periodo: Periodo = lineaPlan?.price?.recurring?.interval === "year" ? "anual" : "mensual";
+  const periodo: Periodo = periodoDePrecio(lineaPlan?.price);
   const linea = sub.items.data.find((i) => i.price?.metadata?.plan === "cuenta_extra");
   const n = Math.max(0, Math.min(Math.round(cantidad), CUENTA_EXTRA.maximo));
   const prorrateo = sub.status === "trialing" ? "none" : "always_invoice";
@@ -728,7 +754,7 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
         const t = sesion.metadata.tenantId;
         if (t) {
           const { registrarRecargaManual } = await import("./recargas");
-          await registrarRecargaManual(t, RECARGA_RESPUESTAS.cantidad, sesion.amount_total ?? RECARGA_RESPUESTAS.precio * 100, sesion.id);
+          await registrarRecargaManual(t, RECARGA_RESPUESTAS.cantidad, sesion.amount_total ?? (Number(sesion.metadata.precio) || 0) * 100, sesion.id);
           tenantId = t;
         }
         break;
@@ -781,6 +807,9 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
           .update(tenants)
           .set({ estadoPago: "impago", pagoFallidoDesde: antes?.desde ?? new Date(), updatedAt: new Date() })
           .where(eq(tenants.id, tenantId));
+        // Aviso del dia 0 (correo + campana + movil); los siguientes los manda el barrido diario.
+        const { avisarPrimerFallo } = await import("@/lib/impagos");
+        await avisarPrimerFallo(tenantId).catch((err) => console.warn("[impagos]", err instanceof Error ? err.message : err));
       }
       break;
     }
@@ -794,8 +823,14 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
       if (tenantId) {
         await db
           .update(tenants)
-          .set({ estadoPago: "activa", pagoFallidoDesde: null, updatedAt: new Date() })
+          .set({ estadoPago: "activa", pagoFallidoDesde: null, avisoImpago: null, updatedAt: new Date() })
           .where(eq(tenants.id, tenantId));
+        // Primer cobro mensual de verdad: se le ofrece pasar a trimestral (una sola vez).
+        const factura = evento.data.object as Stripe.Invoice;
+        if ((factura.amount_paid ?? 0) > 0) {
+          const { ofrecerTrimestral } = await import("@/lib/trimestral");
+          await ofrecerTrimestral(tenantId).catch((err) => console.warn("[trimestral]", err instanceof Error ? err.message : err));
+        }
       }
       break;
     }

@@ -6,7 +6,7 @@ import { requireMember } from "@/lib/api-auth";
 import { ACOMPANAMIENTO, INCLUIDO_EN_PLANES, PLANES_CATALOGO, usoDelPlan } from "@/lib/planes";
 import { stripeConfigurado } from "@/lib/stripe";
 import { resumenLimites } from "@/lib/limites";
-import { DIAS_PRUEBA, MONTAJE_EXPRESS, RECARGA_RESPUESTAS } from "../../../../config/planes";
+import { DIAS_PRUEBA, MONTAJE_EXPRESS, RECARGA_RESPUESTAS, planSiguiente, precioRecarga } from "../../../../config/planes";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,19 @@ export async function GET() {
     puedeGestionar: auth.member.role === "admin" && !auth.member.soloLectura,
     // Cuenta adicional: el plan y los pagos se gestionan desde la principal.
     adicional: principalId !== auth.member.tenantId ? { nombrePrincipal: principal?.nombre ?? "" } : null,
-    recarga: { ...RECARGA_RESPUESTAS, auto: cuenta?.recargaAuto ?? false, tope: cuenta?.recargaTope ?? 1 },
+    // Recarga al precio del plan de la cuenta principal (la que paga). Sin plan de pago: no hay.
+    recarga: {
+      cantidad: RECARGA_RESPUESTAS.cantidad,
+      topeMaximo: RECARGA_RESPUESTAS.topeMaximo,
+      precio: precioRecarga(uso.plan.id) ?? 0,
+      disponible: precioRecarga(uso.plan.id) !== null,
+      siguiente: (() => {
+        const s = planSiguiente(uso.plan.id);
+        return s ? { nombre: s.nombre, precio: s.precio, mensajesMes: s.mensajesMes } : null;
+      })(),
+      auto: cuenta?.recargaAuto ?? false,
+      tope: cuenta?.recargaTope ?? 1,
+    },
     montaje: { ...MONTAJE_EXPRESS, estado: cuenta?.montaje ?? null },
   });
 }

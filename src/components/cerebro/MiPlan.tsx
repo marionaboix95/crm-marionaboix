@@ -54,7 +54,17 @@ interface Datos {
   puedeGestionar: boolean;
   limitesCuenta: { limites: Limites; uso: Limites };
   extra: number;
-  recarga: { cantidad: number; precio: number; topeMaximo: number; auto: boolean; tope: number };
+  recarga: {
+    cantidad: number;
+    precio: number;
+    topeMaximo: number;
+    /** false si el plan no permite recargas (sin plan de pago). */
+    disponible: boolean;
+    /** Plan siguiente, para decir cuando sale mejor subir que recargar. */
+    siguiente: { nombre: string; precio: number; mensajesMes: number } | null;
+    auto: boolean;
+    tope: number;
+  };
   adicional: { nombrePrincipal: string } | null;
   montaje: { activo: boolean; precio: number; nombre: string; descripcion: string; estado: string | null };
 }
@@ -231,7 +241,7 @@ export function MiPlan() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
             {datos.catalogo.map((p) => {
               const actual = p.id === datos.plan.id && suscrita;
               return (

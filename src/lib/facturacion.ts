@@ -4,8 +4,8 @@ import { db } from "@/db";
 import { tenants } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { planPorId } from "@/lib/planes";
-import { precioDePlan, stripe, stripeConfigurado } from "@/lib/stripe";
-import { RETENCION } from "../../config/planes";
+import { periodoDePrecio, precioDePlan, stripe, stripeConfigurado } from "@/lib/stripe";
+import { PLANES_CATALOGO, RETENCION, type Periodo } from "../../config/planes";
 
 /**
  * Configuracion > Plan y facturacion. Junta lo que guarda la base (estado de pago, plan,
@@ -59,7 +59,11 @@ export interface ResumenFacturacion {
   hasta: string | null;
   /** Importe del siguiente cobro en euros (sin IVA), si Stripe lo sabe. */
   proximoImporte: number | null;
-  periodo: "mensual" | "anual" | null;
+  periodo: Periodo | null;
+  /** Oferta de pasar a pago trimestral (tras el primer cobro mensual); null si no toca. */
+  trimestral: { mensual3: number; trimestral: number; ahorro: number } | null;
+  /** Plan inferior al que puede bajar (oferta para quedarse si le resulta caro); null si no hay. */
+  planInferior: { id: string; nombre: string; precio: number; mensajesMes: number } | null;
   tarjeta: Tarjeta | null;
   facturas: FacturaResumen[];
   /** No se pudo leer Stripe en este momento (la pantalla avisa sin romperse). */
@@ -97,6 +101,7 @@ export async function resumenFacturacion(tenantId: string): Promise<ResumenFactu
       customer: tenants.stripeCustomerId,
       sub: tenants.stripeSubscriptionId,
       hasta: tenants.suscripcionHasta,
+      cuentasExtra: tenants.cuentasExtra,
     })
     .from(tenants)
     .where(eq(tenants.id, tenantId))
@@ -112,6 +117,8 @@ export async function resumenFacturacion(tenantId: string): Promise<ResumenFactu
     hasta: c?.hasta ? c.hasta.toISOString() : null,
     proximoImporte: null,
     periodo: null,
+    trimestral: null,
+    planInferior: planInferiorDe(c?.plan, c?.cuentasExtra ?? 0),
     tarjeta: null,
     facturas: [],
     errorStripe: false,
@@ -135,12 +142,19 @@ export async function resumenFacturacion(tenantId: string): Promise<ResumenFactu
       // Suma de todas las lineas: el plan y, si las hay, las cuentas extra.
       const total = sub.items.data.reduce((t, i) => t + (i.price?.unit_amount ?? 0) * (i.quantity ?? 1), 0);
       base.proximoImporte = precio?.unit_amount != null ? total / 100 : null;
-      base.periodo = precio?.recurring?.interval === "year" ? "anual" : precio?.recurring ? "mensual" : null;
+      base.periodo = precio?.recurring ? periodoDePrecio(precio) : null;
       base.tarjeta = tarjetaDe(sub.default_payment_method);
       base.retencion = leerRetencion(sub, base.retencion.enPausa);
     }
     if (!base.tarjeta && cliente && !("deleted" in cliente && cliente.deleted)) {
       base.tarjeta = tarjetaDe((cliente as Stripe.Customer).invoice_settings?.default_payment_method);
+    }
+    // Pago trimestral: se ofrece con el plan ya cobrado al menos una vez, en mensual y sin
+    // cambios programados (pausa) ni descuento para quedarse en marcha.
+    const yaCobrado = (facturas?.data ?? []).some((f) => f.status === "paid" && (f.amount_paid ?? 0) > 0);
+    if (sub && yaCobrado && base.estado === "activa" && base.periodo === "mensual" && !sub.schedule && !base.retencion.descuento) {
+      const { importesTrimestre } = await import("@/lib/trimestral");
+      base.trimestral = importesTrimestre(plan.id, c.cuentasExtra ?? 0);
     }
     base.facturas = (facturas?.data ?? [])
       .filter((f) => f.status !== "draft")
@@ -230,8 +244,10 @@ function feedbackStripe(m: MotivoBaja): Stripe.SubscriptionUpdateParams.Cancella
 // Al pedir la baja se ofrece UNA cosa segun el motivo, como hacen las apps del sector:
 //   - "no lo uso" o "es temporal" -> MODO PAUSA: la IA deja de contestar y todo se guarda,
 //     por 1,99 €/mes durante 3 meses como maximo; despues vuelve SOLA a su plan.
-//   - el resto (precio, resultados, configurar, otra herramienta, otro) -> 30 % de
-//     descuento durante 3 meses. Para el precio se ofrece tambien bajar de plan.
+//   - "me resulta caro" -> BAJAR al plan inferior (desde el 14 dic 2026, con el plan Inicio
+//     siempre hay uno salvo en Inicio). Es lo que mejor retiene sin regalar margen.
+//   - el resto (resultados, configurar, otra herramienta, otro), o caro sin plan inferior
+//     -> 30 % de descuento durante 3 meses. El descuento va siempre el ultimo.
 // Una sola oferta por suscripcion: se apunta en los metadatos de Stripe
 // (`retencion_usada`), asi no hace falta tocar la base y vale tambien si cambia de plan.
 // Solo para planes mensuales (el anual ya lleva 2 meses gratis).
@@ -286,7 +302,9 @@ function lineaDelPlan(sub: Stripe.Subscription) {
 /** Comprueba que se le puede hacer una oferta (una por suscripcion, plan mensual, sin baja pedida). */
 function puedeOferta(sub: Stripe.Subscription): string | null {
   if (sub.metadata?.retencion_usada) return "Ya usaste tu oferta para quedarte";
-  if (lineaDelPlan(sub)?.price?.recurring?.interval === "year") return "El pago anual ya lleva 2 meses gratis";
+  const periodo = periodoDePrecio(lineaDelPlan(sub)?.price);
+  if (periodo === "anual") return "El pago anual ya lleva 2 meses gratis";
+  if (periodo === "trimestral") return "El pago trimestral ya lleva un 10 % menos";
   if (sub.schedule) return "Tu suscripcion ya tiene un cambio programado";
   return null;
 }
@@ -305,6 +323,44 @@ async function asegurarCupon(): Promise<string> {
     });
   }
   return CUPON_RETENCION;
+}
+
+/**
+ * Plan al que puede bajar quien dice que le resulta caro: el inmediatamente inferior. Si ese
+ * plan no admite cuentas extra (Inicio) y tiene alguna, no hay plan inferior posible.
+ */
+export function planInferiorDe(planId: string | null | undefined, cuentasExtra: number): ResumenFacturacion["planInferior"] {
+  const i = PLANES_CATALOGO.findIndex((p) => p.id === planId);
+  if (i <= 0) return null;
+  const p = PLANES_CATALOGO[i - 1];
+  if (p.extras === false && cuentasExtra > 0) return null;
+  return { id: p.id, nombre: p.nombre, precio: p.precio, mensajesMes: p.mensajesMes };
+}
+
+/**
+ * Oferta para quedarse si le resulta caro: bajar al plan inferior en vez de irse. El precio
+ * nuevo se cobra desde la proxima renovacion (sin devoluciones ni cargos ahora) y los limites
+ * del plan nuevo se aplican ya. Cuenta como su oferta para quedarse (una por suscripcion).
+ */
+export async function bajarDePlan(tenantId: string): Promise<{ ok: true; plan: string } | { error: string }> {
+  const r = await suscripcionDe(tenantId);
+  if ("error" in r) return { error: r.error };
+  const no = puedeOferta(r.sub);
+  if (no) return { error: no };
+  const [t] = await db.select({ extra: tenants.cuentasExtra }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+  const inferior = planInferiorDe(r.c.plan, t?.extra ?? 0);
+  if (!inferior) return { error: "No hay un plan más pequeño para tu cuenta" };
+  const precio = await precioDePlan(inferior.id, "mensual");
+  if (!precio) return { error: "Ese plan todavia no esta disponible (sincroniza los precios)" };
+  const linea = lineaDelPlan(r.sub);
+  if (!linea) return { error: "No se pudo leer tu plan actual" };
+  await stripe().subscriptions.update(r.sub.id, {
+    items: [{ id: linea.id, price: precio, quantity: 1 }],
+    proration_behavior: "none",
+    cancel_at_period_end: false,
+    metadata: { retencion_usada: "bajar", retencion_fecha: new Date().toISOString().slice(0, 10) },
+  });
+  return { ok: true, plan: inferior.nombre };
 }
 
 /**

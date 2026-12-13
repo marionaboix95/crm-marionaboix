@@ -7,6 +7,7 @@ import { AlertTriangle, CalendarClock, CreditCard, Download, FileText, Gift, Inf
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BajaDialog } from "@/components/settings/BajaDialog";
+import { OfertaTrimestral } from "@/components/settings/OfertaTrimestral";
 
 interface Factura {
   id: string;
@@ -28,7 +29,9 @@ export interface DatosFacturacion {
   cancelaAlFinal: boolean;
   hasta: string | null;
   proximoImporte: number | null;
-  periodo: "mensual" | "anual" | null;
+  periodo: "mensual" | "trimestral" | "anual" | null;
+  trimestral: { mensual3: number; trimestral: number; ahorro: number } | null;
+  planInferior: { id: string; nombre: string; precio: number; mensajesMes: number } | null;
   tarjeta: { marca: string; ultimos4: string; caduca: string } | null;
   facturas: Factura[];
   errorStripe: boolean;
@@ -123,7 +126,7 @@ export function Facturacion() {
     ? { texto: "En pausa", tono: "secondary" as const }
     : ESTADOS[d.estado] ?? { texto: d.estado, tono: "outline" as const };
   const dias = diasHasta(d.hasta);
-  const cada = d.periodo === "anual" ? "cada año" : "cada mes";
+  const cada = d.periodo === "anual" ? "cada año" : d.periodo === "trimestral" ? "cada 3 meses" : "cada mes";
   const importe = d.proximoImporte !== null ? euros(d.proximoImporte) : null;
   const sinPlan = !d.cortesia && !d.suscrita;
   const puedeDarseDeBaja = d.puedeGestionar && d.pagosActivos && d.suscrita && !d.cortesia && !d.cancelaAlFinal;
@@ -156,6 +159,9 @@ export function Facturacion() {
 
         <ResumenEstado d={d} dias={dias} importe={importe} cada={cada} />
         <AvisoRetencion d={d} />
+        {d.trimestral && !d.cancelaAlFinal && (
+          <OfertaTrimestral oferta={d.trimestral} puedeGestionar={d.puedeGestionar} onHecho={() => void cargar()} />
+        )}
 
         <div className="flex flex-wrap gap-2">
           {d.cancelaAlFinal && d.suscrita && d.puedeGestionar ? (

@@ -128,6 +128,9 @@ export async function crearCuentaAdicional(input: {
 
   let cobrada = false;
   if (!estado.capacidad.hayHueco) {
+    if (estado.capacidad.planSinExtras) {
+      return { error: "Tu plan no incluye cuentas extra: pásate al Básico o a uno mayor desde «Mi plan».", status: 400 };
+    }
     if (!estado.capacidad.puedeComprarExtra) {
       return { error: "Has llegado al máximo de cuentas extra. Escríbenos y te preparamos el plan para agencias.", status: 400 };
     }

@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/db";
 import { recargasRespuestas, tenantMembers, tenants } from "@/db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { RECARGA_RESPUESTAS } from "../../config/planes";
+import { RECARGA_RESPUESTAS, planSiguiente, precioRecarga } from "../../config/planes";
 import { notifyMember } from "@/lib/notifications";
 
 /**
@@ -65,7 +65,7 @@ export async function revisarAvisoUso(tenantId: string, usados: number, limite: 
   const nivel = nivelAviso(usados, limite);
   if (!nivel) return;
   const clave = `${mesActual().slice(0, 7)}:${nivel}`;
-  const [t] = await db.select({ aviso: tenants.avisoUso, auto: tenants.recargaAuto }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+  const [t] = await db.select({ aviso: tenants.avisoUso, auto: tenants.recargaAuto, plan: tenants.plan }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
   if (!t) return;
   const anterior = t.aviso ?? "";
   if (anterior === clave || (nivel === 80 && anterior === `${mesActual().slice(0, 7)}:100`)) return;
@@ -80,17 +80,34 @@ export async function revisarAvisoUso(tenantId: string, usados: number, limite: 
     nivel === 80
       ? {
           title: "Tu setter ha usado el 80 % de las respuestas del mes",
-          body: t.auto ? "Tienes la recarga automática activada: no se quedará parado." : "Para que no se quede parado, añade 1.000 respuestas o activa la recarga automática.",
+          body: t.auto
+            ? "Tienes la recarga automática activada: no se quedará parado."
+            : precioRecarga(t.plan) === null
+              ? "Tu plan tiene un tope fijo: si se acaban, dejará de contestar hasta el mes que viene o hasta que subas de plan."
+              : "Para que no se quede parado, añade 1.000 respuestas o activa la recarga automática.",
           url: "/plan",
           tag: "uso-respuestas",
         }
       : {
           title: "Tu setter ha llegado al límite de respuestas del mes",
-          body: "Ya no contesta. Añade 1.000 respuestas por 49 € o sube de plan en «Mi plan».",
+          body: textoLimite(t.plan),
           url: "/plan",
           tag: "uso-respuestas",
         }
   );
+}
+
+/** Aviso del 100 %: recarga al precio de su plan y, si hay plan mayor, la sugerencia de subir. */
+export function textoLimite(planId: string | null | undefined): string {
+  const precio = precioRecarga(planId);
+  const sig = planSiguiente(planId);
+  if (precio === null) {
+    return sig && planId && planId !== "sin_plan" && planId !== "pausa"
+      ? `Ya no contesta. Tu plan tiene un tope fijo: pásate al plan ${sig.nombre} en «Mi plan» para que vuelva a contestar.`
+      : "Ya no contesta. Elige un plan en «Mi plan» para que vuelva a contestar.";
+  }
+  const subir = sig ? ` Si te pasa cada mes, el plan ${sig.nombre} te sale mejor.` : "";
+  return `Ya no contesta. Añade 1.000 respuestas por ${precio} € en «Mi plan».${subir}`;
 }
 
 /**
@@ -99,11 +116,13 @@ export async function revisarAvisoUso(tenantId: string, usados: number, limite: 
  */
 export async function intentarRecargaAuto(tenantId: string): Promise<boolean> {
   const [t] = await db
-    .select({ auto: tenants.recargaAuto, tope: tenants.recargaTopeMes, customer: tenants.stripeCustomerId, sub: tenants.stripeSubscriptionId })
+    .select({ auto: tenants.recargaAuto, tope: tenants.recargaTopeMes, customer: tenants.stripeCustomerId, sub: tenants.stripeSubscriptionId, plan: tenants.plan })
     .from(tenants)
     .where(eq(tenants.id, tenantId))
     .limit(1);
   if (!t?.auto || !t.customer || !process.env.STRIPE_SECRET_KEY) return false;
+  const precio = precioRecarga(t.plan);
+  if (precio === null) return false;
   const { recargasAuto } = await extrasDelMes(tenantId);
   if (recargasAuto >= Math.min(t.tope, RECARGA_RESPUESTAS.topeMaximo)) return false;
 
@@ -112,7 +131,7 @@ export async function intentarRecargaAuto(tenantId: string): Promise<boolean> {
   try {
     [pendiente] = await db
       .insert(recargasRespuestas)
-      .values({ tenantId, mes: mesActual(), cantidad: RECARGA_RESPUESTAS.cantidad, origen: "auto", estado: "pendiente", importeCentimos: RECARGA_RESPUESTAS.precio * 100 })
+      .values({ tenantId, mes: mesActual(), cantidad: RECARGA_RESPUESTAS.cantidad, origen: "auto", estado: "pendiente", importeCentimos: precio * 100 })
       .returning({ id: recargasRespuestas.id });
   } catch {
     return false;
@@ -121,11 +140,11 @@ export async function intentarRecargaAuto(tenantId: string): Promise<boolean> {
 
   try {
     const { cobrarRecargaAuto } = await import("@/lib/stripe");
-    const ref = await cobrarRecargaAuto({ customer: t.customer, suscripcion: t.sub, tenantId });
+    const ref = await cobrarRecargaAuto({ customer: t.customer, suscripcion: t.sub, tenantId, precio });
     await db.update(recargasRespuestas).set({ estado: "pagada", stripeRef: ref }).where(eq(recargasRespuestas.id, pendiente.id));
     await avisarAdministradores(tenantId, {
       title: "Recarga automática: +1.000 respuestas",
-      body: `Se han cobrado ${RECARGA_RESPUESTAS.precio} € y tu setter sigue contestando este mes.`,
+      body: `Se han cobrado ${precio} € y tu setter sigue contestando este mes.`,
       url: "/plan",
       tag: "recarga-auto",
     });

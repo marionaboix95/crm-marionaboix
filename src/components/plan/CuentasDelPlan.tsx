@@ -21,7 +21,7 @@ interface Datos {
   esPrincipal: boolean;
   nombrePrincipal: string;
   plan: string;
-  capacidad: { incluidas: number; extra: number; usadas: number; total: number; hayHueco: boolean; puedeComprarExtra: boolean };
+  capacidad: { incluidas: number; extra: number; usadas: number; total: number; hayHueco: boolean; puedeComprarExtra: boolean; planSinExtras?: boolean };
   cuentas: Cuenta[];
   tieneSuscripcion: boolean;
   cortesia: boolean;
@@ -157,7 +157,9 @@ export function CuentasDelPlan() {
               </label>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {!cap.puedeComprarExtra
+                {cap.planSinExtras
+                  ? "Tu plan no incluye cuentas extra. Para conectar otra cuenta, pásate al Básico o a uno mayor."
+                  : !cap.puedeComprarExtra
                   ? `Has llegado al máximo de ${extra.maximo} cuentas extra. Escríbenos y te preparamos el plan para agencias.`
                   : !datos.pagosActivos
                     ? "Las cuentas extra se podrán contratar muy pronto."

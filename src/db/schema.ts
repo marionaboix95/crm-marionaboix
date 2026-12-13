@@ -278,7 +278,7 @@ export const tenants = pgTable("tenants", {
   cuentaPrincipalId: uuid("cuenta_principal_id"),
   /** Cuentas extra pagadas o regaladas (ademas de las incluidas en el plan). */
   cuentasExtra: integer("cuentas_extra").notNull().default(0),
-  /** mensual | anual (periodo de la suscripcion del plan). */
+  /** mensual | trimestral | anual (periodo de la suscripcion del plan). */
   periodo: text("periodo").notNull().default("mensual"),
   /** Guia de inicio: pasos omitidos o confirmados a mano ({ equipo, etapas, completada }). */
   onboarding: jsonb("onboarding").notNull().default(sql`'{}'::jsonb`),
@@ -294,6 +294,10 @@ export const tenants = pgTable("tenants", {
   /** sin_suscripcion | prueba | activa | impago | pausada | cancelada */
   estadoPago: text("estado_pago").notNull().default("sin_suscripcion"),
   pagoFallidoDesde: timestamp("pago_fallido_desde", { withTimezone: true }),
+  /** Ultimo aviso de cobro fallido mandado: "0" | "3" | "7" | "12" | "14" (cancelada). Nulo al cobrar. */
+  avisoImpago: text("aviso_impago"),
+  /** Cuando se le ofrecio pasar a pago trimestral (tras el primer cobro mensual). */
+  ofertaTrimestralEn: timestamp("oferta_trimestral_en", { withTimezone: true }),
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
   suscripcionHasta: timestamp("suscripcion_hasta", { withTimezone: true }),

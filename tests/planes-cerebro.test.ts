@@ -7,9 +7,9 @@ describe("planes", () => {
     expect(planPorId("lo-que-sea").mensajesMes).toBe(0);
     expect(planPorId(undefined).id).toBe("sin_plan");
   });
-  it("los tres planes elegibles tienen limite y son rentables", () => {
+  it("los cuatro planes elegibles tienen limite y son rentables", () => {
     const elegibles = PLANES.filter((p) => p.elegible);
-    expect(elegibles.map((p) => p.id)).toEqual(["basico", "pro", "premium"]);
+    expect(elegibles.map((p) => p.id)).toEqual(["inicio", "basico", "pro", "premium"]);
     for (const p of elegibles) {
       expect(p.mensajesMes).toBeGreaterThan(0);
       // El coste estimado de IA a tope del plan no pasa del 25% del precio (modalidad mas barata).

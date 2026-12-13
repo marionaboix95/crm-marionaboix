@@ -9,6 +9,7 @@ import {
   RECARGA_ANALISIS,
   RECARGA_RESPUESTAS,
   precioAnual,
+  precioTrimestral,
 } from "../../config/planes";
 
 export interface ProductoVenta {
@@ -26,11 +27,20 @@ export function catalogoProductos(): ProductoVenta[] {
   return [
     ...PLANES_CATALOGO.flatMap((p) => [
       { id: p.id, nombre: `Plan ${p.nombre}`, precio: `${eur(p.precio)}/mes`, grupo: "plan" as const },
+      { id: `${p.id}_trimestral`, nombre: `Plan ${p.nombre} · trimestral`, precio: `${eur(precioTrimestral(p))}/3 meses`, grupo: "plan" as const },
       { id: `${p.id}_anual`, nombre: `Plan ${p.nombre} · anual`, precio: `${eur(precioAnual(p))}/año`, grupo: "plan" as const },
     ]),
     { id: "cuenta_extra", nombre: "Cuenta extra", precio: `${eur(CUENTA_EXTRA.precio)}/mes`, grupo: "extra" },
+    { id: "cuenta_extra_trimestral", nombre: "Cuenta extra · trimestral", precio: `${eur(precioTrimestral({ precio: CUENTA_EXTRA.precio }))}/3 meses`, grupo: "extra" },
     { id: "cuenta_extra_anual", nombre: "Cuenta extra · anual", precio: `${eur(precioAnual({ precio: CUENTA_EXTRA.precio }))}/año`, grupo: "extra" },
-    { id: "recarga_respuestas", nombre: `${RECARGA_RESPUESTAS.cantidad.toLocaleString("es", { useGrouping: "always" })} respuestas extra`, precio: `${eur(RECARGA_RESPUESTAS.precio)} pago único`, grupo: "extra" },
+    {
+      id: "recarga_respuestas",
+      nombre: `${RECARGA_RESPUESTAS.cantidad.toLocaleString("es", { useGrouping: "always" })} respuestas extra`,
+      precio: `${PLANES_CATALOGO.filter((p) => RECARGA_RESPUESTAS.precios[p.id] !== undefined)
+        .map((p) => `${p.nombre} ${eur(RECARGA_RESPUESTAS.precios[p.id] ?? 0)}`)
+        .join(" · ")} (pago único)`,
+      grupo: "extra",
+    },
     { id: "analisis_extra", nombre: "Análisis de conversaciones extra", precio: `${eur(RECARGA_ANALISIS.precio)} cada uno`, grupo: "extra" },
     { id: "acompanamiento", nombre: "Acompañamiento", precio: `${eur(ACOMPANAMIENTO.mensual)}/mes`, grupo: "servicio" },
   ];
@@ -42,7 +52,11 @@ export function catalogoProductos(): ProductoVenta[] {
  */
 export function productoDeLinea(metaPrecio: Record<string, string> | null | undefined, tipo: string): string {
   const plan = metaPrecio?.plan;
-  if (plan && plan !== "acompanamiento") return metaPrecio?.tipo === "anual" ? `${plan}_anual` : plan;
+  if (plan && plan !== "acompanamiento") {
+    if (metaPrecio?.tipo === "anual") return `${plan}_anual`;
+    if (metaPrecio?.tipo === "trimestral") return `${plan}_trimestral`;
+    return plan;
+  }
   if (plan === "acompanamiento") return "acompanamiento";
   return tipo;
 }

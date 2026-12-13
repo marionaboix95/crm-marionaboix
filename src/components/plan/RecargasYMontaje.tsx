@@ -7,7 +7,17 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface Props {
-  recarga: { cantidad: number; precio: number; topeMaximo: number; auto: boolean; tope: number };
+  recarga: {
+    cantidad: number;
+    precio: number;
+    topeMaximo: number;
+    /** false si el plan no permite recargas (sin plan de pago). */
+    disponible: boolean;
+    /** Plan siguiente, para decir cuando sale mejor subir que recargar. */
+    siguiente: { nombre: string; precio: number; mensajesMes: number } | null;
+    auto: boolean;
+    tope: number;
+  };
   montaje: { activo: boolean; precio: number; nombre: string; descripcion: string; estado: string | null };
   extra: number;
   pagosActivos: boolean;
@@ -59,11 +69,28 @@ export function RecargasYMontaje({ recarga, montaje, extra, pagosActivos, puedeG
           <Zap className="h-4 w-4 text-primary" /> Que tu setter nunca se quede parado
         </p>
         <p className="text-sm text-muted-foreground">
-          Te avisamos al llegar al 80 % y al 100 % de las respuestas del mes. Si necesitas más, añade {num(recarga.cantidad)}{" "}
-          respuestas por {recarga.precio} € (sin IVA), solo para este mes.
+          Te avisamos al llegar al 80 % y al 100 % de las respuestas del mes.{" "}
+          {recarga.disponible ? (
+            <>
+              Si un mes necesitas más, añade {num(recarga.cantidad)} respuestas por {recarga.precio} € (sin IVA), solo para ese mes.
+            </>
+          ) : recarga.siguiente ? (
+            <>
+              Tu plan tiene un tope fijo, sin recargas. Para tener más, pásate al plan {recarga.siguiente.nombre} (
+              {recarga.siguiente.precio} €/mes, {num(recarga.siguiente.mensajesMes)} respuestas).
+            </>
+          ) : (
+            <>Las recargas están disponibles con un plan de pago.</>
+          )}
           {extra > 0 && <strong className="text-foreground"> Este mes llevas {num(extra)} extra.</strong>}
         </p>
-        {puedeGestionar && (
+        {recarga.disponible && recarga.siguiente && (
+          <p className="text-xs text-muted-foreground">
+            Las recargas son para un mes puntual. Si te pasa cada mes, el plan {recarga.siguiente.nombre} ({recarga.siguiente.precio} €/mes,{" "}
+            {num(recarga.siguiente.mensajesMes)} respuestas) te sale mejor.
+          </p>
+        )}
+        {puedeGestionar && recarga.disponible && (
           <>
             <Button onClick={() => pagar("/api/billing/respuestas")} disabled={!pagosActivos || ocupado !== null} className="cursor-pointer">
               {ocupado === "/api/billing/respuestas" && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -5,7 +5,9 @@ import { anonimizar, ErrorAnalisis, leerRespuesta } from "../src/lib/analisis-te
 
 describe("analisis de conversaciones", () => {
   it("cada plan incluye mas analisis y objetivos que el anterior o igual", () => {
-    const [basico, pro, premium] = PLANES_CATALOGO;
+    const [inicio, basico, pro, premium] = PLANES_CATALOGO;
+    expect(inicio.limites.analisisMes).toBe(0); // Inicio: sin analisis incluidos (se compran a 10 €)
+    expect(inicio.limites.objetivos).toBe(1);
     expect(basico.limites.analisisMes).toBe(1);
     expect(pro.limites.analisisMes).toBe(3);
     expect(premium.limites.analisisMes).toBe(10);

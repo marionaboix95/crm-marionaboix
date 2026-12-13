@@ -131,8 +131,11 @@ export function AnalisisEstilo({
         </div>
         {creditos && (
           <span className={cn("rounded-full px-3 py-1 text-xs font-semibold tabular-nums", creditos.quedan > 0 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
-            Te quedan {Math.max(0, creditos.incluidosMes - creditos.usadosMes)} de {creditos.incluidosMes} este mes
-            {creditos.extra > 0 ? ` + ${creditos.extra} extra` : ""}
+            {creditos.incluidosMes === 0
+              ? creditos.extra > 0
+                ? `Tienes ${creditos.extra} extra`
+                : "Tu plan no incluye análisis"
+              : `Te quedan ${Math.max(0, creditos.incluidosMes - creditos.usadosMes)} de ${creditos.incluidosMes} este mes${creditos.extra > 0 ? ` + ${creditos.extra} extra` : ""}`}
           </span>
         )}
       </div>

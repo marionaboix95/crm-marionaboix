@@ -71,6 +71,7 @@ export interface UsuarioAdmin {
 
 const PLAN_NOMBRE: Record<string, string> = {
   sin_plan: "sin plan",
+  inicio: "Inicio",
   basico: "Básico",
   pro: "Pro",
   premium: "Premium",

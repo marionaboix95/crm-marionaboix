@@ -29,20 +29,25 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - [ ] Poner la app en app.<dominio> en vez de marionaboix.vercel.app.
 
 ## Cobros (Stripe) — lo que falta para cobrar (la parte de la app ya esta hecha)
-- [ ] (Mariona) Decidir precios finales: planes para usar por su cuenta (propuesta 97/247/597 €/mes) y el
-      servicio aparte de acompanamiento y entrenamiento de la IA (propuesta 1.500 € de alta + 697 €/mes,
-      minimo 3 meses), y si se mantiene la prueba de 7 dias. Se cambian en config/planes.ts.
+- Hecho (14 dic 2026): plan de precios confirmado por Mariona, fijo 3 meses. Todo en
+  specs/goodwood/plan-precios.md: Inicio 47 / Basico 97 / Pro 247 / Premium 597 €/mes, recargas por plan,
+  trimestral tras el primer cobro, ofertas de baja, cobros fallidos y reglas de revision.
 - [ ] (Mariona) Crear la cuenta de Stripe a nombre de MAKTUB STAR LLC (EIN + cuenta de Mercury) y verificarla.
 - [ ] (Mariona) Pegar en Vercel STRIPE_SECRET_KEY (primero la de prueba sk_test_ para ensayar) y volver a desplegar.
 - [ ] Panel de administradora > "Sincronizar precios" y "Crear aviso de pagos" (lo hace Claude).
 - [ ] (Mariona) Pegar en Vercel STRIPE_WEBHOOK_SECRET (el codigo que sale una sola vez al crear el aviso).
-- [ ] (Mariona, en Stripe) Activar Smart Retries, correos de pago fallido y tarjeta a punto de caducar,
-      y el portal de cliente (permitir cambiar de plan, cancelar y descargar facturas).
+- [ ] (Mariona, en Stripe) Smart Retries: 8 intentos en 2 semanas. Al fallar todos: dejar la suscripcion
+      como «vencida» (el CRM la cancela el dia 14 y manda los avisos de los dias 0, 3, 7 y 12).
+      Apagar los correos de pago fallido de Stripe si ya estan los de Resend (para no duplicar); dejar el de
+      tarjeta a punto de caducar. Portal de cliente: cambiar de plan (con los 4 planes, Inicio incluido),
+      cancelar y descargar facturas.
+- [ ] (Mariona) Cuenta en Resend con el dominio de Settervia verificado y pegar en Vercel RESEND_API_KEY y
+      CORREO_REMITENTE (p. ej. «Settervia <avisos@settervia.com>»). Sin esto los avisos de cobro fallido y la
+      oferta trimestral solo llegan a la campana y al movil.
 - [ ] Prueba completa en modo prueba con tarjeta 4242 4242 4242 4242 (alta, fallo, reactivacion) y luego claves reales.
 - IVA resuelto (13 dic 2026): solo pueden contratar profesionales y empresas. Al pagar es obligatorio el
   NIF/numero de IVA y la factura sale sin IVA (inversion del sujeto pasivo). Sin alta en el registro europeo.
 - [ ] En Stripe: revisar de vez en cuando los numeros de IVA que salgan "no verificados" (Stripe los comprueba solo).
-- [ ] Opcional: recargas de respuestas extra cuando se agota el plan.
 - [ ] Plan de Vercel Pro (~20 $/mes) antes de cobrar a nadie (Hobby no permite uso comercial).
 - [ ] Supabase Pro (~25 $/mes) cuando haya clientes (copias de seguridad diarias).
 - Accesos gratis: Mariona dice "fulano entra con plan X (gratis o no)" y se pone en Panel de administradora >
@@ -103,7 +108,7 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - Verificación en dos pasos: obligatoria para administradoras (Mariona la activa en Seguridad la primera vez que abra /admin).
 
 ## 13 dic 2026 · Recargas, montaje, voz/imágenes, agenda, comentarios, supervisado, informe
-- Recargas de 1.000 respuestas a 49 € (a mano o automáticas con tope) y montaje express de 297 €: necesitan Stripe.
+- Recargas de 1.000 respuestas con precio según el plan: Básico 99 €, Pro 69 €, Premium 55 €; Inicio sin recargas (a mano o automáticas con tope; recargar siempre sale más caro que subir de plan): necesitan Stripe.
 - Notas de voz e imágenes: usan MEDIA_MODEL (por defecto google/gemini-2.5-flash) en OpenRouter.
 - Aviso de nueva agenda al móvil: faltan NEXT_PUBLIC_VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY en Vercel (las pega Mariona)
   y que cada persona active las notificaciones en Configuración → Notificaciones desde la app instalada.

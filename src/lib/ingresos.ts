@@ -5,6 +5,7 @@ import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { inicioDeMes, planPorId } from "@/lib/planes";
 import { catalogoProductos, nombreProducto } from "@/lib/productos-venta";
 import { limitesConsulta, puntosSerie, rangoVentas, type RangoVentas } from "@/lib/ventas-periodo";
+import { PLANES_CATALOGO } from "../../config/planes";
 import {
   NOMBRE_COBRO,
   RECOMPRAS,
@@ -113,11 +114,12 @@ export async function informeIngresos(rango: RangoVentas = rangoVentas("mes")) {
   // Clientes con el producto contratado ahora (planes, cuentas extra y acompanamiento).
   const vigente = (t: (typeof todas)[number]) => !t.cortesia && ["activa", "prueba", "impago"].includes(t.estadoPago);
   const activosDe = (id: string): number | null => {
-    const anual = id.endsWith("_anual");
-    const base = id.replace(/_anual$/, "");
-    if (base === "cuenta_extra") return principales.filter((t) => vigente(t) && (t.periodo === "anual") === anual).reduce((a, t) => a + t.extra, 0);
+    const periodo = id.endsWith("_anual") ? "anual" : id.endsWith("_trimestral") ? "trimestral" : "mensual";
+    const base = id.replace(/_(anual|trimestral)$/, "");
+    const mismoPeriodo = (t: (typeof todas)[number]) => (t.periodo || "mensual") === periodo;
+    if (base === "cuenta_extra") return principales.filter((t) => vigente(t) && mismoPeriodo(t)).reduce((a, t) => a + t.extra, 0);
     if (base === "acompanamiento") return principales.filter((t) => t.modalidad === "acompanado").length;
-    if (["basico", "pro", "premium"].includes(base)) return principales.filter((t) => vigente(t) && t.plan === base && (t.periodo === "anual") === anual).length;
+    if (PLANES_CATALOGO.some((p) => p.id === base)) return principales.filter((t) => vigente(t) && t.plan === base && mismoPeriodo(t)).length;
     return null;
   };
 

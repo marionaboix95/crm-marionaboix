@@ -46,6 +46,11 @@ export const esquemaEnv = z.object({
   // abierta en silencio. Generar con: openssl rand -hex 32
   AGENT_WORKER_SECRET: z.string().min(16, "AGENT_WORKER_SECRET es obligatoria (openssl rand -hex 32)"),
   LEADS_WEBHOOK_SECRET: opcional,
+  // Correos a clientes (avisos de cobro fallido y oferta trimestral) por Resend.
+  // Sin ellas los avisos solo llegan a la campana y al movil. Ver src/lib/correo.ts.
+  RESEND_API_KEY: opcional,
+  CORREO_REMITENTE: opcional,
+  CORREO_RESPONDER_A: opcional,
   SWEEP_INTERVAL_MIN: z.preprocess(vacioComoAusente, z.coerce.number().int().min(1).optional()),
 
   // --- Agente IA (OpenRouter) ---

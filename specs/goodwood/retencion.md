@@ -48,3 +48,8 @@ Cifras en `config/planes.ts › RETENCION`.
 - Probar en modo test de Stripe cuando haya claves (descuento, pausa, vuelta antes y vuelta sola).
 - Correo de aviso 7 días antes del borrado: cuando estén activos los correos.
 - La conexión de Instagram/Facebook en Zernio de una cuenta borrada se queda en Zernio: desconectarla allí.
+
+## Cambio del 14 dic 2026 (plan de precios, ver specs/goodwood/plan-precios.md)
+- «Me resulta caro» ya no recibe el descuento de entrada: se ofrece bajar al plan inferior
+  (precio nuevo desde la renovación, límites del plan nuevo ya). Si ya está en Inicio, descuento.
+- El trimestral, como el anual, ya lleva su descuento: no recibe ofertas al darse de baja.

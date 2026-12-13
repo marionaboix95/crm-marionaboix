@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Moon, Percent } from "lucide-react";
+import { ArrowDownCircle, Moon, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,9 @@ import type { DatosFacturacion } from "@/components/settings/Facturacion";
 const euros = (n: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n);
 
 /** Que oferta toca segun el motivo (logica en src/lib/retencion.ts). */
-export function ofertaPara(motivo: string, d: DatosFacturacion): "pausa" | "descuento" | null {
+export type Oferta = "pausa" | "bajar" | "descuento";
+
+export function ofertaPara(motivo: string, d: DatosFacturacion): Oferta | null {
   const r = d.retencion;
   return ofertaParaBaja({
     motivo,
@@ -22,12 +24,14 @@ export function ofertaPara(motivo: string, d: DatosFacturacion): "pausa" | "desc
     pagosActivos: d.pagosActivos,
     usada: r.usada,
     enMarcha: Boolean(r.pausaDesde || r.descuento || r.enPausa),
+    puedeBajar: Boolean(d.planInferior),
   });
 }
 
 /**
  * Ultimo paso de la baja: UNA oferta para quedarse segun el motivo (como Zendesk, HighLevel
- * o Google Workspace). Si no la quiere, un boton discreto termina la baja igual.
+ * o Google Workspace): pausa si no lo usa, bajar de plan si le resulta caro y, si no, el
+ * descuento. Si no la quiere, un boton discreto termina la baja igual.
  */
 export function OfertaRetencion({
   oferta,
@@ -38,7 +42,7 @@ export function OfertaRetencion({
   onAceptada,
   onCerrar,
 }: {
-  oferta: "pausa" | "descuento";
+  oferta: Oferta;
   motivo: string;
   datos: DatosFacturacion;
   cancelando: boolean;
@@ -50,6 +54,7 @@ export function OfertaRetencion({
   const [aplicando, setAplicando] = useState(false);
   const { descuento, pausa } = datos.ofertas;
   const base = datos.proximoImporte;
+  const inferior = datos.planInferior;
 
   async function aceptar() {
     setAplicando(true);
@@ -64,7 +69,9 @@ export function OfertaRetencion({
     onAceptada(
       oferta === "pausa"
         ? `Hecho: tu setter descansará ${meses === 1 ? "1 mes" : `${meses} meses`} al acabar este periodo y luego vuelve solo.`
-        : `Hecho: tienes un ${descuento.porcentaje} % de descuento en los próximos ${descuento.meses} cobros.`
+        : oferta === "bajar"
+          ? `Hecho: ya estás en el plan ${inferior?.nombre ?? "más pequeño"}. Desde tu próxima renovación pagas ${inferior ? euros(inferior.precio) : "menos"} al mes.`
+          : `Hecho: tienes un ${descuento.porcentaje} % de descuento en los próximos ${descuento.meses} cobros.`
     );
   }
 
@@ -72,15 +79,21 @@ export function OfertaRetencion({
     <>
       <DialogHeader>
         <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          {oferta === "pausa" ? <Moon className="h-5 w-5" /> : <Percent className="h-5 w-5" />}
+          {oferta === "pausa" ? <Moon className="h-5 w-5" /> : oferta === "bajar" ? <ArrowDownCircle className="h-5 w-5" /> : <Percent className="h-5 w-5" />}
         </div>
         <DialogTitle>
-          {oferta === "pausa" ? "¿Y si lo pausas en vez de cancelar?" : `Quédate con un ${descuento.porcentaje} % de descuento`}
+          {oferta === "pausa"
+            ? "¿Y si lo pausas en vez de cancelar?"
+            : oferta === "bajar"
+              ? `¿Y si te pasas al plan ${inferior?.nombre ?? "más pequeño"}?`
+              : `Quédate con un ${descuento.porcentaje} % de descuento`}
         </DialogTitle>
         <DialogDescription>
           {oferta === "pausa"
             ? `Por ${euros(pausa.precio)} al mes tu setter deja de contestar, pero no pierdes nada: contactos, conversaciones, cerebro y conexiones se quedan tal cual.`
-            : `Te hacemos un ${descuento.porcentaje} % en tus próximos ${descuento.meses} cobros, sin cambiar nada más.`}
+            : oferta === "bajar" && inferior
+              ? `Sigues con tu setter por ${euros(inferior.precio)} al mes, con ${inferior.mensajesMes.toLocaleString("es-ES")} respuestas de la IA. No pierdes nada de lo que tienes guardado.`
+              : `Te hacemos un ${descuento.porcentaje} % en tus próximos ${descuento.meses} cobros, sin cambiar nada más.`}
         </DialogDescription>
       </DialogHeader>
 
@@ -111,21 +124,18 @@ export function OfertaRetencion({
             <li>Si cancelas, en cambio, tus datos se borran a los {datos.diasConservar} días de terminar tu plan.</li>
           </ul>
         </div>
+      ) : oferta === "bajar" ? (
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>El precio nuevo se aplica desde tu próxima renovación: hoy no se cobra nada.</li>
+          <li>Los límites del plan {inferior?.nombre} se aplican ya. No se borra nada: solo no podrás crear más de lo que permite.</li>
+          <li>Cuando quieras, vuelves a subir desde «Mi plan».</li>
+        </ul>
       ) : (
         <div className="space-y-2 text-sm">
           {base !== null && (
             <p className="rounded-lg bg-muted/60 p-3">
               Pagarías <span className="font-semibold">{euros(base * (1 - descuento.porcentaje / 100))}</span> en vez de{" "}
               <span className="line-through">{euros(base)}</span> durante {descuento.meses} meses. Después, tu precio normal.
-            </p>
-          )}
-          {motivo === "caro" && datos.plan.id !== "basico" && (
-            <p className="text-muted-foreground">
-              ¿Te sobran respuestas? También puedes{" "}
-              <Link href="/plan" className="font-medium text-primary underline underline-offset-2" onClick={onCerrar}>
-                pasarte a un plan más pequeño
-              </Link>
-              .
             </p>
           )}
           {motivo === "configurar" && (
@@ -145,7 +155,13 @@ export function OfertaRetencion({
           {cancelando ? "Cancelando..." : "No, cancelar igualmente"}
         </Button>
         <Button onClick={aceptar} disabled={aplicando || cancelando}>
-          {aplicando ? "Aplicando..." : oferta === "pausa" ? "Pausar mi setter" : "Quiero el descuento"}
+          {aplicando
+            ? "Aplicando..."
+            : oferta === "pausa"
+              ? "Pausar mi setter"
+              : oferta === "bajar"
+                ? `Pasarme al plan ${inferior?.nombre ?? "más pequeño"}`
+                : "Quiero el descuento"}
         </Button>
       </DialogFooter>
     </>

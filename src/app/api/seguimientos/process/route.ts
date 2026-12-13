@@ -5,7 +5,7 @@ import { barrerSeguimientos } from "@/lib/seguimientos";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Barrido de seguimientos automaticos, informe semanal de los lunes y borrado de cuentas canceladas (cron o barridos internos, con AGENT_WORKER_SECRET). */
+/** Barrido de seguimientos automaticos, informe semanal de los lunes, avisos de cobros fallidos y borrado de cuentas canceladas (cron o barridos internos, con AGENT_WORKER_SECRET). */
 export async function GET(request: NextRequest) {
   if (!autorizadoPorSecreto(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const seguimientos = await barrerSeguimientos();
@@ -17,5 +17,11 @@ export async function GET(request: NextRequest) {
     console.warn("[borrado] fallo:", err instanceof Error ? err.message : err);
     return null;
   });
-  return NextResponse.json({ ...seguimientos, informes, borrado });
+  // Cobros fallidos: avisos de los dias 3, 7 y 12 y cancelacion el dia 14 (src/lib/impagos.ts).
+  const { revisarImpagos } = await import("@/lib/impagos");
+  const impagos = await revisarImpagos().catch((err) => {
+    console.warn("[impagos] fallo:", err instanceof Error ? err.message : err);
+    return null;
+  });
+  return NextResponse.json({ ...seguimientos, informes, borrado, impagos });
 }
