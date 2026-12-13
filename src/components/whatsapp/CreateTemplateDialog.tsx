@@ -35,8 +35,8 @@ interface Props {
 
 const LANGUAGES = [
   { code: "es", label: "Espanol" },
-  { code: "es_AR", label: "Espanol (Argentina)" },
-  { code: "es_MX", label: "Espanol (Mexico)" },
+  { code: "es_AR", label: "Español (Argentina)" },
+  { code: "es_MX", label: "Español (Mexico)" },
   { code: "en_US", label: "Ingles (EE.UU.)" },
 ];
 
@@ -161,7 +161,7 @@ export function CreateTemplateDialog({ open, onClose, onCreated }: Props) {
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label>Categoria *</Label>
+              <Label>Categoría *</Label>
               <Select value={category} onValueChange={(v) => v && setCategory(v)}>
                 <SelectTrigger className="cursor-pointer">
                   <SelectValue />

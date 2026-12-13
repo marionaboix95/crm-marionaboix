@@ -24,7 +24,7 @@ export default async function ConversationsPage() {
           <MessageSquare className="h-5 w-5 text-primary" />
         </div>
         <h2 className="text-base font-medium tracking-tight">
-          Selecciona una conversacion
+          Selecciona una conversación
         </h2>
         <p className="text-xs text-muted-foreground mt-1.5 max-w-xs text-center">
           Los mensajes de WhatsApp, Instagram y Messenger aparecen a la
@@ -33,7 +33,7 @@ export default async function ConversationsPage() {
         {conversations.length === 0 && (
           <div className="mt-6 max-w-md text-center">
             <p className="text-xs text-muted-foreground/80">
-              Para que aparezca la primera conversacion, escribile a alguno de
+              Para que aparezca la primera conversación, escríbele a alguno de
               los canales conectados. El webhook tiene que estar configurado y
               apuntando a tu URL publica (ngrok o Vercel). Podes revisar el
               estado de cada canal en Ajustes.

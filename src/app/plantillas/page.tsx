@@ -139,8 +139,8 @@ export default function PlantillasPage() {
       ) : templates.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title="Todavia no hay plantillas"
-          description="Crea tu primera plantilla. Meta la revisa y, una vez aprobada, vas a poder enviarla desde cualquier conversacion."
+          title="Todavía no hay plantillas"
+          description="Crea tu primera plantilla. Meta la revisa y, una vez aprobada, vas a poder enviarla desde cualquier conversación."
         />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">

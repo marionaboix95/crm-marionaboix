@@ -94,11 +94,11 @@ export function FormDefinirClave() {
     e.preventDefault();
     setError(null);
     if (clave.length < MINIMO) {
-      setError("La contrasena necesita al menos " + MINIMO + " caracteres.");
+      setError("La contraseña necesita al menos " + MINIMO + " caracteres.");
       return;
     }
     if (clave !== repetida) {
-      setError("Las dos contrasenas no coinciden.");
+      setError("Las dos contraseñas no coinciden.");
       return;
     }
     setGuardando(true);
@@ -201,7 +201,7 @@ export function FormDefinirClave() {
  * el resto se deja pasar tal cual, para no esconder informacion a quien va a pedir ayuda.
  */
 function explicar(mensaje: string | null | undefined): string {
-  if (!mensaje) return "Abri el enlace del correo otra vez: esta pagina sola no alcanza.";
+  if (!mensaje) return "Abre el enlace del correo otra vez: esta página sola no alcanza.";
   const m = mensaje.toLowerCase();
   if (m.includes("expired")) return "El enlace vencio.";
   if (m.includes("invalid") || m.includes("already")) return "El enlace ya se uso.";

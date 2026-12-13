@@ -141,7 +141,7 @@ export function NotificationBell() {
               <p className="text-[11px] text-muted-foreground">
                 {push.state === "ios-install"
                   ? "Safari → Compartir → Agregar a pantalla de inicio, y activalo desde ahi."
-                  : "Aunque el CRM este cerrado."}
+                  : "Aunque el CRM esté cerrado."}
               </p>
             </div>
             {push.state === "ready" && (
@@ -160,7 +160,7 @@ export function NotificationBell() {
         <div className="max-h-[60vh] overflow-y-auto divide-y">
           {items.length === 0 && (
             <p className="text-xs text-muted-foreground px-3 py-6 text-center">
-              Nada por ahora. Cuando una automatizacion te avise, aparece aca.
+              Nada por ahora. Cuando una automatización te avise, aparece aquí.
             </p>
           )}
           {items.map((n) => (

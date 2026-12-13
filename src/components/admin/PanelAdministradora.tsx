@@ -398,7 +398,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
       )}
 
       <p className="text-xs text-muted-foreground max-w-2xl">
-        Aqui ves los datos de gestion (usuarios, planes, canales y uso). Con «Ver por dentro» entras
+        Aquí ves los datos de gestión (usuarios, planes, canales y uso). Con «Ver por dentro» entras
         en una cuenta en solo lectura, para dar soporte: puedes mirarlo todo, pero no cambiar ni enviar
         nada. Las conversaciones y contactos de cada cliente son suyos: entra solo cuando haga falta.
       </p>

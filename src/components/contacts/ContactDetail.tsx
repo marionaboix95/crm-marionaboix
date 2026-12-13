@@ -87,7 +87,7 @@ export function ContactDetailClient({
   };
 
   const handleDelete = async () => {
-    if (!confirm("Estas seguro de eliminar este contacto? Esta accion no se puede deshacer.")) {
+    if (!confirm("¿Seguro que quieres eliminar este contacto? Esta acción no se puede deshacer.")) {
       return;
     }
 
@@ -217,7 +217,7 @@ export function ContactDetailClient({
                   <button
                     onClick={() => handleCopy(contact.phone!, "phone")}
                     className="p-1 rounded hover:bg-muted cursor-pointer"
-                    title="Copiar telefono"
+                    title="Copiar teléfono"
                   >
                     {copiedField === "phone" ? (
                       <Check className="h-3.5 w-3.5 text-green-600" />

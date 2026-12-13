@@ -3,7 +3,7 @@ import { getUsuarioSesion } from "@/lib/team";
 import { FormCambiarClave } from "@/components/auth/FormCambiarClave";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Crea tu contrasena" };
+export const metadata = { title: "Crea tu contraseña" };
 
 /** Primer acceso con contrasena temporal: hay que crear una propia antes de entrar. */
 export default async function CambiarClavePage() {

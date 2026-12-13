@@ -148,7 +148,7 @@ export function Simulador() {
           <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
             <CardTitle className="text-base flex items-center gap-2">
               <FlaskConical className="h-4 w-4" />
-              Conversacion simulada
+              Conversación simulada
             </CardTitle>
             <div className="flex items-center gap-2">
               <div className="flex gap-1">
@@ -171,7 +171,7 @@ export function Simulador() {
               </div>
               <Button size="sm" onClick={nuevaConversacion} disabled={creando} className="cursor-pointer">
                 {creando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                Nueva conversacion
+                Nueva conversación
               </Button>
             </div>
           </CardHeader>
@@ -180,7 +180,7 @@ export function Simulador() {
             <div className="flex-1 overflow-y-auto rounded-lg border bg-muted/20 p-3 space-y-2 min-h-[380px] max-h-[60vh]">
               {!conversationId ? (
                 <p className="text-sm text-muted-foreground text-center py-16">
-                  Elegi el canal a simular y crea una conversacion nueva.
+                  Elige el canal a simular y crea una conversación nueva.
                 </p>
               ) : mensajes.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-16">
@@ -226,7 +226,7 @@ export function Simulador() {
                     void enviar();
                   }
                 }}
-                placeholder={conversationId ? "Escribi como el cliente..." : "Primero crea una conversacion"}
+                placeholder={conversationId ? "Escribi como el cliente..." : "Primero crea una conversación"}
                 disabled={!conversationId || ocupado}
               />
               <Button onClick={enviar} disabled={!conversationId || ocupado || !texto.trim()} className="cursor-pointer">
@@ -259,7 +259,7 @@ export function Simulador() {
           <CardContent className="space-y-4 text-sm">
             {!estado ? (
               <p className="text-muted-foreground">
-                Cuando el agente actue sobre la ficha, lo vas a ver aqui: etapa, campos, resumen y actividades.
+                Cuando el agente actúe sobre la ficha, lo vas a ver aquí: etapa, campos, resumen y actividades.
               </p>
             ) : (
               <>
@@ -278,7 +278,7 @@ export function Simulador() {
                       {etapaActual.name}
                     </span>
                   ) : (
-                    <p className="text-muted-foreground">Sin operacion todavia</p>
+                    <p className="text-muted-foreground">Sin operación todavía</p>
                   )}
                 </div>
                 <div>
@@ -288,7 +288,7 @@ export function Simulador() {
                 <div>
                   <p className="text-xs text-muted-foreground uppercase tracking-wider">Resumen del agente</p>
                   <p className={cn("mt-0.5 whitespace-pre-line", !estado.aiSummary && "text-muted-foreground")}>
-                    {estado.aiSummary ?? "Todavia no hay resumen."}
+                    {estado.aiSummary ?? "Todavía no hay resumen."}
                   </p>
                 </div>
                 <div>

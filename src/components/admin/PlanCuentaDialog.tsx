@@ -69,7 +69,7 @@ export function PlanCuentaDialog({
           <DialogHeader>
             <DialogTitle>Plan de {cuenta?.nombre}</DialogTitle>
             <DialogDescription>
-              Si la cuenta paga con tarjeta, lo normal es que cambie de plan ella desde Mi plan. Aqui lo
+              Si la cuenta paga con tarjeta, lo normal es que cambie de plan ella desde Mi plan. Aquí lo
               decides tu a mano (por ejemplo, accesos gratis).
             </DialogDescription>
           </DialogHeader>
@@ -117,7 +117,7 @@ export function PlanCuentaDialog({
 
           {cortesia && (
             <div className="space-y-1.5">
-              <Label htmlFor="pc-nota">Nota (la vera el usuario, opcional)</Label>
+              <Label htmlFor="pc-nota">Nota (la verá el usuario, opcional)</Label>
               <Input id="pc-nota" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={300} placeholder="p. ej. acceso de prueba hasta febrero" />
             </div>
           )}

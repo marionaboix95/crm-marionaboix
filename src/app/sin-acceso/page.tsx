@@ -22,14 +22,14 @@ export default async function SinAccesoPage() {
       <h1 className="text-lg font-medium">Tu usuario no forma parte del equipo</h1>
       <p className="text-sm text-muted-foreground max-w-sm">
         Pide a un administrador que te agregue desde Ajustes → Equipo. Si ya te
-        agregaron, cierra sesion y vuelve a entrar.
+        agregaron, cierra sesión y vuelve a entrar.
       </p>
       <form action={signOut}>
         <button
           type="submit"
           className="text-sm text-primary hover:underline cursor-pointer"
         >
-          Cerrar sesion
+          Cerrar sesión
         </button>
       </form>
       {usuario?.esSuperadmin && (
@@ -38,7 +38,7 @@ export default async function SinAccesoPage() {
         </Link>
       )}
       <Link href="/login" className="text-xs text-muted-foreground hover:underline">
-        Ir al inicio de sesion
+        Ir al inicio de sesión
       </Link>
     </div>
   );

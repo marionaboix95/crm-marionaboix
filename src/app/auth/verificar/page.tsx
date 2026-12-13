@@ -1,6 +1,6 @@
 import { FormVerificar } from "@/components/seguridad/FormVerificar";
 
-export const metadata = { title: "Codigo de verificacion" };
+export const metadata = { title: "Código de verificación" };
 
 export default function VerificarPage() {
   return (

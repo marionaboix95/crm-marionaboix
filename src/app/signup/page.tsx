@@ -26,7 +26,7 @@ export default async function SignupPage() {
           Las cuentas las crea un administrador desde Configuracion → Equipo.
         </p>
         <Link href="/login" className="text-sm text-primary hover:underline">
-          Volver a iniciar sesion
+          Volver a iniciar sesión
         </Link>
       </div>
     );
@@ -40,7 +40,7 @@ export default async function SignupPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {primera
-            ? "Es la primera cuenta de esta instancia: queda como administrador y despues el registro se cierra solo."
+            ? "Es la primera cuenta de esta instancia: queda como administrador y después el registro se cierra solo."
             : "Empieza a gestionar tus leads en minutos"}
         </p>
       </div>

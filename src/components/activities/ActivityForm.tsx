@@ -26,7 +26,7 @@ import { toast } from "sonner";
 
 const activitySchema = z.object({
   type: z.enum(["call", "email", "meeting", "note", "follow_up"]),
-  description: z.string().min(1, "La descripcion es requerida"),
+  description: z.string().min(1, "La descripción es requerida"),
   contactId: z.string().min(1, "El contacto es requerido"),
   dealId: z.string(),
   scheduledAt: z.string(),
@@ -131,7 +131,7 @@ export function ActivityForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="activity-desc">Descripcion *</Label>
+            <Label htmlFor="activity-desc">Descripción *</Label>
             <Textarea
               id="activity-desc"
               {...register("description")}

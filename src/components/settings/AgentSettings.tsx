@@ -60,7 +60,7 @@ export function AgentSettings() {
       })
       .catch(() => {
         if (!cancelled) {
-          toast.error("No se pudo cargar la configuracion del agente");
+          toast.error("No se pudo cargar la configuración del agente");
         }
       });
     return () => {
@@ -189,7 +189,7 @@ export function AgentSettings() {
   const resetAll = async () => {
     if (
       !confirm(
-        "Borrar TODA la configuracion personalizada del agente y volver a defaults? (Prompt + tools)"
+        "Borrar TODA la configuración personalizada del agente y volver a defaults? (Prompt + tools)"
       )
     ) {
       return;
@@ -210,7 +210,7 @@ export function AgentSettings() {
             }
           : prev
       );
-      toast.success("Configuracion del agente restaurada a defaults");
+      toast.success("Configuración del agente restaurada a defaults");
     } catch {
       toast.error("Error restaurando defaults");
     } finally {
@@ -222,7 +222,7 @@ export function AgentSettings() {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Cargando configuracion del agente...
+        Cargando configuración del agente...
       </div>
     );
   }
@@ -444,7 +444,7 @@ export function AgentSettings() {
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          Para volver a la configuracion de fabrica del agente.
+          Para volver a la configuración de fábrica del agente.
         </p>
         <Button
           type="button"

@@ -116,7 +116,7 @@ export function AutomationsList() {
           <div className="mx-auto h-11 w-11 rounded-xl bg-muted flex items-center justify-center mb-3">
             <Workflow className="h-5 w-5 text-muted-foreground" />
           </div>
-          <p className="text-sm font-medium">Todavia no hay reglas</p>
+          <p className="text-sm font-medium">Todavía no hay reglas</p>
           {isAdmin && (
             <p className="text-xs text-muted-foreground mt-1">
               Crea la primera con el boton de arriba.
@@ -258,7 +258,7 @@ export function AutomationsList() {
         {showHistory && (
           <div className="mt-2 rounded-2xl border divide-y max-h-96 overflow-y-auto bg-card">
             {runs.length === 0 && (
-              <p className="text-xs text-muted-foreground px-4 py-6 text-center">Todavia no hay ejecuciones.</p>
+              <p className="text-xs text-muted-foreground px-4 py-6 text-center">Todavía no hay ejecuciones.</p>
             )}
             {runs.map((r) => (
               <div key={r.id} className="flex items-start gap-3 px-4 py-3 text-xs">

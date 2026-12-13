@@ -64,7 +64,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado, 
       return;
     }
     if (body.usuarioExistente) {
-      toast.success(administradora ? "Ese correo ya tenia usuario: ahora es administradora con su contrasena de siempre." : "Ese correo ya tenia usuario: se le ha creado una cuenta nueva.");
+      toast.success(administradora ? "Ese correo ya tenía usuario: ahora es administradora con su contraseña de siempre." : "Ese correo ya tenía usuario: se le ha creado una cuenta nueva.");
       limpiar();
       onCreado();
       return;
@@ -99,7 +99,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado, 
             <DialogHeader>
               <DialogTitle>{administradora ? "Administradora creada" : "Usuario creado"}</DialogTitle>
               <DialogDescription>
-                Copia este mensaje y envialo tu al usuario (WhatsApp o correo). La contrasena no se
+                Copia este mensaje y envíalo tú al usuario (WhatsApp o correo). La contraseña no se
                 vuelve a mostrar.
               </DialogDescription>
             </DialogHeader>
@@ -133,8 +133,8 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado, 
               <DialogTitle>{administradora ? "Nueva administradora" : "Nuevo usuario"}</DialogTitle>
               <DialogDescription>
                 {administradora
-                  ? "Tendra acceso a todo: tu panel como Administrador, este panel de administradora y ver por dentro cualquier cuenta de cliente en solo lectura. Al entrar por primera vez tendra que cambiar la contrasena."
-                  : "Se crea su usuario y su propio panel (vacio, con la IA apagada). Al entrar por primera vez tendra que cambiar la contrasena."}
+                  ? "Tendrá acceso a todo: tu panel como Administrador, este panel de administradora y ver por dentro cualquier cuenta de cliente en solo lectura. Al entrar por primera vez tendrá que cambiar la contraseña."
+                  : "Se crea su usuario y su propio panel (vacío, con la IA apagada). Al entrar por primera vez tendrá que cambiar la contraseña."}
               </DialogDescription>
             </DialogHeader>
 
@@ -166,13 +166,13 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado, 
             {correoActivo && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={invitar} onChange={(e) => setInvitar(e.target.checked)} />
-                Enviarle una invitacion por correo (elige su contrasena)
+                Enviarle una invitación por correo (elige su contraseña)
               </label>
             )}
 
             {!invitar && (
               <div className="space-y-1.5">
-                <Label htmlFor="nu-clave">Contrasena temporal (minimo 12)</Label>
+                <Label htmlFor="nu-clave">Contraseña temporal (mínimo 12)</Label>
                 <div className="flex gap-2">
                   <div className="flex-1">
                     <CampoClave

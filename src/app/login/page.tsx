@@ -2,7 +2,7 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { proveedoresExternos, NOMBRE_PROVEEDOR } from "@/lib/auth-proveedores";
 
 export const metadata = {
-  title: "Iniciar sesion",
+  title: "Iniciar sesión",
 };
 
 export default async function LoginPage({
@@ -21,12 +21,12 @@ export default async function LoginPage({
           Bienvenido de vuelta
         </h1>
         <p className="text-sm text-muted-foreground">
-          Inicia sesion para gestionar tu pipeline
+          Inicia sesión para gestionar tu pipeline
         </p>
       </div>
       {creada && (
         <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 text-center">
-          Tu cuenta esta creada. Entra con tu correo y la contrasena que acabas de elegir.
+          Tu cuenta está creada. Entra con tu correo y la contraseña que acabas de elegir.
         </p>
       )}
       <AuthForm mode="login" proveedores={proveedores} errorInicial={error ?? null} />

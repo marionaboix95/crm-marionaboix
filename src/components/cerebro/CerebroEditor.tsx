@@ -194,7 +194,7 @@ export function CerebroEditor() {
       body: JSON.stringify({ restaurar: id }),
     });
     if (!r.ok) return toast.error("No se pudo restaurar");
-    toast.success("Version restaurada");
+    toast.success("Versión restaurada");
     setVerHistorial(false);
     void cargar();
   }
@@ -361,7 +361,7 @@ export function CerebroEditor() {
           <div className="flex-1">
             <h2 className="font-semibold">2. Tu negocio</h2>
             <p className="text-sm text-muted-foreground">
-              Que vendes, precios, enlaces, horarios y las preguntas que mas te hacen. La IA lo usa para responder
+              Qué vendes, precios, enlaces, horarios y las preguntas que más te hacen. La IA lo usa para responder
               con datos reales.
             </p>
           </div>
@@ -410,7 +410,7 @@ export function CerebroEditor() {
             ) : (
               <Upload className="h-5 w-5 text-muted-foreground" />
             )}
-            <span className="text-sm font-medium">{subiendo ? "Leyendo..." : "Toca para subir o arrastra aqui"}</span>
+            <span className="text-sm font-medium">{subiendo ? "Leyendo..." : "Toca para subir o arrastra aquí"}</span>
             <span className="text-xs text-muted-foreground">PDF, Word (.docx), .txt, .md o .csv · hasta 8 MB</span>
             <input
               ref={entrada}
@@ -423,7 +423,7 @@ export function CerebroEditor() {
           </label>
         )}
         {docsNegocio.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Todavia no hay documentos.</p>
+          <p className="text-sm text-muted-foreground">Todavía no hay documentos.</p>
         ) : (
           <div className="divide-y rounded-xl border">
             {docsNegocio.map((d) => (

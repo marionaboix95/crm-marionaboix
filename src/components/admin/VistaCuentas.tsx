@@ -89,7 +89,7 @@ function Barra({ usado, limite }: { usado: number; limite: number | null }) {
 
 /**
  * Secciones del panel de administradora que salen de las cuentas: suscripciones, cobros
- * fallidos, uso de la IA, costes, canales y acompanamiento. Solo datos de gestion.
+ * fallidos, uso de la IA, costes, canales y acompanamiento. Solo datos de gestión.
  */
 export function VistaCuentas({ vista, cuentas }: { vista: VistaCuentasId; cuentas: CuentaAdmin[] }) {
   const [filtro, setFiltro] = useState("todas");

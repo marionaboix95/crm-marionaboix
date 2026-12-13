@@ -48,7 +48,7 @@ export function FormBienvenida() {
   async function crear(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (clave !== clave2) return setError("Las dos contrasenas no coinciden");
+    if (clave !== clave2) return setError("Las dos contraseñas no coinciden");
     setEnviando(true);
     const r = await fetch("/api/publico/alta", {
       method: "POST",
@@ -69,10 +69,10 @@ export function FormBienvenida() {
       <div className="space-y-3 text-center">
         <h1 className="text-2xl font-semibold font-heading">No encontramos tu pago</h1>
         <p className="text-sm text-muted-foreground">
-          Si acabas de pagar, espera un minuto y recarga esta pagina. Si ya tienes cuenta, inicia sesion.
+          Si acabas de pagar, espera un minuto y recarga esta página. Si ya tienes cuenta, inicia sesión.
         </p>
         <Button nativeButton={false} render={<Link href="/login" />} className="w-full">
-          Ir a iniciar sesion
+          Ir a iniciar sesión
         </Button>
       </div>
     );
@@ -83,7 +83,7 @@ export function FormBienvenida() {
         <h1 className="text-2xl font-semibold font-heading">Tu cuenta ya esta creada</h1>
         <p className="text-sm text-muted-foreground">Entra con {datos.email} y tu contrasena.</p>
         <Button nativeButton={false} render={<Link href="/login" />} className="w-full">
-          Iniciar sesion
+          Iniciar sesión
         </Button>
       </div>
     );
@@ -111,11 +111,11 @@ export function FormBienvenida() {
         <Input id="b-negocio" value={negocio} onChange={(e) => setNegocio(e.target.value)} required maxLength={120} autoComplete="organization" />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="b-clave">Contrasena (minimo 12 caracteres)</Label>
+        <Label htmlFor="b-clave">Contraseña (mínimo 12 caracteres)</Label>
         <CampoClave id="b-clave" value={clave} onChange={(e) => setClave(e.target.value)} minLength={12} required autoComplete="new-password" />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="b-clave2">Repite la contrasena</Label>
+        <Label htmlFor="b-clave2">Repite la contraseña</Label>
         <CampoClave id="b-clave2" value={clave2} onChange={(e) => setClave2(e.target.value)} minLength={12} required autoComplete="new-password" />
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}

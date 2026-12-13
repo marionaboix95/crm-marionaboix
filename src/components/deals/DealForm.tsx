@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
 const dealSchema = z.object({
-  title: z.string().min(1, "El titulo es requerido"),
+  title: z.string().min(1, "El título es requerido"),
   value: z.string(),
   contactId: z.string().min(1, "El contacto es requerido"),
   stageId: z.string(),
@@ -105,7 +105,7 @@ export function DealForm({ open, onClose }: DealFormProps) {
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="deal-title">Titulo *</Label>
+            <Label htmlFor="deal-title">Título *</Label>
             <Input id="deal-title" {...register("title")} placeholder="Ej: Servicio Premium - Empresa X" />
             {errors.title && (
               <p className="text-xs text-destructive">{errors.title.message}</p>

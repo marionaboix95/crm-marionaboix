@@ -122,7 +122,7 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
           disabled={isPending}
         >
           {isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-          {isSignup ? "Crear cuenta" : "Iniciar sesion"}
+          {isSignup ? "Crear cuenta" : "Iniciar sesión"}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">
@@ -133,7 +133,7 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
                 href="/login"
                 className="font-medium text-foreground hover:text-primary"
               >
-                Inicia sesion
+                Inicia sesión
               </Link>
             </>
           ) : (

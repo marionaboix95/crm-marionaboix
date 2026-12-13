@@ -24,7 +24,7 @@ export function FormCambiarClave({ email, caducada }: { email: string; caducada:
         </p>
         <form action={signOut}>
           <Button type="submit" variant="outline" className="w-full cursor-pointer">
-            Cerrar sesion
+            Cerrar sesión
           </Button>
         </form>
       </div>
@@ -35,7 +35,7 @@ export function FormCambiarClave({ email, caducada }: { email: string; caducada:
     e.preventDefault();
     setError(null);
     if (clave.length < MINIMO) return setError(`Necesita al menos ${MINIMO} caracteres.`);
-    if (clave !== repetida) return setError("Las dos contrasenas no coinciden.");
+    if (clave !== repetida) return setError("Las dos contraseñas no coinciden.");
     setGuardando(true);
     const r = await fetch("/api/auth/nueva-clave", {
       method: "POST",
@@ -54,16 +54,16 @@ export function FormCambiarClave({ email, caducada }: { email: string; caducada:
   return (
     <form onSubmit={guardar} className="space-y-4">
       <div className="space-y-1.5">
-        <h1 className="text-xl font-semibold tracking-tight">Crea tu contrasena</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Crea tu contraseña</h1>
         <p className="text-sm text-muted-foreground">
           Es tu primer acceso. Elige una contrasena tuya (minimo {MINIMO} caracteres) para {email}.
-          Tu gestor de contrasenas o Face ID te la puede guardar.
+          Tu gestor de contraseñas o Face ID te la puede guardar.
         </p>
       </div>
       {/* El correo oculto ayuda al gestor de contrasenas a guardarla con el usuario correcto. */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
       <div className="space-y-1.5">
-        <Label htmlFor="cc-1">Contrasena nueva</Label>
+        <Label htmlFor="cc-1">Contraseña nueva</Label>
         <CampoClave
           id="cc-1"
           autoComplete="new-password"

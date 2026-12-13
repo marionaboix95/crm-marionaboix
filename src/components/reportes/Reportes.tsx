@@ -237,7 +237,7 @@ export function Reportes({ reporte }: { reporte: Reporte }) {
             {reporte.embudo.length === 0 ? (
               <Vacio texto="No hay pipeline configurado." />
             ) : reporte.embudo.every((e) => e.cantidad === 0) ? (
-              <Vacio texto="Todavia no hay operaciones en el pipeline." />
+              <Vacio texto="Todavía no hay operaciones en el pipeline." />
             ) : (
               <ResponsiveContainer width="100%" height={Math.max(200, reporte.embudo.length * 36)}>
                 <BarChart data={reporte.embudo} layout="vertical" margin={{ top: 0, right: 120, bottom: 0, left: 8 }} barSize={18}>

@@ -42,7 +42,7 @@ export function ClaveTemporalDialog({
     const body = await r.json().catch(() => ({}));
     setGuardando(false);
     if (!r.ok) return toast.error(body.error ?? "No se pudo cambiar");
-    toast.success("Contrasena temporal puesta. Pasasela al usuario: caduca en 7 dias.");
+    toast.success("Contraseña temporal puesta. Pásasela al usuario: caduca en 7 días.");
     setClave("");
     onHecho();
     onCerrar();
@@ -53,13 +53,13 @@ export function ClaveTemporalDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={guardar} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Nueva contrasena temporal</DialogTitle>
+            <DialogTitle>Nueva contraseña temporal</DialogTitle>
             <DialogDescription>
               Para {usuario?.email}. Al entrar tendra que cambiarla.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="ct-clave">Contrasena temporal (minimo 12)</Label>
+            <Label htmlFor="ct-clave">Contraseña temporal (mínimo 12)</Label>
             <div className="flex gap-2">
               <div className="flex-1">
                 <CampoClave
@@ -78,7 +78,7 @@ export function ClaveTemporalDialog({
           </div>
           <DialogFooter>
             <Button type="submit" disabled={guardando} className="cursor-pointer">
-              {guardando ? "Guardando..." : "Poner contrasena"}
+              {guardando ? "Guardando..." : "Poner contraseña"}
             </Button>
           </DialogFooter>
         </form>

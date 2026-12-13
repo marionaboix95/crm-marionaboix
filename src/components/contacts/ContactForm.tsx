@@ -30,7 +30,7 @@ import type { ValoresCampos } from "@/lib/config/campos";
 
 const contactSchema = z.object({
   name: z.string().min(1, "El nombre es requerido"),
-  email: z.string().email("Email invalido").or(z.literal("")),
+  email: z.string().email("Email inválido").or(z.literal("")),
   phone: z.string(),
   company: z.string(),
   source: z.string(),

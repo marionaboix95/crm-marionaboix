@@ -64,7 +64,7 @@ export function EstadoStripe() {
         {paso(e.clave, "Clave de Stripe pegada en Vercel (STRIPE_SECRET_KEY)")}
         {paso(e.precios > 0, "Planes y precios creados en Stripe")}
         {paso(e.webhook, "Aviso de pagos conectado (STRIPE_WEBHOOK_SECRET)")}
-        {paso(e.impuestos, "Impuestos automaticos (opcional, STRIPE_TAX=true)")}
+        {paso(e.impuestos, "Impuestos automáticos (opcional, STRIPE_TAX=true)")}
       </ul>
       {e.clave && (
         <div className="flex flex-wrap gap-2">

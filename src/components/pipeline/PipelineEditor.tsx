@@ -474,7 +474,7 @@ function SortableStageRow({
       <Input
         key={stage.id + "-i-" + (stage.instruccion ?? "")}
         defaultValue={stage.instruccion ?? ""}
-        placeholder="Cuando pasa un contacto aqui (lo lee la IA)"
+        placeholder="Cuando pasa un contacto aquí (lo lee la IA)"
         onBlur={(e) => onInstruccion(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();

@@ -186,7 +186,7 @@ export function ChatPanel({
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center">
             <p className="text-sm text-muted-foreground">
-              Sin mensajes todavia.
+              Sin mensajes todavía.
             </p>
             <p className="text-xs text-muted-foreground/70 mt-1">
               Escribi abajo y presiona Enter para enviar el primero.

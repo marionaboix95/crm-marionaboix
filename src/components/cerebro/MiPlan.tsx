@@ -299,7 +299,7 @@ export function MiPlan() {
                           : "Contratar"}
                     </Button>
                   ) : (
-                    <p className="text-xs text-muted-foreground">Muy pronto podras contratarlo desde aqui.</p>
+                    <p className="text-xs text-muted-foreground">Muy pronto podrás contratarlo desde aquí.</p>
                   )}
                 </div>
               );
@@ -307,7 +307,7 @@ export function MiPlan() {
           </div>
           <p className="text-xs text-muted-foreground">
             {datos.diasPrueba > 0 && `Pones la tarjeta hoy y no se cobra nada hasta que acaban los ${datos.diasPrueba} días gratis; después se renueva sola. `}
-            Precios para profesionales y empresas, sin IVA: al pagar se pide tu NIF o numero de IVA. Tu tarjeta, tus facturas y la
+            Precios para profesionales y empresas, sin IVA: al pagar se pide tu NIF o número de IVA. Tu tarjeta, tus facturas y la
             baja están en{" "}
             <Link href="/settings/facturacion" className="underline underline-offset-2">
               Configuración › Plan y facturación

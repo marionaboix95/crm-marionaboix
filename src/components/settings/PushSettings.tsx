@@ -70,7 +70,7 @@ export function PushSettings() {
         <div>
           <p className="text-sm font-medium">Este navegador no soporta notificaciones push</p>
           <p className="text-xs text-muted-foreground">
-            Prueba con Chrome, Edge o Firefox, o instala el CRM en el telefono.
+            Prueba con Chrome, Edge o Firefox, o instala el CRM en el teléfono.
           </p>
         </div>
       </div>
@@ -133,7 +133,7 @@ export function PushSettings() {
           onClick={onTest}
           className="cursor-pointer text-xs"
         >
-          Enviar notificacion de prueba
+          Enviar notificación de prueba
         </Button>
       )}
     </div>

@@ -84,7 +84,7 @@ export function FlowEditor({ catalog, initial, isAdmin }: Props) {
       return;
     }
     if (draft.actions.length === 0) {
-      toast.error("Agrega al menos una accion");
+      toast.error("Agrega al menos una acción");
       return;
     }
     setSaving(true);
@@ -287,7 +287,7 @@ function AddButton({ catalog, onPick }: { catalog: Catalog; onPick: (type: strin
           <button
             type="button"
             className="h-8 w-8 rounded-full border border-border bg-card shadow-sm flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary hover:shadow-md cursor-pointer transition-all"
-            aria-label="Agregar accion"
+            aria-label="Agregar acción"
           />
         }
       >
@@ -295,7 +295,7 @@ function AddButton({ catalog, onPick }: { catalog: Catalog; onPick: (type: strin
       </DropdownMenuTrigger>
       <DropdownMenuContent align="center" className="w-72 p-1.5">
         <p className="px-2 py-1.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground font-semibold">
-          Agregar accion
+          Agregar acción
         </p>
         {catalog.actions.map((a) => {
           const style = ACTION_STYLE[a.key] ?? ACTION_STYLE.push;

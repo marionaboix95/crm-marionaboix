@@ -40,7 +40,7 @@ const ROLE_ITEMS = [
 
 const ACCESO_ITEMS = [
   { value: "invitacion", label: "Invitacion por correo" },
-  { value: "clave", label: "Contrasena temporal" },
+  { value: "clave", label: "Contraseña temporal" },
 ];
 
 type ModoAcceso = "invitacion" | "clave";
@@ -238,7 +238,7 @@ function CampoClaveTemporal({
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor="tm-pass">Contrasena temporal</Label>
+      <Label htmlFor="tm-pass">Contraseña temporal</Label>
       <Input
         id="tm-pass"
         type="text"
@@ -248,7 +248,7 @@ function CampoClaveTemporal({
         autoComplete="off"
       />
       <p className="text-xs text-muted-foreground">
-        Dejala vacia si la persona va a entrar con Google u otro proveedor.
+        Déjala vacía si la persona va a entrar con Google u otro proveedor.
       </p>
     </div>
   );
@@ -295,8 +295,8 @@ function AddMemberDialog({
       } else {
         toast.success(
           body.reusedAuthUser
-            ? "Agregado. Ya tenia usuario: entra con su contrasena de siempre."
-            : "Agregado. Pasale el email y la contrasena temporal."
+            ? "Agregado. Ya tenía usuario: entra con su contraseña de siempre."
+            : "Agregado. Pásale el email y la contraseña temporal."
         );
       }
       setName("");
@@ -318,8 +318,8 @@ function AddMemberDialog({
           <DialogTitle>Agregar al equipo</DialogTitle>
           <DialogDescription>
             {invitar
-              ? "Le llega un correo con un enlace para elegir su contrasena. Entra con eso, no hace falta que le pases nada."
-              : "La cuenta queda lista al instante y no se envia ningun correo: pasale vos la contrasena temporal, o dejala vacia si va a entrar con un proveedor externo."}
+              ? "Le llega un correo con un enlace para elegir su contraseña. Entra con eso, no hace falta que le pases nada."
+              : "La cuenta queda lista al instante y no se envía ningún correo: pásale tú la contraseña temporal, o dejala vacía si va a entrar con un proveedor externo."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -374,12 +374,12 @@ function AddMemberDialog({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="invitacion">Invitacion por correo</SelectItem>
-                    <SelectItem value="clave">Contrasena temporal</SelectItem>
+                    <SelectItem value="clave">Contraseña temporal</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
                   {invitar
-                    ? "Le llega el enlace a ese email y elige su propia contrasena."
+                    ? "Le llega el enlace a ese email y elige su propia contraseña."
                     : "Se la pasas vos por donde quieras."}
                 </p>
               </div>
@@ -394,8 +394,8 @@ function AddMemberDialog({
 
           {!invitar && (
             <p className="text-xs text-muted-foreground">
-              Se crea el usuario con esa contrasena. Si el email ya tenia cuenta, se
-              reutiliza y la contrasena se ignora.
+              Se crea el usuario con esa contraseña. Si el email ya tenía cuenta, se
+              reutiliza y la contraseña se ignora.
             </p>
           )}
           <div className="flex justify-end gap-2 pt-1">

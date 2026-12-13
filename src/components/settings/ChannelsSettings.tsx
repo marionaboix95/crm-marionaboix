@@ -45,7 +45,7 @@ export function ChannelsSettings() {
   const [connecting, setConnecting] = useState<Channel | null>(null);
   const [importing, setImporting] = useState(false);
   // Como conectar WhatsApp. Coexistencia por defecto: es lo que quiere un negocio que
-  // ya atiende desde el celular. Ver la nota en la UI mas abajo.
+  // ya atiende desde el móvil. Ver la nota en la UI mas abajo.
   const [waMode, setWaMode] = useState<"business_app" | "api">("business_app");
   const popupRef = useRef<Window | null>(null);
 
@@ -125,7 +125,7 @@ export function ChannelsSettings() {
     if (
       !confirm(
         "Importar el historial que Zernio ya tiene replicado (hasta 500 conversaciones por cuenta)?\n\n" +
-          "El agente NO se dispara: no se le va a contestar a ningun cliente viejo."
+          "El agente NO se dispara: no se le va a contestar a ningún cliente viejo."
       )
     ) {
       return;
@@ -341,16 +341,16 @@ export function ChannelsSettings() {
                       <p className="text-[11px] text-muted-foreground">
                         {waMode === "business_app" ? (
                           <>
-                            El numero sigue funcionando en la app WhatsApp Business del
-                            celular, y lo que se conteste desde ahi tambien queda
+                            El número sigue funcionando en la app WhatsApp Business del
+                            móvil, y lo que se conteste desde ahí también queda
                             registrado en el CRM. Es lo que corresponde si el negocio ya
-                            atiende por ese numero.
+                            atiende por ese número.
                           </>
                         ) : (
                           <>
-                            El numero pasa a vivir solo en Cloud API y deja de funcionar
-                            en el celular. Solo elegi esto si el numero ya estaba en Cloud
-                            API. Un numero que esta en la app WhatsApp Business aparece
+                            El número pasa a vivir solo en Cloud API y deja de funcionar
+                            en el móvil. Solo elige esto si el número ya estaba en Cloud
+                            API. Un número que está en la app WhatsApp Business aparece
                             como <em>no cumple los requisitos</em> en este modo.
                           </>
                         )}

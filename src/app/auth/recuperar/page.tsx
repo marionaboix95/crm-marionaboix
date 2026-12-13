@@ -18,8 +18,8 @@ export default function RecuperarPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {activo
-            ? "Te mandamos un enlace para elegir una contrasena nueva"
-            : "Esta instancia no manda correos todavia"}
+            ? "Te mandamos un enlace para elegir una contraseña nueva"
+            : "Esta instancia no manda correos todavía"}
         </p>
       </div>
 
@@ -29,10 +29,10 @@ export default function RecuperarPage() {
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             El acceso lo reparte un administrador desde Ajustes, Equipo: pedile que te
-            genere una contrasena nueva y te la pase.
+            genere una contraseña nueva y te la pase.
           </p>
           <Button render={<Link href="/login" />} variant="outline" className="w-full h-10">
-            Volver al inicio de sesion
+            Volver al inicio de sesión
           </Button>
         </div>
       )}

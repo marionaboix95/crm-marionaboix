@@ -169,7 +169,7 @@ export default function SettingsPage() {
                 <p className="pl-4">-d &apos;{`{"name":"Juan","email":"j@test.com","phone":"555-1234"}`}&apos;</p>
               </div>
               <p className="text-xs text-muted-foreground">
-                Soporta campos en espanol e ingles: name/nombre, email/correo, phone/telefono, company/empresa, notes/notas.
+                Soporta campos en español e inglés: name/nombre, email/correo, phone/teléfono, company/empresa, notes/notas.
                 Si <code className="bg-muted px-1 rounded">LEADS_WEBHOOK_SECRET</code> esta definido, hay que mandarlo en el header{" "}
                 <code className="bg-muted px-1 rounded">x-webhook-secret</code>.
               </p>
@@ -190,7 +190,7 @@ export default function SettingsPage() {
             <Separator />
             <NotificationToggle />
             <p className="text-xs text-muted-foreground">
-              Lo de arriba son avisos push: llegan al telefono aunque el CRM este cerrado.
+              Lo de arriba son avisos push: llegan al teléfono aunque el CRM esté cerrado.
               Lo de abajo son las alertas de seguimientos vencidos, que solo funcionan con
               el CRM abierto.
             </p>

@@ -77,7 +77,7 @@ export function UserMenu() {
   if (!user && !cargando) {
     return (
       <div className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-xs text-sidebar-foreground/50">
-        Sesion no disponible
+        Sesión no disponible
       </div>
     );
   }
@@ -176,7 +176,7 @@ export function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings/facturacion" />}>
           <CreditCard className="h-4 w-4" />
-          Plan y facturacion
+          Plan y facturación
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings" />}>
           <Settings className="h-4 w-4" />
@@ -196,7 +196,7 @@ export function UserMenu() {
               className="text-destructive focus:text-destructive"
             >
               <LogOut className="h-4 w-4" />
-              Cerrar sesion
+              Cerrar sesión
             </DropdownMenuItem>
           </>
         )}
