@@ -48,8 +48,8 @@ export function DosPasos({ administradora, obligatorio }: { administradora: bool
     }
     const { data: nuevo, error } = await supabase.auth.mfa.enroll({
       factorType: "totp",
-      friendlyName: `GoodWood ${new Date().toISOString().slice(0, 16)}`,
-      issuer: "GoodWood",
+      friendlyName: `Settervia ${new Date().toISOString().slice(0, 16)}`,
+      issuer: "Settervia",
     });
     setTrabajando(false);
     if (error || !nuevo) return toast.error(error?.message ?? "No se pudo empezar");

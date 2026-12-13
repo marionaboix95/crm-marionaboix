@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
     .returning({ id: contacts.id });
   await db.insert(activities).values({
     type: "note",
-    description: `Solicitud desde la web de GoodWood${interes ? ` (${interes})` : ""}`,
+    description: `Solicitud desde la web de Settervia${interes ? ` (${interes})` : ""}`,
     contactId: c.id,
     tenantId,
     createdAt: ahora,

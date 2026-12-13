@@ -143,7 +143,7 @@ export function MiPlan() {
         {f.cortesia && (
           <p className="flex items-center gap-1.5 text-sm text-emerald-700">
             <Gift className="h-4 w-4" />
-            Este plan te lo regala GoodWood{datos.notaCortesia ? `: ${datos.notaCortesia}` : "."}
+            Este plan te lo regala Settervia{datos.notaCortesia ? `: ${datos.notaCortesia}` : "."}
           </p>
         )}
         {datos.motivoBloqueo && <p className="text-sm text-red-600">{datos.motivoBloqueo}.</p>}

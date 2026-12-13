@@ -16,14 +16,16 @@ import cerebro from "./cerebro";
  */
 export default definirConfig({
   marca: {
-    nombre: "GoodWood · Setter de IA",
-    nombreCorto: "GoodWood",
-    descripcion: "CRM y setter de IA de Instagram de GoodWood MJ.",
+    nombre: "Settervia",
+    nombreCorto: "Settervia",
+    descripcion: "Tu setter de IA para Instagram y Facebook, con tu CRM de ventas.",
     logo: "/marca/logo.png",
     icono: "/marca/icono.png",
-    // Paleta GoodWood: turquesa de la puerta del logo sobre azul noche (modo claro y oscuro).
-    colorPrimario: "#0A7E9C",
-    colorSidebar: "#0F1B2D",
+    // Paleta Settervia: coral de la marca sobre azul noche (modo claro y oscuro).
+    // #D23E1A es el coral del logo (#F2542D) un punto mas oscuro, para que el texto
+    // blanco de los botones se lea bien (contraste AA).
+    colorPrimario: "#D23E1A",
+    colorSidebar: "#141C33",
   },
 
   idioma: "es",

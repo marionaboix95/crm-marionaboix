@@ -45,7 +45,7 @@ describe("estrategia base", () => {
   });
   it("no lleva datos personales de Mariona", () => {
     const todo = estrategiaBase("call_setting") + estrategiaBase("closing");
-    for (const dato of ["Mariona", "Bali", "Marta", "Social Growth", "GoodWood"]) {
+    for (const dato of ["Mariona", "Bali", "Marta", "Social Growth", "GoodWood", "Settervia"]) {
       expect(todo).not.toContain(dato);
     }
   });

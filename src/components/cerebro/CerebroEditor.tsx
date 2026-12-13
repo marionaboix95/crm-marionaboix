@@ -232,7 +232,7 @@ export function CerebroEditor() {
             A que llamada lleva cada conversacion.{" "}
             {datos.esOriginal
               ? "En tu cuenta lo marcan tus propias instrucciones."
-              : "Tu IA usa la estrategia de setting GoodWood de base; lo que escribas abajo la completa."}
+              : "Tu IA usa la estrategia de setting de Settervia de base; lo que escribas abajo la completa."}
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

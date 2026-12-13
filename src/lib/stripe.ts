@@ -62,7 +62,7 @@ export function articulos(): Articulo[] {
       plan: p.id,
       tipo: "mensual" as const,
       importeCentimos: Math.round(p.precio * 100),
-      nombre: `GoodWood ${p.nombre}`,
+      nombre: `Settervia ${p.nombre}`,
       descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes`,
     })),
     // Pago anual: 2 meses gratis (config/planes.ts › MESES_PAGADOS_ANUAL).
@@ -77,14 +77,14 @@ export function articulos(): Articulo[] {
       plan: "acompanamiento",
       tipo: "mensual",
       importeCentimos: Math.round(ACOMPANAMIENTO.mensual * 100),
-      nombre: `GoodWood · ${ACOMPANAMIENTO.nombre}`,
+      nombre: `Settervia · ${ACOMPANAMIENTO.nombre}`,
       descripcion: "Cuota mensual del acompanamiento",
     },
     {
       plan: "acompanamiento",
       tipo: "alta",
       importeCentimos: Math.round(ACOMPANAMIENTO.alta * 100),
-      nombre: "GoodWood · Puesta en marcha del acompanamiento",
+      nombre: "Settervia · Puesta en marcha del acompanamiento",
       descripcion: "Pago unico: llamada de arranque y montaje del cerebro",
     },
   ];

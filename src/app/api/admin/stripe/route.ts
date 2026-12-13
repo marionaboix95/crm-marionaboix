@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       const w = await stripe().webhookEndpoints.create({
         url,
         enabled_events: EVENTOS_STRIPE,
-        description: "CRM GoodWood (cobros)",
+        description: "CRM Settervia (cobros)",
       });
       return NextResponse.json({ ok: true, secreto: w.secret });
     }

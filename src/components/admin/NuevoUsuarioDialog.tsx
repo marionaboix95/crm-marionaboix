@@ -79,7 +79,7 @@ export function NuevoUsuarioDialog({ abierto, correoActivo, onCerrar, onCreado, 
   }
 
   const textoParaEnviar = creado
-    ? `Hola! Ya tienes acceso a GoodWood${administradora ? " como administradora" : ""}.\n\nEntra en ${typeof window !== "undefined" ? window.location.origin : ""}/login\nCorreo: ${creado.email}\nContrasena temporal: ${creado.clave}\n\nAl entrar te pedira crear tu propia contrasena. La temporal caduca en 7 dias.${administradora ? `\n\nEl panel de administradora esta en ${typeof window !== "undefined" ? window.location.origin : ""}/admin` : ""}`
+    ? `Hola! Ya tienes acceso a Settervia${administradora ? " como administradora" : ""}.\n\nEntra en ${typeof window !== "undefined" ? window.location.origin : ""}/login\nCorreo: ${creado.email}\nContrasena temporal: ${creado.clave}\n\nAl entrar te pedira crear tu propia contrasena. La temporal caduca en 7 dias.${administradora ? `\n\nEl panel de administradora esta en ${typeof window !== "undefined" ? window.location.origin : ""}/admin` : ""}`
     : "";
 
   return (

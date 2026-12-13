@@ -1,5 +1,5 @@
 /**
- * Catalogo de GoodWood (zona del cliente: se cambia aqui y en ningun otro sitio).
+ * Catalogo de Settervia (zona del cliente: se cambia aqui y en ningun otro sitio).
  *
  * Decision de Mariona (13 dic 2026):
  *   - Los PLANES son para que cada cliente lo configure y lo use por su cuenta. Cambian las
@@ -55,7 +55,7 @@ export function precioAnual(p: { precio: number }): number {
 export const INCLUIDO_EN_PLANES = [
   "Setter de IA en Instagram y Facebook, contestando 24/7",
   "Seguimientos automaticos si el lead deja de contestar",
-  "Estrategia de setting GoodWood de base",
+  "Estrategia de setting Settervia de base",
   "Cerebro con tus instrucciones y documentos",
   "CRM con pipeline, contactos y conversaciones",
   "Tu equipo dentro de la cuenta",

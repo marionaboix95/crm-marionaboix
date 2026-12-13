@@ -68,54 +68,54 @@
   --font-heading: 'DM Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Surfaces (paleta GoodWood: turquesa de la puerta del logo, tinta azul noche, toque dorado) */
+  /* Surfaces (paleta Settervia: coral de la marca, tinta azul noche, toque amarillo) */
   --background: #F4F6F9;
-  --foreground: #0F1B2D;
+  --foreground: #141C33;
   --card: #FFFFFF;
-  --card-foreground: #0F1B2D;
+  --card-foreground: #141C33;
   --popover: #FFFFFF;
-  --popover-foreground: #0F1B2D;
+  --popover-foreground: #141C33;
 
-  --primary: #0A7E9C;
+  --primary: #D23E1A;
   --primary-foreground: #FFFFFF;
 
   --secondary: #EEF2F6;
-  --secondary-foreground: #0F1B2D;
+  --secondary-foreground: #141C33;
 
   --muted: #EAEFF4;
   --muted-foreground: #536175;
 
-  --accent: #E3F4F8;
-  --accent-foreground: #0A4F61;
+  --accent: #FFEDE6;
+  --accent-foreground: #8F2A0C;
 
   --destructive: #DC2626;
   --destructive-foreground: #FFFFFF;
 
   --border: #DCE3EA;
   --input: #DCE3EA;
-  --ring: #0A7E9C;
+  --ring: #D23E1A;
 
-  --chart-1: #0A7E9C;
-  --chart-2: #0F1B2D;
-  --chart-3: #4CC3DD;
+  --chart-1: #D23E1A;
+  --chart-2: #141C33;
+  --chart-3: #F58A6B;
   --chart-4: #1F9B73;
-  --chart-5: #D9A62E;
+  --chart-5: #FFC857;
 
   --radius: 0.75rem;
 
   /* Sidebar azul noche */
-  --sidebar: #0F1B2D;
+  --sidebar: #141C33;
   --sidebar-foreground: #E6EDF5;
   --sidebar-foreground-muted: rgba(230, 237, 245, 0.55);
-  --sidebar-primary: #4CC3DD;
+  --sidebar-primary: #F58A6B;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: rgba(76, 195, 221, 0.14);
-  --sidebar-accent-foreground: #E3F4F8;
+  --sidebar-accent: rgba(242, 84, 45, 0.16);
+  --sidebar-accent-foreground: #FFE4DA;
   --sidebar-border: rgba(255, 255, 255, 0.06);
-  --sidebar-ring: #4CC3DD;
+  --sidebar-ring: #F58A6B;
 
-  /* Dorado de la marca, para destacar (plan recomendado, logros) */
-  --dorado: #D9A62E;
+  /* Amarillo de la marca, para destacar (plan recomendado, logros) */
+  --dorado: #F5B83D;
 
   --success: #1F9B73;
   --success-foreground: #FFFFFF;
@@ -132,29 +132,29 @@
 /* Modo oscuro (se activa con la clase .dark en <html>; lo elige cada persona) */
 .dark {
   color-scheme: dark;
-  --background: #0B1220;
+  --background: #0C1222;
   --foreground: #E6EDF5;
   --card: #121B2C;
   --card-foreground: #E6EDF5;
   --popover: #141E31;
   --popover-foreground: #E6EDF5;
-  --primary: #3FB8D4;
-  --primary-foreground: #04212A;
+  --primary: #F2542D;
+  --primary-foreground: #FFFFFF;
   --secondary: #1A2437;
   --secondary-foreground: #E6EDF5;
   --muted: #172133;
   --muted-foreground: #95A3B8;
-  --accent: #11303A;
-  --accent-foreground: #BDEAF4;
+  --accent: #3A1D19;
+  --accent-foreground: #FFC9B8;
   --destructive: #EF4444;
   --border: #243049;
   --input: #2A3752;
-  --ring: #3FB8D4;
-  --chart-1: #3FB8D4;
+  --ring: #F58A6B;
+  --chart-1: #F2542D;
   --chart-2: #E6EDF5;
-  --sidebar: #080E19;
+  --sidebar: #0A0F1E;
   --sidebar-border: rgba(255, 255, 255, 0.07);
-  --dorado: #E8BE55;
+  --dorado: #FFC857;
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);

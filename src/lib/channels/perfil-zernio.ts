@@ -43,8 +43,8 @@ export async function asegurarPerfilZernio(
     // Mismo tenant = misma clave: un reintento no crea un segundo perfil.
     headers: { "Idempotency-Key": `perfil-${tenantId}` },
     body: {
-      name: `GoodWood · ${cuenta.nombre}`.slice(0, 255),
-      description: "Cuenta del CRM GoodWood",
+      name: `Settervia · ${cuenta.nombre}`.slice(0, 255),
+      description: "Cuenta del CRM Settervia",
       externalId: tenantId,
     },
   });
