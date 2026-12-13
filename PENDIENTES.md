@@ -28,14 +28,32 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - [ ] Correos de invitacion y de contrasena temporal enviados desde la app.
 - [ ] Poner la app en app.<dominio> en vez de marionaboix.vercel.app.
 
-## Cobros (Stripe)
-- [ ] (Mariona) Decidir precios finales y si hay prueba gratis (ver analisis de mercado en la spec).
-- [ ] (Mariona) Cuenta de Stripe (o usar la que ya tiene) y decidir con que sociedad factura.
-- [ ] Claude: Stripe Billing con Checkout y portal de cliente; webhooks que actualizan el plan;
-      reintentos automaticos; aviso en la app si falla el cobro; a los 3 dias se para la IA;
-      al pagar se reactiva sola. Columna "estado de pago" en el panel de administradora.
+## Cobros (Stripe) — lo que falta para cobrar (la parte de la app ya esta hecha)
+- [ ] (Mariona) Decidir precios finales de las 6 opciones (Basico/Pro/Premium x Por tu cuenta / Con
+      acompanamiento) y si se mantiene la prueba de 7 dias. Se cambian en config/planes.ts.
+- [ ] (Mariona) Cuenta de Stripe a nombre de la sociedad que factura (MAKTUB STAR LLC u otra), verificada.
+- [ ] (Mariona) Pegar en Vercel STRIPE_SECRET_KEY (primero la de prueba sk_test_ para ensayar) y volver a desplegar.
+- [ ] Panel de administradora > "Sincronizar precios" y "Crear aviso de pagos" (lo hace Claude).
+- [ ] (Mariona) Pegar en Vercel STRIPE_WEBHOOK_SECRET (el codigo que sale una sola vez al crear el aviso).
+- [ ] (Mariona, en Stripe) Activar Smart Retries, correos de pago fallido y tarjeta a punto de caducar,
+      y el portal de cliente (permitir cambiar de plan, cancelar y descargar facturas).
+- [ ] Prueba completa en modo prueba con tarjeta 4242 4242 4242 4242 (alta, fallo, reactivacion) y luego claves reales.
+- [ ] (Mariona + gestor) IVA: con clientes particulares de la UE hay que cobrar IVA (OSS no-UE); con empresas con
+      NIF-IVA valido, inversion del sujeto pasivo. Decidir y, si toca, poner STRIPE_TAX=true.
+- [ ] Opcional: recargas de respuestas extra cuando se agota el plan.
 - [ ] Plan de Vercel Pro (~20 $/mes) antes de cobrar a nadie (Hobby no permite uso comercial).
 - [ ] Supabase Pro (~25 $/mes) cuando haya clientes (copias de seguridad diarias).
+- Accesos gratis: Mariona dice "fulano entra con plan X (gratis o no)" y se pone en Panel de administradora >
+  Cambiar plan (opcion "Gratis (regalado)"). Una cuenta regalada nunca se bloquea por pagos.
+
+## Web de venta del SaaS (tarea nueva, 13 dic 2026)
+- [ ] Analizar a fondo la competencia (SetSmart, Setter AI, ManyChat, CloseBot, DM Champ, SetterFlo...) para
+      superar su web: precios claros, pruebas, preguntas frecuentes, comparativas.
+- [ ] Crear la web de GoodWood con los planes, que transmita confianza (casos reales, sin inventar nada),
+      boton de prueba que lleve al alta con Stripe.
+- [ ] SEO desde el dia 1 (Search Console, sitemap, articulos de "setter con IA para Instagram"...).
+- [ ] Meterla en el "Panel SEO de mis webs" junto a marionaboix.com, socialseogrowth.com y franquiciadosonline.com.
+- [ ] Necesita: dominio GoodWood decidido y precios finales.
 
 ## Producto
 - [ ] Aperturas a seguidores nuevos (tarea de Chrome) con aviso y modo conservador por defecto
@@ -54,3 +72,5 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - Cerebro por cuenta (objetivo call setting/closing, instrucciones, negocio, documentos, historial).
 - Planes Basico/Pro/Premium con limite de respuestas y uso/coste en el panel.
 - Revision diaria de seguridad (04:37 Madrid).
+- Cobros con Stripe listos a falta de las claves: alta con prueba de 7 dias, portal de pago, aviso si falla el
+  cobro, IA pausada a los 3 dias, reactivacion sola, estado de pago e ingresos en el panel, planes regalados.
