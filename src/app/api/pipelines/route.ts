@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { pipelines, pipelineStages } from "@/db/schema";
 import { and, asc, eq } from "drizzle-orm";
+import { puedeCrear } from "@/lib/limites";
 import { requireAdmin, requireMember } from "@/lib/api-auth";
 
 const SEED_STAGES = [
@@ -52,6 +53,8 @@ export async function POST(request: NextRequest) {
   }
 
   const tenantId = auth.member.tenantId;
+  const lim = await puedeCrear(tenantId, "pipelines");
+  if (!lim.ok) return NextResponse.json({ error: lim.error, limite: true }, { status: 403 });
   const existing = await db
     .select({ order: pipelines.order })
     .from(pipelines)

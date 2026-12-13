@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { teamMembers, tenantMembers } from "@/db/schema";
 import { sql } from "drizzle-orm";
+import { puedeCrear } from "@/lib/limites";
 import { requireAdmin, requireMember } from "@/lib/api-auth";
 import { listMembers } from "@/lib/team";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -50,6 +51,16 @@ export async function POST(request: NextRequest) {
 
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return NextResponse.json({ error: "Email invalido" }, { status: 400 });
+  }
+
+  // Limite de personas del plan (quien ya esta activo en la cuenta no suma).
+  const [yaDentro] = await db.execute<{ id: string }>(
+    sql`select tm.user_id as id from tenant_members tm join auth.users u on u.id = tm.user_id
+        where tm.tenant_id = ${auth.member.tenantId}::uuid and tm.active and lower(u.email) = ${email} limit 1`
+  );
+  if (!yaDentro) {
+    const lim = await puedeCrear(auth.member.tenantId, "equipo");
+    if (!lim.ok) return NextResponse.json({ error: lim.error, limite: true }, { status: 403 });
   }
 
   // Usuario de Auth existente?

@@ -15,7 +15,23 @@ interface PlanCatalogo {
   precio: number;
   descripcion: string;
   destacado?: boolean;
+  limites: Limites;
 }
+
+interface Limites {
+  equipo: number | null;
+  pipelines: number | null;
+  etapas: number | null;
+  documentos: number | null;
+}
+
+const ETIQUETAS: Array<[keyof Limites, string]> = [
+  ["equipo", "Personas en el equipo"],
+  ["pipelines", "Pipelines"],
+  ["etapas", "Etapas por pipeline"],
+  ["documentos", "Documentos en el cerebro"],
+];
+const lim = (n: number | null) => (n === null ? "Sin limite" : String(n));
 
 interface Datos {
   plan: { id: string; nombre: string };
@@ -33,6 +49,7 @@ interface Datos {
   tieneCliente: boolean;
   notaCortesia: string | null;
   puedeGestionar: boolean;
+  limitesCuenta: { limites: Limites; uso: Limites };
 }
 
 // "es" no agrupa los miles de 4 cifras por defecto (2000): se fuerza 2.000.
@@ -126,6 +143,21 @@ export function MiPlan() {
           </p>
         )}
         {datos.motivoBloqueo && <p className="text-sm text-red-600">{datos.motivoBloqueo}.</p>}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1">
+          {ETIQUETAS.map(([k, t]) => {
+            const max = datos.limitesCuenta.limites[k];
+            const usado = datos.limitesCuenta.uso[k] ?? 0;
+            const lleno = max !== null && usado >= max;
+            return (
+              <div key={k} className={cn("rounded-xl border px-3 py-2", lleno && "border-amber-500")}>
+                <p className="text-xs text-muted-foreground">{t}</p>
+                <p className="text-sm font-semibold tabular-nums">
+                  {usado} <span className="font-normal text-muted-foreground">de {lim(max)}</span>
+                </p>
+              </div>
+            );
+          })}
+        </div>
         {datos.pagosActivos && datos.tieneCliente && datos.puedeGestionar && !f.cortesia && (
           <Button
             variant="outline"
@@ -179,6 +211,14 @@ export function MiPlan() {
                   <p className="text-sm">
                     <strong>{num(p.mensajesMes)}</strong> respuestas de la IA al mes
                   </p>
+                  <ul className="space-y-1 text-sm">
+                    {ETIQUETAS.map(([k, t]) => (
+                      <li key={k} className="flex justify-between gap-2">
+                        <span className="text-muted-foreground">{t}</span>
+                        <strong className="tabular-nums">{lim(p.limites[k])}</strong>
+                      </li>
+                    ))}
+                  </ul>
                   <p className="text-sm text-muted-foreground flex-1">{p.descripcion}</p>
                   {actual ? (
                     <p className="flex items-center gap-1.5 text-sm font-medium text-primary">

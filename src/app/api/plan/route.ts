@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { requireMember } from "@/lib/api-auth";
 import { ACOMPANAMIENTO, INCLUIDO_EN_PLANES, PLANES_CATALOGO, usoDelPlan } from "@/lib/planes";
 import { stripeConfigurado } from "@/lib/stripe";
+import { resumenLimites } from "@/lib/limites";
 import { DIAS_PRUEBA } from "../../../../config/planes";
 
 export const dynamic = "force-dynamic";
@@ -16,16 +17,18 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
-  const [uso, [cuenta]] = await Promise.all([
+  const [uso, [cuenta], limites] = await Promise.all([
     usoDelPlan(auth.member.tenantId),
     db
       .select({ customer: tenants.stripeCustomerId, nota: tenants.cortesiaNota, solicitado: tenants.acompanamientoSolicitadoEn })
       .from(tenants)
       .where(eq(tenants.id, auth.member.tenantId))
       .limit(1),
+    resumenLimites(auth.member.tenantId),
   ]);
   return NextResponse.json({
     ...uso,
+    limitesCuenta: limites,
     catalogo: PLANES_CATALOGO,
     incluido: INCLUIDO_EN_PLANES,
     servicio: ACOMPANAMIENTO,

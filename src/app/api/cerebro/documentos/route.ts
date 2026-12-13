@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { puedeCrear } from "@/lib/limites";
 import { requireAdmin } from "@/lib/api-auth";
 import { extraerTexto, guardarDocumento, listarDocumentos, MAX_DOCUMENTOS } from "@/lib/cerebro";
 
@@ -16,6 +17,8 @@ export async function POST(request: NextRequest) {
   if ("response" in auth) return auth.response;
   const tenantId = auth.member.tenantId;
 
+  const lim = await puedeCrear(tenantId, "documentos");
+  if (!lim.ok) return NextResponse.json({ error: lim.error, limite: true }, { status: 403 });
   const existentes = await listarDocumentos(tenantId);
   if (existentes.length >= MAX_DOCUMENTOS) {
     return NextResponse.json(
