@@ -4,11 +4,13 @@ import {
   agentConfigs,
   channelAccounts,
   contacts,
+  messages,
   teamMembers,
   tenantMembers,
   tenants,
 } from "@/db/schema";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { costeEstimadoMes, inicioDeMes, planPorId } from "@/lib/planes";
 import { CHANNELS } from "@/lib/channels/types";
 import { sincronizarPipeline } from "@/lib/pipeline/sincronizar";
 
@@ -84,6 +86,9 @@ export interface FilaUsuarioAdmin {
     facebook: boolean;
     iaActiva: boolean;
     contactos: number;
+    mensajesIaMes: number;
+    limiteMes: number | null;
+    costeEstimadoMes: number;
   }>;
 }
 
@@ -128,6 +133,21 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
         .groupBy(contacts.tenantId)
     : [];
 
+  const usoMes = ids.length
+    ? await db
+        .select({ tenantId: messages.tenantId, n: sql<number>`count(*)::int` })
+        .from(messages)
+        .where(
+          and(
+            inArray(messages.tenantId, ids),
+            eq(messages.origin, "agent"),
+            eq(messages.direction, "out"),
+            gte(messages.createdAt, inicioDeMes())
+          )
+        )
+        .groupBy(messages.tenantId)
+    : [];
+
   return usuarios.map((u) => ({
     id: u.id,
     email: u.email,
@@ -150,6 +170,9 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
         facebook: canales.some((c) => c.tenantId === m.tenantId && c.platform === "facebook"),
         iaActiva: ia.some((c) => c.tenantId === m.tenantId),
         contactos: conteos.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
+        mensajesIaMes: usoMes.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
+        limiteMes: planPorId(m.plan).mensajesMes,
+        costeEstimadoMes: costeEstimadoMes(usoMes.find((c) => c.tenantId === m.tenantId)?.n ?? 0),
       })),
   }));
 }

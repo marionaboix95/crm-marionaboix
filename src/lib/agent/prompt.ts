@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { resolveDefaultTenantId } from "@/lib/tenants";
-import { contacts, crmSettings, deals, pipelineStages, pipelines } from "@/db/schema";
+import { cerebros, contacts, crmSettings, deals, pipelineStages, pipelines } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { camposContacto, getConfig } from "@/lib/config";
 import { resumirCampos } from "@/lib/config/campos";
@@ -63,6 +63,18 @@ export function getDefaultSystemPromptTemplate(): string {
  * placeholders. Cae al default de la instancia.
  */
 export async function getSystemPromptTemplate(tenantId: string): Promise<string> {
+  // 1. Las instrucciones del Cerebro de la cuenta (lo que escribe la propietaria).
+  try {
+    const [cerebro] = await db
+      .select({ instrucciones: cerebros.instrucciones })
+      .from(cerebros)
+      .where(eq(cerebros.tenantId, tenantId))
+      .limit(1);
+    const propias = cerebro?.instrucciones?.trim();
+    if (propias) return propias;
+  } catch (err) {
+    console.error("[prompt] error leyendo el cerebro, sigo con el resto", err);
+  }
   try {
     const [row] = await db
       .select()

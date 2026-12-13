@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { buildConnectUrl } from "@/lib/zernio/accounts";
 import { isChannel } from "@/lib/channels/types";
 import { requireAdmin } from "@/lib/api-auth";
+import { asegurarPerfilZernio } from "@/lib/channels/perfil-zernio";
+import { resolveDefaultTenantId } from "@/lib/tenants";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +19,19 @@ export async function GET(request: NextRequest) {
 
   if (!isChannel(platform)) {
     return NextResponse.json(
-      { error: "platform invalido (whatsapp | instagram | facebook)" },
+      { error: "platform invalido (instagram | facebook)" },
       { status: 400 }
     );
   }
+  // GoodWood: las cuentas de clientes conectan solo Instagram y Facebook.
+  const esOriginal = auth.member.tenantId === (await resolveDefaultTenantId());
+  if (platform === "whatsapp" && !esOriginal) {
+    return NextResponse.json({ error: "Solo se puede conectar Instagram o Facebook" }, { status: 400 });
+  }
+
+  // Cada cuenta conecta dentro de SU perfil de Zernio (lo paga la cuenta principal).
+  const perfil = await asegurarPerfilZernio(auth.member.tenantId);
+  if (!perfil.ok) return NextResponse.json({ error: perfil.error }, { status: 502 });
 
   const origin =
     process.env.APP_BASE_URL ||
@@ -32,6 +43,7 @@ export async function GET(request: NextRequest) {
   const loginMethod = params.get("loginMethod");
 
   const result = await buildConnectUrl(platform, redirectUrl, {
+    profileId: perfil.profileId ?? undefined,
     // `business_app` (coexistencia) es el default: el numero sigue vivo en el celular.
     // `api` muestra el selector de WABA de Meta y sirve para un numero que YA esta en
     // Cloud API en otro lado. Un numero que esta en la app WhatsApp Business aparece

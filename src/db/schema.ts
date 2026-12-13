@@ -256,6 +256,8 @@ export const tenants = pgTable("tenants", {
   plan: text("plan").notNull().default("sin_plan"),
   /** activa | suspendida */
   status: text("status").notNull().default("activa"),
+  /** Perfil de Zernio de la cuenta (las redes de cada cuenta viven en su perfil). */
+  zernioProfileId: text("zernio_profile_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -622,4 +624,44 @@ export const documents = pgTable("documents", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+// ============================================================
+// Cerebro por cuenta (instrucciones, negocio y documentos de la IA)
+// ============================================================
+
+export const cerebros = pgTable("cerebros", {
+  tenantId: uuid("tenant_id")
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  instrucciones: text("instrucciones").notNull().default(""),
+  negocio: text("negocio").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid("updated_by").references(() => teamMembers.id, { onDelete: "set null" }),
+});
+
+export const cerebrosHistorial = pgTable("cerebros_historial", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  instrucciones: text("instrucciones").notNull(),
+  negocio: text("negocio").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid("created_by").references(() => teamMembers.id, { onDelete: "set null" }),
+});
+
+/** Solo el TEXTO extraido del documento: el archivo no se guarda. */
+export const cerebroDocumentos = pgTable("cerebro_documentos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  nombre: text("nombre").notNull(),
+  tipo: text("tipo").notNull(),
+  caracteres: integer("caracteres").notNull(),
+  texto: text("texto").notNull(),
+  activo: boolean("activo").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid("created_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });

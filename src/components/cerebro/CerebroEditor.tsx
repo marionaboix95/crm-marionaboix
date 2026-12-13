@@ -1,0 +1,387 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import {
+  Brain,
+  CheckCircle2,
+  Circle,
+  FileText,
+  FlaskConical,
+  History,
+  Loader2,
+  MessageCircleHeart,
+  Store,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { cn } from "@/lib/utils";
+
+interface Documento {
+  id: string;
+  nombre: string;
+  caracteres: number;
+  activo: boolean;
+  createdAt: string;
+}
+
+interface Datos {
+  instrucciones: string;
+  instruccionesActuales: string;
+  negocio: string;
+  actualizado: string | null;
+  documentos: Documento[];
+  historial: Array<{ id: string; fecha: string }>;
+  puedeEditar: boolean;
+  limite: number;
+}
+
+const PLANTILLA_NEGOCIO = `Que vendo (producto o servicio):
+
+A quien ayudo (cliente ideal):
+
+Precio o rango de precios (o "no se dan precios por chat"):
+
+Como se compra / siguiente paso (llamada, formulario, enlace):
+
+Enlace para agendar:
+
+Horarios y zona horaria:
+
+Preguntas frecuentes (pregunta y respuesta):
+- 
+- 
+
+Lo que NUNCA hay que decir o prometer:
+`;
+
+const IDEAS_INSTRUCCIONES = [
+  { titulo: "Objetivo", texto: "Tu objetivo es llevar cada conversacion a agendar una llamada, sin presionar." },
+  { titulo: "Tono", texto: "Habla cercano y natural, como una persona por WhatsApp: mensajes cortos, sin parecer un robot." },
+  { titulo: "Preguntas", texto: "Haz una sola pregunta por mensaje y escucha antes de proponer nada." },
+  { titulo: "Precios", texto: "Si preguntan el precio, explica que depende de su caso y que se ve en la llamada." },
+  { titulo: "Si no sabes", texto: "Si no sabes algo, di que lo consultas con el equipo. Nunca inventes datos." },
+];
+
+function Paso({ hecho, numero, titulo }: { hecho: boolean; numero: number; titulo: string }) {
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs sm:text-sm",
+        hecho ? "border-emerald-500/30 bg-emerald-500/5" : "bg-card"
+      )}
+    >
+      {hecho ? (
+        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+      ) : (
+        <Circle className="h-4 w-4 text-muted-foreground shrink-0" />
+      )}
+      <span className="truncate">
+        <span className="font-medium">{numero}.</span> {titulo}
+      </span>
+    </div>
+  );
+}
+
+export function CerebroEditor() {
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [instrucciones, setInstrucciones] = useState("");
+  const [negocio, setNegocio] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [subiendo, setSubiendo] = useState(false);
+  const [verHistorial, setVerHistorial] = useState(false);
+  const entrada = useRef<HTMLInputElement>(null);
+
+  const cargar = useCallback(async () => {
+    const r = await fetch("/api/cerebro", { cache: "no-store" });
+    if (!r.ok) {
+      toast.error("No se pudo cargar el cerebro");
+      return;
+    }
+    const d: Datos = await r.json();
+    setDatos(d);
+    setInstrucciones(d.instrucciones || d.instruccionesActuales);
+    setNegocio(d.negocio);
+  }, []);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  const cambios =
+    datos !== null &&
+    (instrucciones !== (datos.instrucciones || datos.instruccionesActuales) || negocio !== datos.negocio);
+
+  async function guardar() {
+    setGuardando(true);
+    const r = await fetch("/api/cerebro", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instrucciones, negocio }),
+    });
+    setGuardando(false);
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return toast.error(body.error ?? "No se pudo guardar");
+    toast.success("Guardado. La IA ya responde con esto.");
+    void cargar();
+  }
+
+  async function subir(archivos: FileList | null) {
+    if (!archivos?.length) return;
+    setSubiendo(true);
+    for (const archivo of Array.from(archivos)) {
+      const form = new FormData();
+      form.append("archivo", archivo);
+      const r = await fetch("/api/cerebro/documentos", { method: "POST", body: form });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) toast.error(`${archivo.name}: ${body.error ?? "no se pudo subir"}`);
+      else toast.success(body.recortado ? `${archivo.name}: subido (era muy largo, se uso el principio)` : `${archivo.name}: listo`);
+    }
+    setSubiendo(false);
+    if (entrada.current) entrada.current.value = "";
+    void cargar();
+  }
+
+  async function cambiarDoc(doc: Documento, accion: "activar" | "borrar") {
+    const r =
+      accion === "borrar"
+        ? await fetch(`/api/cerebro/documentos/${doc.id}`, { method: "DELETE" })
+        : await fetch(`/api/cerebro/documentos/${doc.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ activo: !doc.activo }),
+          });
+    if (!r.ok) return toast.error("No se pudo cambiar el documento");
+    void cargar();
+  }
+
+  async function restaurar(id: string) {
+    const r = await fetch("/api/cerebro", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurar: id }),
+    });
+    if (!r.ok) return toast.error("No se pudo restaurar");
+    toast.success("Version restaurada");
+    setVerHistorial(false);
+    void cargar();
+  }
+
+  if (!datos) {
+    return <p className="text-sm text-muted-foreground">Cargando el cerebro...</p>;
+  }
+
+  const editable = datos.puedeEditar;
+  const docsActivos = datos.documentos.filter((d) => d.activo).length;
+
+  return (
+    <div className="space-y-6 pb-24">
+      <PageHeader
+        title="Cerebro de tu IA"
+        subtitle="Lo que tu IA sabe y como habla. Cuanto mejor lo rellenes, mejor vende."
+      />
+
+      <div className="grid grid-cols-3 gap-2">
+        <Paso numero={1} titulo="Como habla" hecho={Boolean(datos.instrucciones.trim())} />
+        <Paso numero={2} titulo="Tu negocio" hecho={Boolean(datos.negocio.trim())} />
+        <Paso numero={3} titulo="Documentos" hecho={docsActivos > 0} />
+      </div>
+
+      {!editable && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+          Solo la administradora de la cuenta puede cambiar el cerebro.
+        </p>
+      )}
+
+      {/* 1. Instrucciones */}
+      <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary shrink-0">
+            <MessageCircleHeart className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="font-semibold">1. Como habla tu IA</h2>
+            <p className="text-sm text-muted-foreground">
+              Escribele como si formaras a una persona nueva del equipo: que objetivo tiene, como habla y que
+              no puede hacer nunca.
+            </p>
+          </div>
+        </div>
+        {editable && (
+          <div className="flex flex-wrap gap-1.5">
+            {IDEAS_INSTRUCCIONES.map((idea) => (
+              <button
+                key={idea.titulo}
+                type="button"
+                onClick={() => setInstrucciones((t) => (t.trim() ? `${t.trim()}\n${idea.texto}` : idea.texto))}
+                className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted cursor-pointer"
+              >
+                + {idea.titulo}
+              </button>
+            ))}
+          </div>
+        )}
+        <Textarea
+          value={instrucciones}
+          onChange={(e) => setInstrucciones(e.target.value)}
+          readOnly={!editable}
+          rows={12}
+          maxLength={datos.limite}
+          placeholder="Ejemplo: Eres Laura, del equipo de... Tu objetivo es agendar una llamada..."
+          className="min-h-[260px] font-mono text-[13px] leading-relaxed"
+        />
+      </section>
+
+      {/* 2. Negocio */}
+      <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary shrink-0">
+            <Store className="h-4 w-4" />
+          </div>
+          <div className="flex-1">
+            <h2 className="font-semibold">2. Tu negocio</h2>
+            <p className="text-sm text-muted-foreground">
+              Que vendes, precios, enlaces, horarios y las preguntas que mas te hacen. La IA lo usa para responder
+              con datos reales.
+            </p>
+          </div>
+        </div>
+        {editable && !negocio.trim() && (
+          <Button variant="outline" size="sm" className="cursor-pointer" onClick={() => setNegocio(PLANTILLA_NEGOCIO)}>
+            Rellenar con una guia
+          </Button>
+        )}
+        <Textarea
+          value={negocio}
+          onChange={(e) => setNegocio(e.target.value)}
+          readOnly={!editable}
+          rows={10}
+          maxLength={datos.limite}
+          placeholder="Que vendes, a quien, precios, enlace para agendar, preguntas frecuentes..."
+          className="min-h-[220px] text-[13px] leading-relaxed"
+        />
+      </section>
+
+      {/* 3. Documentos */}
+      <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary shrink-0">
+            <FileText className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="font-semibold">3. Documentos</h2>
+            <p className="text-sm text-muted-foreground">
+              Sube PDFs, Word o textos: guiones, catalogos, metodo, tu historia... La IA los lee y los consulta.
+              Solo se guarda el texto.
+            </p>
+          </div>
+        </div>
+        {editable && (
+          <label
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              void subir(e.dataTransfer.files);
+            }}
+            className="flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer hover:bg-muted/50"
+          >
+            {subiendo ? (
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            ) : (
+              <Upload className="h-5 w-5 text-muted-foreground" />
+            )}
+            <span className="text-sm font-medium">{subiendo ? "Leyendo..." : "Toca para subir o arrastra aqui"}</span>
+            <span className="text-xs text-muted-foreground">PDF, Word (.docx), .txt, .md o .csv · hasta 8 MB</span>
+            <input
+              ref={entrada}
+              type="file"
+              multiple
+              accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain"
+              className="hidden"
+              onChange={(e) => void subir(e.target.files)}
+            />
+          </label>
+        )}
+        {datos.documentos.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Todavia no hay documentos.</p>
+        ) : (
+          <div className="divide-y rounded-xl border">
+            {datos.documentos.map((d) => (
+              <div key={d.id} className={cn("flex items-center gap-3 px-3 py-2.5", !d.activo && "opacity-55")}>
+                <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm truncate">{d.nombre}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {d.caracteres.toLocaleString("es")} caracteres · {d.activo ? "la IA lo usa" : "en pausa"}
+                  </p>
+                </div>
+                {editable && (
+                  <>
+                    <Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => cambiarDoc(d, "activar")}>
+                      {d.activo ? "Pausar" : "Usar"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="cursor-pointer text-destructive"
+                      onClick={() => cambiarDoc(d, "borrar")}
+                      aria-label={`Borrar ${d.nombre}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" nativeButton={false} render={<Link href="/simulador" />}>
+          <FlaskConical className="h-4 w-4 mr-1.5" />
+          Probar mi IA
+        </Button>
+        {datos.historial.length > 0 && (
+          <Button variant="ghost" className="cursor-pointer" onClick={() => setVerHistorial((v) => !v)}>
+            <History className="h-4 w-4 mr-1.5" />
+            Versiones anteriores
+          </Button>
+        )}
+      </div>
+
+      {verHistorial && (
+        <div className="rounded-xl border divide-y">
+          {datos.historial.map((h) => (
+            <div key={h.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+              <span>{new Date(h.fecha).toLocaleString("es")}</span>
+              {editable && (
+                <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => restaurar(h.id)}>
+                  Volver a esta
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {editable && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-64">
+          <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <Brain className="h-3.5 w-3.5" />
+              {cambios ? "Tienes cambios sin guardar" : "Todo guardado"}
+            </p>
+            <Button onClick={guardar} disabled={!cambios || guardando} className="cursor-pointer">
+              {guardando ? "Guardando..." : "Guardar"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

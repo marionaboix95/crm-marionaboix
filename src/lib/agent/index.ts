@@ -7,6 +7,8 @@ import { isChannel, type Channel } from "@/lib/channels/types";
 import { displayName, listMembers } from "@/lib/team";
 import { getConfig } from "@/lib/config";
 import { getAgentConfig } from "./config";
+import { usoDelPlan } from "@/lib/planes";
+import { bloqueConocimiento } from "@/lib/cerebro";
 import { renderContexto, renderSystemPrompt } from "./prompt";
 import { executeTool, getEnabledToolDefinitions, type ToolContext } from "./tools";
 import { getOpenRouterClient, getAgentModel, hasOpenRouterKey } from "./openrouter";
@@ -52,7 +54,27 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   const channel: Channel = isChannel(conversation.channel) ? conversation.channel : "whatsapp";
 
   const config = await getAgentConfig(tenantId, channel);
-  if (!config.enabled) return { ok: false, reason: `agent_disabled_for_${channel}` };
+  // En el simulador se prueba el cerebro aunque el agente del canal este apagado: ahi
+  // no sale nada a ninguna red.
+  if (!config.enabled && conversation.provider !== "simulador") {
+    return { ok: false, reason: `agent_disabled_for_${channel}` };
+  }
+
+  // Limite del plan: la IA la paga la cuenta principal. Sin mensajes restantes no se
+  // llama al modelo; la conversacion queda para que la atienda una persona.
+  const uso = await usoDelPlan(tenantId);
+  if (uso.agotado) {
+    await db
+      .update(conversations)
+      .set({
+        needsHuman: true,
+        needsHumanReason: uso.limite === 0 ? "La cuenta no tiene plan" : "Limite de mensajes del plan alcanzado",
+        needsHumanAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)));
+    return { ok: false, reason: "limite_del_plan" };
+  }
 
   const collapsed = await loadHistory(conversationId);
   if (collapsed === "empty") return { ok: false, reason: "no_history" };
@@ -62,15 +84,16 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   const tools = await getEnabledToolDefinitions(tenantId, config.enabledTools);
   const puedeAsignar = tools.some((t) => t.type === "function" && t.function.name === "asignar_asesor");
 
-  const [contexto, equipo] = await Promise.all([
+  const [contexto, equipo, conocimiento] = await Promise.all([
     renderContexto(contact.id, tenantId),
     puedeAsignar ? renderTeamBlock(tenantId, contact.ownerId) : Promise.resolve(""),
+    bloqueConocimiento(tenantId),
   ]);
 
   const llmMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: "system",
-      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + contexto + equipo,
+      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + conocimiento + contexto + equipo,
     },
     ...collapsed,
   ];

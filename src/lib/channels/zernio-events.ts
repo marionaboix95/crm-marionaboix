@@ -10,7 +10,7 @@ import {
   upsertConversation,
 } from "./ingest";
 import { isChannel, type Channel } from "./types";
-import { resolveDefaultTenantId } from "@/lib/tenants";
+import { cuentaDePerfil } from "./perfil-zernio";
 import { normalizePhone } from "@/lib/phone";
 import type {
   ZernioMessage,
@@ -88,7 +88,7 @@ async function handleAccountConnected(
   // de conexion). Si nadie la tiene, solo la adopta la cuenta original (instalaciones de
   // un solo cliente); nunca se asigna a ciegas a otra cuenta.
   const existente = await getAccountByZernioId(accountId);
-  const tenantId = existente?.tenantId ?? (await resolveDefaultTenantId());
+  const tenantId = existente?.tenantId ?? (await cuentaDePerfil(info?.profileId));
   if (!tenantId) return ignored("sin cuenta duena");
 
   await upsertZernioAccount({

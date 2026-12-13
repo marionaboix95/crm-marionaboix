@@ -1,6 +1,6 @@
 import "server-only";
 import { listAccounts as listZernioAccounts, accountIdOf } from "@/lib/zernio/accounts";
-import { resolveDefaultTenantId } from "@/lib/tenants";
+import { cuentaDePerfil } from "./perfil-zernio";
 import { listAccounts, upsertZernioAccount, type ChannelAccount } from "./accounts";
 import { isChannel } from "./types";
 
@@ -16,10 +16,8 @@ export async function syncAccountsFromZernio(tenantId: string): Promise<{
   skipped: number;
   error?: string;
 }> {
-  // Las cuentas de Zernio que todavia no son de nadie solo las adopta la cuenta original
-  // (la instalacion de un solo cliente). Las demas cuentas del CRM conectan las suyas por
-  // el flujo de conexion, que las registra a su nombre.
-  const cuentaOriginal = await resolveDefaultTenantId();
+  // Cada red conectada es de la cuenta duena de su perfil de Zernio; las ya registradas
+  // no cambian de duena.
   const yaRegistradas = new Map(
     (await listAccounts()).map((a) => [a.zernioAccountId, a.tenantId])
   );
@@ -44,8 +42,8 @@ export async function syncAccountsFromZernio(tenantId: string): Promise<{
       skipped++;
       continue;
     }
-    const duena = yaRegistradas.get(id);
-    if (duena ? duena !== tenantId : tenantId !== cuentaOriginal) {
+    const duena = yaRegistradas.get(id) ?? (await cuentaDePerfil(account.profileId));
+    if (duena !== tenantId) {
       skipped++;
       continue;
     }

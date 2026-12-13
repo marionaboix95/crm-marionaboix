@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { requireSuperadmin } from "@/lib/api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { validarClave } from "@/lib/clave";
+import { PLANES } from "@/lib/planes";
 
 export const dynamic = "force-dynamic";
 
@@ -41,9 +42,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 
   if (typeof body?.plan === "string" && body.plan.trim()) {
+    if (!PLANES.some((p) => p.id === body.plan)) {
+      return NextResponse.json({ error: "Plan desconocido" }, { status: 400 });
+    }
     await db
       .update(tenants)
-      .set({ plan: body.plan.trim().slice(0, 40), updatedAt: new Date() })
+      .set({ plan: body.plan as string, updatedAt: new Date() })
       .where(eq(tenants.ownerId, id));
   }
 

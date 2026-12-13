@@ -15,6 +15,8 @@ import {
   FileText,
   Workflow,
   FlaskConical,
+  Brain,
+  Gauge,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { marca, moduloActivo } from "@/lib/config";
@@ -70,9 +72,11 @@ function construirSecciones(esAdmin: boolean): NavSection[] {
     {
       title: "Inteligencia",
       items: [
+        { href: "/cerebro", label: "Cerebro", icon: Brain },
         ...si(moduloActivo("reportes"), { href: "/reportes", label: "Reportes", icon: BarChart3 }),
         ...si(moduloActivo("automatizaciones"), { href: "/automatizaciones", label: "Automatizaciones", icon: Workflow }),
         ...si(esAdmin && moduloActivo("simulador"), { href: "/simulador", label: "Simulador", icon: FlaskConical }),
+        { href: "/plan", label: "Mi plan", icon: Gauge },
         ...seccion("Inteligencia"),
       ],
     },

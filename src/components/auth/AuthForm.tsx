@@ -137,13 +137,14 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
               </Link>
             </>
           ) : (
+            // Registro cerrado: las cuentas las crea la administradora.
             <>
-              Aun no tienes cuenta?{" "}
+              Olvidaste la contrasena?{" "}
               <Link
-                href="/signup"
+                href="/auth/recuperar"
                 className="font-medium text-foreground hover:text-primary"
               >
-                Crea una
+                Recuperala
               </Link>
             </>
           )}

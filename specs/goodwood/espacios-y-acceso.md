@@ -208,3 +208,20 @@ Pendiente:
 - Modulos (visitas, propiedades): sus tablas no tienen `tenant_id`; estan inactivos y no se
   activan en una cuenta de cliente hasta migrarlos.
 - Rol `lectura`: hoy ve como `equipo`; falta bloquear escrituras.
+
+## Cambios de Mariona (13 dic 2026, tarde)
+
+- **Canales: solo Instagram y Facebook.** YouTube fuera (tambien como fuente). TikTok fuera:
+  por la API (Zernio) TikTok no permite mensajes directos, solo responder comentarios
+  publicos, asi que no sirve para el setter. Sustituye FR-050..055 y FR-074.
+- **Zernio por cuenta (FR-015, hecho):** una sola cuenta de Zernio (la de Mariona, que paga
+  todo) y un perfil por cuenta del CRM, creado al conectar la primera red. Cada usuario
+  conecta su Instagram/Facebook dentro de su perfil; los webhooks se reparten por perfil.
+- **Cerebro por cuenta (FR-017, hecho):** pagina Cerebro con 3 pasos (como habla, tu negocio,
+  documentos PDF/Word/txt/md/csv; se guarda solo el texto), historial con "volver a esta" y
+  boton Probar mi IA. Los documentos entran al prompt marcados como datos, no ordenes.
+- **Planes (FR-030, hecho):** Basico 500 €/2.000 respuestas, Pro 1.000 €/5.000, Premium
+  2.000 €/12.000 al mes; gratis durante el lanzamiento y cada cuenta elige. Sin plan la IA
+  no responde; la cuenta original es "interno" sin limite. Al llegar al limite la IA para y
+  la conversacion queda marcada para una persona. El panel de administradora muestra uso y
+  coste estimado (~0,01 €/respuesta).

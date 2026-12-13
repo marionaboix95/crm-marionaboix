@@ -270,7 +270,8 @@ export function ChannelsSettings() {
       </div>
 
       <div className="space-y-2">
-        {CHANNELS.map((channel) => {
+        {/* GoodWood: solo Instagram y Facebook (TikTok y YouTube no permiten DMs por la API). */}
+        {CHANNELS.filter((c): c is Channel => c !== "whatsapp").map((channel) => {
           const accounts = data.accounts.filter((a) => a.platform === channel);
           const isWhatsappOnMeta =
             channel === "whatsapp" && config.whatsappProvider !== "zernio";

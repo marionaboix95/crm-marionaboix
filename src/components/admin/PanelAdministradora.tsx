@@ -30,6 +30,9 @@ export interface CuentaAdmin {
   facebook: boolean;
   iaActiva: boolean;
   contactos: number;
+  mensajesIaMes: number;
+  limiteMes: number | null;
+  costeEstimadoMes: number;
 }
 
 export interface UsuarioAdmin {
@@ -44,6 +47,14 @@ export interface UsuarioAdmin {
   creado: string;
   cuentas: CuentaAdmin[];
 }
+
+const PLAN_NOMBRE: Record<string, string> = {
+  sin_plan: "sin plan",
+  basico: "Basico (500 €)",
+  pro: "Pro (1.000 €)",
+  premium: "Premium (2.000 €)",
+  interno: "Interno",
+};
 
 const ROLES: Record<string, string> = {
   propietaria: "Propietaria",
@@ -179,7 +190,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                       <span className="font-medium">{c.nombre}</span>
                       <span className="text-muted-foreground">{ROLES[c.rol] ?? c.rol}</span>
                       <span className="text-muted-foreground">
-                        Plan: {c.plan === "sin_plan" ? "sin plan" : c.plan}
+                        Plan: {PLAN_NOMBRE[c.plan] ?? c.plan}
                       </span>
                       <span className={c.instagram ? "text-emerald-700" : "text-muted-foreground"}>
                         Instagram {c.instagram ? "conectado" : "no"}
@@ -188,6 +199,10 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                         IA {c.iaActiva ? "activa" : "apagada"}
                       </span>
                       <span className="text-muted-foreground">{c.contactos} contactos</span>
+                      <span className="text-muted-foreground">
+                        IA este mes: {c.mensajesIaMes.toLocaleString("es")}
+                        {c.limiteMes === null ? "" : ` / ${c.limiteMes.toLocaleString("es")}`} · ~{c.costeEstimadoMes.toLocaleString("es", { style: "currency", currency: "EUR" })}
+                      </span>
                     </div>
                   ))}
                 </div>

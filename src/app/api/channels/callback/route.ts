@@ -3,6 +3,7 @@ import { upsertZernioAccount } from "@/lib/channels/accounts";
 import { getAccount } from "@/lib/zernio/accounts";
 import { isChannel } from "@/lib/channels/types";
 import { requireAdmin } from "@/lib/api-auth";
+import { perfilZernioDe } from "@/lib/channels/perfil-zernio";
 
 export const dynamic = "force-dynamic";
 
@@ -43,9 +44,13 @@ export async function GET(request: NextRequest) {
         `[channels] el accountId ${accountId} es de ${cuenta.data.platform}, no de ${platform}: se ignora`
       );
     } else {
-      // La cuenta conectada es de la cuenta ACTIVA de quien inicio la conexion.
+      // La cuenta conectada es de la cuenta ACTIVA de quien inicio la conexion, y tiene
+      // que estar en SU perfil de Zernio (si no, alguien pego un accountId ajeno).
       const tenantId = auth.member.tenantId;
-      {
+      const perfil = await perfilZernioDe(tenantId);
+      if (perfil && cuenta.data.profileId && cuenta.data.profileId !== perfil) {
+        console.warn(`[channels] el accountId ${accountId} no es del perfil de esta cuenta: se ignora`);
+      } else {
         const guardada = await upsertZernioAccount({
           tenantId,
           platform,
