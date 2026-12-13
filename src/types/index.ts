@@ -107,8 +107,10 @@ export interface PipelineColumn extends PipelineStage {
 
 export interface DashboardStats {
   totalContacts: number;
-  activeDeals: number;
-  totalPipelineValue: number;
-  wonDealsValue: number;
-  conversionRate: number;
+  /** Conversaciones en las que el lead escribio en los ultimos 7 dias. */
+  conversacionesActivas: number;
+  /** Llamadas agendadas este mes (citas no canceladas con inicio en el mes). */
+  agendasMes: number;
+  /** % de contactos que han agendado alguna vez. */
+  tasaAgenda: number;
 }

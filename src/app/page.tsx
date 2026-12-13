@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { contacts, deals, activities, pipelineStages } from "@/db/schema";
-import { eq, asc, desc } from "drizzle-orm";
+import { contacts, deals, activities, pipelineStages, conversations, citas } from "@/db/schema";
+import { and, eq, asc, desc, gte, ne } from "drizzle-orm";
 import { getCurrentMember, ownerFilter } from "@/lib/team";
 import { estadoInicio, leerFlags } from "@/lib/onboarding";
 import { serieContactos } from "@/lib/reportes";
@@ -10,12 +10,19 @@ import { PipelineChart } from "@/components/dashboard/PipelineChart";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { NotificationBanner } from "@/components/dashboard/NotificationBanner";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { CargarDemo } from "@/components/dashboard/CargarDemo";
 import { InformeSemanal } from "@/components/dashboard/InformeSemanal";
 import { informeSemanal } from "@/lib/informe";
 import type { DashboardStats } from "@/types";
 
 export const dynamic = "force-dynamic";
+
+function fechasDashboard() {
+  const ahora = new Date();
+  return {
+    hace7: new Date(ahora.getTime() - 7 * 24 * 3600 * 1000),
+    inicioMes: new Date(ahora.getFullYear(), ahora.getMonth(), 1),
+  };
+}
 
 export default async function DashboardPage() {
   const member = await getCurrentMember();
@@ -44,25 +51,26 @@ export default async function DashboardPage() {
     .where(eq(pipelineStages.tenantId, member.tenantId))
     .orderBy(asc(pipelineStages.order));
 
-  const activeDeals = allDeals.filter((d) => {
-    const stage = stages.find((s) => s.id === d.stageId);
-    return stage && !stage.isWon && !stage.isLost;
-  });
-
-  const wonDeals = allDeals.filter((d) => {
-    const stage = stages.find((s) => s.id === d.stageId);
-    return stage?.isWon;
-  });
+  // Metricas de setting (no de ventas): lo que importa a quien usa Settervia es cuanta
+  // gente esta hablando con su setter y cuantas llamadas salen de ahi.
+  const misContactos = new Set(allContacts.map((c) => c.id));
+  const { hace7, inicioMes } = fechasDashboard();
+  const activas = await db
+    .select({ contactId: conversations.contactId })
+    .from(conversations)
+    .where(and(eq(conversations.tenantId, member.tenantId), gte(conversations.lastInboundAt, hace7)));
+  const todasCitas = await db
+    .select({ contactId: citas.contactId, inicio: citas.inicio })
+    .from(citas)
+    .where(and(eq(citas.tenantId, member.tenantId), ne(citas.estado, "cancelada")));
+  const citasMias = todasCitas.filter((c) => c.contactId && misContactos.has(c.contactId));
+  const conCita = new Set(citasMias.map((c) => c.contactId));
 
   const stats: DashboardStats = {
     totalContacts: allContacts.length,
-    activeDeals: activeDeals.length,
-    totalPipelineValue: activeDeals.reduce((sum, d) => sum + d.value, 0),
-    wonDealsValue: wonDeals.reduce((sum, d) => sum + d.value, 0),
-    conversionRate:
-      allDeals.length > 0
-        ? Math.round((wonDeals.length / allDeals.length) * 100)
-        : 0,
+    conversacionesActivas: activas.filter((a) => a.contactId && misContactos.has(a.contactId)).length,
+    agendasMes: citasMias.filter((c) => c.inicio >= inicioMes).length,
+    tasaAgenda: allContacts.length > 0 ? Math.round((conCita.size / allContacts.length) * 100) : 0,
   };
 
   const pipelineData = stages
@@ -100,37 +108,28 @@ export default async function DashboardPage() {
     <div>
       <PageHeader
         title="Dashboard"
-        subtitle="Resumen de tu pipeline de ventas"
+        subtitle="Cómo va tu setting: conversaciones, agendas y tu pipeline"
       />
 
       <div className="space-y-5">
       {isFirstRun && (
         <div className="rounded-2xl border border-primary/15 bg-primary/5 p-6">
-          <h2 className="text-lg font-semibold tracking-tight font-heading mb-2">
-            Todo listo para empezar
-          </h2>
+          <h2 className="text-lg font-semibold tracking-tight font-heading mb-2">Todo listo para empezar</h2>
           <p className="text-sm text-muted-foreground mb-4">
-            Todavia no hay contactos. Tres caminos para arrancar:
+            Todavía no hay contactos. En cuanto alguien te escriba por Instagram o Facebook, aparecerá aquí.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
             <div className="p-3.5 rounded-xl bg-card border border-border/60">
-              <p className="font-medium">1. Conecta un canal</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Configuracion → Canales: WhatsApp, Instagram o Messenger
-              </p>
+              <p className="font-medium">1. Conecta Instagram y Facebook</p>
+              <p className="text-xs text-muted-foreground mt-1">Configuración → Canales</p>
             </div>
             <div className="p-3.5 rounded-xl bg-card border border-border/60">
-              <p className="font-medium">2. Agrega contactos</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Desde Contactos, a mano o importando un CSV
-              </p>
+              <p className="font-medium">2. Prueba tu setter</p>
+              <p className="text-xs text-muted-foreground mt-1">En el Simulador, como si fueras un lead</p>
             </div>
             <div className="p-3.5 rounded-xl bg-card border border-border/60">
-              <p className="font-medium">3. Carga datos de demostracion</p>
-              <p className="text-xs text-muted-foreground mt-1 mb-2">
-                Contactos, conversaciones y operaciones inventados para ver el CRM lleno.
-              </p>
-              {member.role === "admin" && <CargarDemo />}
+              <p className="font-medium">3. Crea una palabra clave</p>
+              <p className="text-xs text-muted-foreground mt-1">Quien la comente en tus reels recibe un mensaje privado</p>
             </div>
           </div>
         </div>

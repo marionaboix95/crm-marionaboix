@@ -3,17 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { vistaAdminDe } from "@/lib/vista";
+import { nombreVistaAdmin, vistaAdminDe, type VistaAdmin } from "@/lib/vista";
+import { VistaCuentas, type VistaCuentasId } from "./VistaCuentas";
+import { EstadoSistema } from "./EstadoSistema";
 import { toast } from "sonner";
 import {
   ArrowRightLeft,
   AtSign,
   CreditCard,
-  DollarSign,
-  Flame,
   Gift,
-  Package,
-  Wallet,
   Eye,
   KeyRound,
   ShieldCheck,
@@ -30,7 +28,6 @@ import { NuevoUsuarioDialog } from "./NuevoUsuarioDialog";
 import { ClaveTemporalDialog } from "./ClaveTemporalDialog";
 import { PlanCuentaDialog } from "./PlanCuentaDialog";
 import { EstadoStripe } from "./EstadoStripe";
-import { AltasPendientes } from "./AltasPendientes";
 import { PanelVentas, type VistaVentas } from "./ventas/PanelVentas";
 import { cn } from "@/lib/utils";
 
@@ -123,18 +120,12 @@ function estadoDe(u: UsuarioAdmin): { texto: string; tono: "ok" | "aviso" | "mal
   return { texto: "Activo", tono: "ok" };
 }
 
-/** Pestañas del panel (como Hotmart: inicio, ventas, productos), mas clientes y usuarios. */
-const PESTANAS: Array<[VistaVentas | "usuarios", string, typeof Users]> = [
-  ["inicio", "Inicio", Flame],
-  ["ventas", "Ventas", DollarSign],
-  ["productos", "Productos", Package],
-  ["clientes", "Clientes", Wallet],
-  ["usuarios", "Usuarios", Users],
-];
+const VISTAS_VENTAS: VistaVentas[] = ["inicio", "ventas", "productos", "clientes", "reembolsos"];
+const VISTAS_CUENTAS: VistaCuentasId[] = ["suscripciones", "cobros_fallidos", "uso_ia", "costes", "canales", "acompanamiento"];
 
 export function PanelAdministradora({ miId }: { miId: string }) {
   // La seccion sale de la URL (?vista=...): la elige la barra lateral de administradora.
-  const pestana: VistaVentas | "usuarios" = vistaAdminDe(useSearchParams().get("vista"));
+  const pestana: VistaAdmin = vistaAdminDe(useSearchParams().get("vista"));
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[] | null>(null);
   const [correoActivo, setCorreoActivo] = useState(false);
   const [nuevo, setNuevo] = useState(false);
@@ -214,11 +205,19 @@ export function PanelAdministradora({ miId }: { miId: string }) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={PESTANAS.find(([id]) => id === pestana)?.[1] ?? "Panel de administradora"}
+        title={nombreVistaAdmin(pestana)}
         subtitle="Panel de administradora de Settervia"
       />
 
-      {pestana !== "usuarios" && <PanelVentas vista={pestana} />}
+      {VISTAS_VENTAS.includes(pestana as VistaVentas) && <PanelVentas vista={pestana as VistaVentas} />}
+      {VISTAS_CUENTAS.includes(pestana as VistaCuentasId) &&
+        (usuarios === null ? (
+          <p className="text-sm text-muted-foreground">Cargando…</p>
+        ) : (
+          <VistaCuentas vista={pestana as VistaCuentasId} cuentas={cuentas} />
+        ))}
+      {pestana === "stripe" && <EstadoStripe />}
+      {pestana === "sistema" && <EstadoSistema />}
 
       <div className={cn("space-y-6", pestana !== "usuarios" && "hidden")}>
 
@@ -255,8 +254,6 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         )}
       </div>
 
-      <AltasPendientes />
-      <EstadoStripe />
 
       {usuarios === null ? (
         <p className="text-sm text-muted-foreground">Cargando usuarios...</p>

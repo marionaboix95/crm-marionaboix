@@ -1,9 +1,8 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Briefcase, DollarSign, TrendingUp, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Users, MessageSquare, CalendarCheck, TrendingUp, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { LineChart, Line } from "recharts";
-import { formatCurrency } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { DashboardStats } from "@/types";
 
@@ -32,33 +31,33 @@ export function KPICards({ stats, contactos }: KPICardsProps) {
 
   const cards: KPI[] = [
     {
-      title: "Total contactos",
+      title: "Contactos",
       value: stats.totalContacts.toLocaleString("es"),
       icon: Users,
       iconClass: "bg-sky-50 text-sky-600",
       watermarkClass: "text-sky-500/8",
       delta: contactos
-        ? { pct: deltaContactos, label: `${contactos.actual} nuevos en 7 dias` }
+        ? { pct: deltaContactos, label: `${contactos.actual} nuevos en 7 días` }
         : undefined,
       sparkline: contactos?.serie,
     },
     {
-      title: "Operaciones activas",
-      value: stats.activeDeals.toLocaleString("es"),
-      icon: Briefcase,
+      title: "Conversaciones activas (7 días)",
+      value: stats.conversacionesActivas.toLocaleString("es"),
+      icon: MessageSquare,
       iconClass: "bg-violet-50 text-violet-600",
       watermarkClass: "text-violet-500/8",
     },
     {
-      title: "Valor en pipeline",
-      value: formatCurrency(stats.totalPipelineValue),
-      icon: DollarSign,
+      title: "Llamadas agendadas este mes",
+      value: stats.agendasMes.toLocaleString("es"),
+      icon: CalendarCheck,
       iconClass: "bg-emerald-50 text-emerald-600",
       watermarkClass: "text-emerald-500/8",
     },
     {
-      title: "Tasa de conversion",
-      value: `${stats.conversionRate}%`,
+      title: "Contactos que agendan",
+      value: `${stats.tasaAgenda}%`,
       icon: TrendingUp,
       iconClass: "bg-amber-50 text-amber-600",
       watermarkClass: "text-amber-500/8",

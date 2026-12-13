@@ -9,7 +9,7 @@ import { ListaVentas } from "./ListaVentas";
 import { ProductosVentas } from "./ProductosVentas";
 import { PERIODOS, fechaCorta, type InformeVentas } from "./comun";
 
-export type VistaVentas = "inicio" | "ventas" | "productos" | "clientes";
+export type VistaVentas = "inicio" | "ventas" | "productos" | "clientes" | "reembolsos";
 
 /**
  * Panel de ventas de la administradora (inspirado en la app de Hotmart, adaptado a planes,
@@ -88,6 +88,9 @@ export function PanelVentas({ vista }: { vista: VistaVentas }) {
       {vista === "ventas" && <ListaVentas datos={datos} />}
       {vista === "productos" && <ProductosVentas datos={datos} />}
       {vista === "clientes" && <ClientesIngresos clientes={datos.clientes} />}
+      {vista === "reembolsos" && (
+        <ListaVentas datos={{ ...datos, ultimosCobros: datos.ultimosCobros.filter((c) => c.tipo === "devolucion") }} />
+      )}
     </div>
   );
 }

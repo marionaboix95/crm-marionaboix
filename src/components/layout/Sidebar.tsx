@@ -8,9 +8,10 @@ import {
   DollarSign,
   Flame,
   Package,
+  ChevronDown,
   ShieldCheck,
-  UserCog,
   Wallet,
+  Wrench,
   Rocket,
   LayoutDashboard,
   Users,
@@ -32,9 +33,10 @@ import { marca, moduloActivo } from "@/lib/config";
 import { navModulos } from "@/lib/modules/cliente";
 import { etiquetaVersion } from "@/lib/version";
 import { useSesion } from "@/lib/use-sesion";
-import { esVistaAdmin, vistaAdminDe } from "@/lib/vista";
+import { MENU_ADMIN, esVistaAdmin, grupoDeVista, vistaAdminDe } from "@/lib/vista";
 import { leerConfigPublica } from "@/lib/config-publica";
 import { UserMenu } from "./UserMenu";
+import { SelectorCuenta } from "./SelectorCuenta";
 
 interface NavItem {
   href: string;
@@ -99,14 +101,15 @@ const footerItems: NavItem[] = [
   { href: "/settings", label: "Configuracion", icon: Settings },
 ];
 
-/** Secciones de la vista de administradora (la barra lateral cambia entera). */
-const NAV_ADMIN: Array<{ vista: string; label: string; icon: ComponentType<{ className?: string }> }> = [
-  { vista: "inicio", label: "Inicio", icon: Flame },
-  { vista: "ventas", label: "Ventas", icon: DollarSign },
-  { vista: "productos", label: "Productos", icon: Package },
-  { vista: "clientes", label: "Clientes", icon: Wallet },
-  { vista: "usuarios", label: "Usuarios", icon: UserCog },
-];
+/** Iconos del menu de administradora (la estructura esta en src/lib/vista.ts). */
+const ICONO_ADMIN: Record<string, ComponentType<{ className?: string }>> = {
+  inicio: Flame,
+  ventas: DollarSign,
+  productos: Package,
+  clientes: Wallet,
+  uso: Gauge,
+  herramientas: Wrench,
+};
 
 export function Sidebar() {
   const admin = esVistaAdmin(usePathname());
@@ -180,25 +183,84 @@ export function SidebarNav({ className }: { className?: string }) {
 
 function NavAdmin({ className }: { className?: string }) {
   const vista = vistaAdminDe(useSearchParams().get("vista"));
+  const [abiertos, setAbiertos] = useState<string[]>(() => {
+    const g = grupoDeVista(vista);
+    return g ? [g] : [];
+  });
+  // Al llegar a una seccion por un enlace, su desplegable se abre solo.
+  const grupoActual = grupoDeVista(vista);
+  if (grupoActual && !abiertos.includes(grupoActual)) setAbiertos([...abiertos, grupoActual]);
+  const alternar = (g: string) =>
+    setAbiertos((a) => (a.includes(g) ? a.filter((x) => x !== g) : [...a, g]));
+
   return (
-    <nav className={cn("px-3 py-4 space-y-5 overflow-y-auto", className)}>
-      <div className="space-y-1">
-        <p className="px-2.5 mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/55">
-          Panel de administradora
-        </p>
-        {NAV_ADMIN.map((item) => (
-          <NavLink
-            key={item.vista}
-            item={{ href: `/admin?vista=${item.vista}`, label: item.label, icon: item.icon }}
-            activo={vista === item.vista}
-          />
-        ))}
-      </div>
+    <nav className={cn("px-3 py-4 space-y-1 overflow-y-auto", className)}>
+      <p className="px-2.5 mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/55">
+        Panel de administradora
+      </p>
+      {MENU_ADMIN.map((e) => {
+        if (!("hijos" in e)) {
+          return (
+            <NavLink
+              key={e.id}
+              item={{ href: `/admin?vista=${e.id}`, label: e.nombre, icon: ICONO_ADMIN[e.id] ?? Flame }}
+              activo={vista === e.id}
+            />
+          );
+        }
+        const abierto = abiertos.includes(e.grupo);
+        const Icono = ICONO_ADMIN[e.grupo] ?? Flame;
+        const dentro = e.hijos.some((h) => h.id === vista);
+        return (
+          <div key={e.grupo}>
+            <button
+              type="button"
+              onClick={() => alternar(e.grupo)}
+              aria-expanded={abierto}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors cursor-pointer",
+                dentro ? "text-sidebar-foreground" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+              )}
+            >
+              <Icono className={cn("h-4 w-4 shrink-0", dentro ? "text-primary" : "text-sidebar-foreground/55")} />
+              <span className="flex-1 truncate text-left">{e.nombre}</span>
+              <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", abierto && "rotate-180")} />
+            </button>
+            {abierto && (
+              <div className="mt-0.5 mb-1 space-y-0.5 pl-6">
+                {e.hijos.map((h) => (
+                  <Link
+                    key={h.id}
+                    href={`/admin?vista=${h.id}`}
+                    className={cn(
+                      "block rounded-md px-2.5 py-1.5 text-[13px] transition-colors",
+                      vista === h.id
+                        ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                    )}
+                  >
+                    {h.nombre}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }
 
 function NavUsuaria({ className, pathname }: { className?: string; pathname: string }) {
+  return (
+    <div className={cn("flex flex-col overflow-y-auto", className)}>
+      <SelectorCuenta />
+      <NavUsuariaLista pathname={pathname} />
+    </div>
+  );
+}
+
+function NavUsuariaLista({ className, pathname }: { className?: string; pathname: string }) {
   const esAdmin = useSesion()?.esAdmin === true;
   const guia = useGuiaInicio(pathname);
   const sections = construirSecciones(esAdmin);

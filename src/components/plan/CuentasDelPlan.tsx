@@ -95,7 +95,7 @@ export function CuentasDelPlan() {
   }
 
   return (
-    <div className="rounded-2xl border bg-card p-5 shadow-sm space-y-4">
+    <div id="cuentas" className="rounded-2xl border bg-card p-5 shadow-sm space-y-4 scroll-mt-20">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-semibold flex items-center gap-2">
