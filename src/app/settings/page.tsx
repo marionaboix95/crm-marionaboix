@@ -80,7 +80,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* Canales conectados */}
-        <Card className="lg:col-span-2">
+        <Card id="canales" className="lg:col-span-2 scroll-mt-20">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <MessageSquare className="h-4 w-4" />
@@ -93,7 +93,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* Equipo */}
-        <Card className="lg:col-span-2">
+        <Card id="equipo" className="lg:col-span-2 scroll-mt-20">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Users className="h-4 w-4" />
@@ -125,7 +125,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* Agente IA */}
-        <Card className="lg:col-span-2">
+        <Card id="agente" className="lg:col-span-2 scroll-mt-20">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Bot className="h-4 w-4" />

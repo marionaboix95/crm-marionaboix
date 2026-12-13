@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { contacts, deals, activities, pipelineStages } from "@/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
 import { getCurrentMember, ownerFilter } from "@/lib/team";
+import { estadoInicio, leerFlags } from "@/lib/onboarding";
 import { serieContactos } from "@/lib/reportes";
 import { KPICards } from "@/components/dashboard/KPICards";
 import { PipelineChart } from "@/components/dashboard/PipelineChart";
@@ -17,6 +18,10 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const member = await getCurrentMember();
   if (!member) redirect("/sin-acceso");
+  // Cuenta nueva: primero la guia de inicio, hasta que el setter este activo.
+  if (!(await leerFlags(member.tenantId)).completada && !(await estadoInicio(member.tenantId)).completada) {
+    redirect("/inicio");
+  }
 
   // Un asesor ve solo sus contactos y lo que cuelga de ellos; el admin ve todo.
   const soloMios = ownerFilter(member);

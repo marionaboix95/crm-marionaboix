@@ -3,8 +3,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import type { ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import {
+  Rocket,
   LayoutDashboard,
   Users,
   Kanban,
@@ -118,10 +119,30 @@ export function SidebarBrand() {
   );
 }
 
+/** % de la guia de inicio mientras no este completada (null = no mostrar). */
+function useGuiaInicio(pathname: string): number | null {
+  const [pct, setPct] = useState<number | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/onboarding", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((e) => vivo && setPct(e && !e.completada ? e.porcentaje : null))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [pathname]);
+  return pct;
+}
+
 export function SidebarNav({ className }: { className?: string }) {
   const pathname = usePathname();
   const esAdmin = useEsAdmin() === true;
+  const guia = useGuiaInicio(pathname);
   const sections = construirSecciones(esAdmin);
+  if (guia !== null) {
+    sections.unshift({ items: [{ href: "/inicio", label: `Empieza aquí · ${guia}%`, icon: Rocket }] });
+  }
 
   return (
     <nav className={cn("px-3 py-4 space-y-5 overflow-y-auto", className)}>

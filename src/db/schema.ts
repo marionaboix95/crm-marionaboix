@@ -125,6 +125,8 @@ export const pipelineStages = pgTable(
     color: text("color").notNull().default("#64748b"),
     isWon: boolean("is_won").notNull().default(false),
     isLost: boolean("is_lost").notNull().default(false),
+    /** Cuando pasa un contacto a esta etapa: se lo dice al agente de IA en el contexto. */
+    instruccion: text("instruccion"),
   },
   (t) => [unique("pipeline_stages_pipeline_key").on(t.pipelineId, t.key)]
 );
@@ -260,6 +262,8 @@ export const tenants = pgTable("tenants", {
   zernioProfileId: text("zernio_profile_id"),
   /** autonomo | acompanado = tiene contratado el servicio de acompanamiento (aparte del plan). */
   modalidad: text("modalidad").notNull().default("autonomo"),
+  /** Guia de inicio: pasos omitidos o confirmados a mano ({ equipo, etapas, completada }). */
+  onboarding: jsonb("onboarding").notNull().default(sql`'{}'::jsonb`),
   /** Secreto de la URL del webhook de GoHighLevel para las citas (null = sin conectar). */
   ghlWebhookSecreto: text("ghl_webhook_secreto"),
   /** Suscripcion de Stripe del servicio de acompanamiento (distinta de la del plan). */

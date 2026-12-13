@@ -16,7 +16,7 @@ import cerebro from "./cerebro";
  */
 export default definirConfig({
   marca: {
-    nombre: "GoodWood MJ · Setter de IA",
+    nombre: "GoodWood · Setter de IA",
     nombreCorto: "GoodWood",
     descripcion: "CRM y setter de IA de Instagram de GoodWood MJ.",
     logo: "/marca/logo.png",
