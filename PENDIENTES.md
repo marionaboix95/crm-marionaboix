@@ -108,3 +108,13 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - Aviso de nueva agenda al móvil: faltan NEXT_PUBLIC_VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY en Vercel (las pega Mariona)
   y que cada persona active las notificaciones en Configuración → Notificaciones desde la app instalada.
 - Comentario a mensaje privado: al conectar Zernio, volver a correr `npm run zernio:webhook` para suscribir `comment.received`.
+
+## 14 dic 2026 · Idioma de la IA por cuenta (hecho y publicado)
+- El panel va siempre en español. Cada cuenta elige el idioma de su IA (es, ca, en, fr, de) en la guía de inicio
+  (paso «Elige el idioma de tu setter», obligatorio para activar) y en Cerebro › «Idioma de tu IA».
+- Casilla «si la persona me escribe en otro idioma, la IA sigue en el suyo» (activada por defecto).
+- Va en todas las cuentas, también la de Mariona: sección IDIOMA que se añade al renderizar el prompt
+  (src/lib/idiomas.ts, bloqueIdiomaDeCuenta en src/lib/agent/prompt.ts), en respuestas y en seguimientos.
+- Base: columnas cerebros.idioma y cerebros.adaptar_idioma (migración 20261214130000, aplicada en Supabase).
+- Nota: el registro _migraciones de Supabase no tiene apuntadas las migraciones 20261213000000 y de 20261214030000 a
+  20261214120000, pero sus tablas y columnas sí existen (comprobado el 14 dic 2026 contra src/db/schema.ts).
