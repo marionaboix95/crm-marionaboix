@@ -48,14 +48,15 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - Accesos gratis: Mariona dice "fulano entra con plan X (gratis o no)" y se pone en Panel de administradora >
   Cambiar plan (opcion "Gratis (regalado)"). Una cuenta regalada nunca se bloquea por pagos.
 
-## Web de venta del SaaS (tarea nueva, 13 dic 2026)
-- [ ] Analizar a fondo la competencia (SetSmart, Setter AI, ManyChat, CloseBot, DM Champ, SetterFlo...) para
-      superar su web: precios claros, pruebas, preguntas frecuentes, comparativas.
-- [ ] Crear la web de GoodWood con los planes, que transmita confianza (casos reales, sin inventar nada),
-      boton de prueba que lleve al alta con Stripe.
-- [ ] SEO desde el dia 1 (Search Console, sitemap, articulos de "setter con IA para Instagram"...).
-- [ ] Meterla en el "Panel SEO de mis webs" junto a marionaboix.com, socialseogrowth.com y franquiciadosonline.com.
-- [ ] Necesita: dominio GoodWood decidido y precios finales.
+## Web de venta (hecha 13 dic 2026: https://goodwood-setter.pages.dev, repo marionaboix95/goodwood-web)
+- Hecho: web con planes, acompanamiento, FAQ, legales y formulario (los mensajes entran como contactos en el CRM
+  de la cuenta principal, fuente "web"). Ya esta en el Panel SEO. Pagar en la web -> Stripe -> /bienvenida (crea su
+  contrasena) -> entra al CRM con su plan. Si no termina el alta, sale en el panel de administradora.
+- [ ] (Mariona) Dominio de GoodWood. Con el dominio: Cloudflare Pages + cambiar APP en js/web.js, canonical,
+  sitemap y robots, y WEB_URL en Vercel. Despues, Search Console.
+- [ ] (Mariona) Correo de contacto con el dominio para la web y la politica de privacidad.
+- [ ] Revisar los textos legales con un abogado antes de vender (terminos, privacidad, aviso legal).
+- [ ] Cuando haya clientes reales y permiso: testimonios y casos (nunca inventados).
 
 ## Producto
 - [ ] Aperturas a seguidores nuevos (tarea de Chrome) con aviso y modo conservador por defecto
@@ -74,5 +75,6 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - Cerebro por cuenta (objetivo call setting/closing, instrucciones, negocio, documentos, historial).
 - Planes Basico/Pro/Premium con limite de respuestas y uso/coste en el panel.
 - Revision diaria de seguridad (04:37 Madrid).
+- Modo claro/oscuro y colores GoodWood (turquesa del logo + azul noche) en todo el panel.
 - Cobros con Stripe listos a falta de las claves: alta con prueba de 7 dias, portal de pago, aviso si falla el
   cobro, IA pausada a los 3 dias, reactivacion sola, estado de pago e ingresos en el panel, planes regalados.
