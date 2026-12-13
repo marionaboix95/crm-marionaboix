@@ -32,15 +32,16 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - [ ] (Mariona) Decidir precios finales: planes para usar por su cuenta (propuesta 97/247/597 €/mes) y el
       servicio aparte de acompanamiento y entrenamiento de la IA (propuesta 1.500 € de alta + 697 €/mes,
       minimo 3 meses), y si se mantiene la prueba de 7 dias. Se cambian en config/planes.ts.
-- [ ] (Mariona) Cuenta de Stripe a nombre de la sociedad que factura (MAKTUB STAR LLC u otra), verificada.
+- [ ] (Mariona) Crear la cuenta de Stripe a nombre de MAKTUB STAR LLC (EIN + cuenta de Mercury) y verificarla.
 - [ ] (Mariona) Pegar en Vercel STRIPE_SECRET_KEY (primero la de prueba sk_test_ para ensayar) y volver a desplegar.
 - [ ] Panel de administradora > "Sincronizar precios" y "Crear aviso de pagos" (lo hace Claude).
 - [ ] (Mariona) Pegar en Vercel STRIPE_WEBHOOK_SECRET (el codigo que sale una sola vez al crear el aviso).
 - [ ] (Mariona, en Stripe) Activar Smart Retries, correos de pago fallido y tarjeta a punto de caducar,
       y el portal de cliente (permitir cambiar de plan, cancelar y descargar facturas).
 - [ ] Prueba completa en modo prueba con tarjeta 4242 4242 4242 4242 (alta, fallo, reactivacion) y luego claves reales.
-- [ ] (Mariona + gestor) IVA: con clientes particulares de la UE hay que cobrar IVA (OSS no-UE); con empresas con
-      NIF-IVA valido, inversion del sujeto pasivo. Decidir y, si toca, poner STRIPE_TAX=true.
+- IVA resuelto (13 dic 2026): solo pueden contratar profesionales y empresas. Al pagar es obligatorio el
+  NIF/numero de IVA y la factura sale sin IVA (inversion del sujeto pasivo). Sin alta en el registro europeo.
+- [ ] En Stripe: revisar de vez en cuando los numeros de IVA que salgan "no verificados" (Stripe los comprueba solo).
 - [ ] Opcional: recargas de respuestas extra cuando se agota el plan.
 - [ ] Plan de Vercel Pro (~20 $/mes) antes de cobrar a nadie (Hobby no permite uso comercial).
 - [ ] Supabase Pro (~25 $/mes) cuando haya clientes (copias de seguridad diarias).

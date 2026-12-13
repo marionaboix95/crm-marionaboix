@@ -206,7 +206,7 @@ export function MiPlan() {
             })}
           </div>
           <p className="text-xs text-muted-foreground">
-            Precios sin impuestos. Puedes cancelar cuando quieras desde Gestionar pago.
+            Precios para profesionales y empresas, sin IVA: al pagar se pide tu NIF o numero de IVA. Puedes cancelar cuando quieras desde Gestionar pago.
           </p>
         </>
       )}

@@ -166,6 +166,11 @@ async function precioActual(plan: string, tipo: "mensual" | "alta"): Promise<str
 // Checkout y portal
 // ---------------------------------------------------------------------------
 
+/** Pie de todas las facturas: venta a profesionales, sin IVA. */
+export const PIE_FACTURA =
+  "Servicio prestado a un profesional o empresa. Sin IVA: inversion del sujeto pasivo " +
+  "(art. 196 Directiva 2006/112/CE). Reverse charge: VAT to be accounted for by the customer.";
+
 async function clienteStripeDe(tenantId: string, email: string): Promise<string> {
   const [cuenta] = await db
     .select({ id: tenants.id, nombre: tenants.name, customer: tenants.stripeCustomerId })
@@ -175,7 +180,12 @@ async function clienteStripeDe(tenantId: string, email: string): Promise<string>
   if (!cuenta) throw new Error("Cuenta no encontrada");
   if (cuenta.customer) return cuenta.customer;
   const c = await stripe().customers.create(
-    { email, name: cuenta.nombre, metadata: { tenantId } },
+    {
+      email,
+      name: cuenta.nombre,
+      metadata: { tenantId },
+      invoice_settings: { footer: PIE_FACTURA },
+    },
     { idempotencyKey: `cliente-${tenantId}` }
   );
   await db.update(tenants).set({ stripeCustomerId: c.id, updatedAt: new Date() }).where(eq(tenants.id, tenantId));
@@ -199,7 +209,9 @@ export async function crearCheckout(input: {
     client_reference_id: input.tenantId,
     allow_promotion_codes: true,
     billing_address_collection: "required",
-    tax_id_collection: { enabled: true },
+    // Solo profesionales y empresas: el numero fiscal es obligatorio donde Stripe lo admite
+    // (NIF-IVA en la UE, RFC en Mexico...). Asi la factura va sin IVA (inversion del sujeto pasivo).
+    tax_id_collection: { enabled: true, required: "if_supported" },
     customer_update: { name: "auto", address: "auto" },
     automatic_tax: { enabled: process.env.STRIPE_TAX === "true" },
     subscription_data: {
@@ -241,7 +253,9 @@ export async function crearCheckoutAcompanamiento(input: {
     client_reference_id: input.tenantId,
     allow_promotion_codes: true,
     billing_address_collection: "required",
-    tax_id_collection: { enabled: true },
+    // Solo profesionales y empresas: el numero fiscal es obligatorio donde Stripe lo admite
+    // (NIF-IVA en la UE, RFC en Mexico...). Asi la factura va sin IVA (inversion del sujeto pasivo).
+    tax_id_collection: { enabled: true, required: "if_supported" },
     customer_update: { name: "auto", address: "auto" },
     automatic_tax: { enabled: process.env.STRIPE_TAX === "true" },
     subscription_data: { metadata: meta },
