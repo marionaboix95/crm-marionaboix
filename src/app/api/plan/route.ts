@@ -17,7 +17,9 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
-  const [uso, [cuenta], limites] = await Promise.all([
+  const { principalDe } = await import("@/lib/multicuenta");
+  const principalId = await principalDe(auth.member.tenantId);
+  const [uso, [cuenta], limites, [principal]] = await Promise.all([
     usoDelPlan(auth.member.tenantId),
     db
       .select({ customer: tenants.stripeCustomerId, nota: tenants.cortesiaNota, solicitado: tenants.acompanamientoSolicitadoEn, recargaAuto: tenants.recargaAuto, recargaTope: tenants.recargaTopeMes, montaje: tenants.montajeEstado })
@@ -25,6 +27,7 @@ export async function GET() {
       .where(eq(tenants.id, auth.member.tenantId))
       .limit(1),
     resumenLimites(auth.member.tenantId),
+    db.select({ nombre: tenants.name }).from(tenants).where(eq(tenants.id, principalId)).limit(1),
   ]);
   return NextResponse.json({
     ...uso,
@@ -37,7 +40,9 @@ export async function GET() {
     pagosActivos: stripeConfigurado(),
     tieneCliente: Boolean(cuenta?.customer),
     notaCortesia: cuenta?.nota ?? null,
-    puedeGestionar: auth.member.role === "admin",
+    puedeGestionar: auth.member.role === "admin" && !auth.member.soloLectura,
+    // Cuenta adicional: el plan y los pagos se gestionan desde la principal.
+    adicional: principalId !== auth.member.tenantId ? { nombrePrincipal: principal?.nombre ?? "" } : null,
     recarga: { ...RECARGA_RESPUESTAS, auto: cuenta?.recargaAuto ?? false, tope: cuenta?.recargaTope ?? 1 },
     montaje: { ...MONTAJE_EXPRESS, estado: cuenta?.montaje ?? null },
   });

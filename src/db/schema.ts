@@ -274,6 +274,12 @@ export const tenants = pgTable("tenants", {
   /** Ultima semana con informe semanal ("AAAA-Www"). */
   informeSemana: text("informe_semana"),
   analisisExtra: integer("analisis_extra").notNull().default(0),
+  /** Cuenta adicional: id de la cuenta principal (la que paga y comparte respuestas). null = principal. */
+  cuentaPrincipalId: uuid("cuenta_principal_id"),
+  /** Cuentas extra pagadas o regaladas (ademas de las incluidas en el plan). */
+  cuentasExtra: integer("cuentas_extra").notNull().default(0),
+  /** mensual | anual (periodo de la suscripcion del plan). */
+  periodo: text("periodo").notNull().default("mensual"),
   /** Guia de inicio: pasos omitidos o confirmados a mano ({ equipo, etapas, completada }). */
   onboarding: jsonb("onboarding").notNull().default(sql`'{}'::jsonb`),
   /** Secreto de la URL del webhook de GoHighLevel para las citas (null = sin conectar). */
@@ -834,4 +840,17 @@ export const comentariosRespondidos = pgTable("comentarios_respondidos", {
   estado: text("estado").notNull().default("enviado"),
   error: text("error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Cobros: una fila por linea de factura pagada (panel de ingresos de la administradora). */
+export const cobros = pgTable("cobros", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "set null" }),
+  /** plan | cuenta_extra | recarga_respuestas | analisis_extra | acompanamiento | montaje | otro */
+  tipo: text("tipo").notNull(),
+  concepto: text("concepto").notNull().default(""),
+  importeCentimos: integer("importe_centimos").notNull(),
+  moneda: text("moneda").notNull().default("eur"),
+  stripeRef: text("stripe_ref").notNull(),
+  cobradoAt: timestamp("cobrado_at", { withTimezone: true }).notNull().defaultNow(),
 });

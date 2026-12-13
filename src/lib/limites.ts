@@ -11,7 +11,7 @@ import { PLANES_CATALOGO, type LimitesPlan } from "../../config/planes";
  */
 export type Recurso = "equipo" | "pipelines" | "etapas" | "documentos";
 
-const SIN_LIMITE: LimitesPlan = { equipo: null, pipelines: null, etapas: null, documentos: 50, analisisMes: 10, objetivos: 2 };
+const SIN_LIMITE: LimitesPlan = { equipo: null, pipelines: null, etapas: null, documentos: 50, analisisMes: 10, objetivos: 2, cuentas: 50 };
 
 export function limitesDePlan(planId: string | null | undefined): LimitesPlan {
   if (planId === "interno") return SIN_LIMITE;

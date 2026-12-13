@@ -25,7 +25,7 @@ import { ClaveTemporalDialog } from "./ClaveTemporalDialog";
 import { PlanCuentaDialog } from "./PlanCuentaDialog";
 import { EstadoStripe } from "./EstadoStripe";
 import { AltasPendientes } from "./AltasPendientes";
-import { ACOMPANAMIENTO } from "../../../config/planes";
+import { IngresosAdmin } from "./IngresosAdmin";
 import { cn } from "@/lib/utils";
 
 export interface CuentaAdmin {
@@ -39,6 +39,9 @@ export interface CuentaAdmin {
   cortesia: boolean;
   estadoPago: string;
   precioMes: number;
+  /** Cuenta adicional: nombre de la cuenta principal que la paga. */
+  principal: string | null;
+  cuentasExtra: number;
   estado: string;
   instagram: boolean;
   facebook: boolean;
@@ -186,12 +189,6 @@ export function PanelAdministradora({ miId }: { miId: string }) {
   const cuentasUnicas = new Map<string, CuentaAdmin>();
   for (const u of lista) for (const c of u.cuentas) cuentasUnicas.set(c.tenantId, c);
   const cuentas = [...cuentasUnicas.values()];
-  // Plan (si paga y no es regalado) + cuota del acompanamiento (si lo tiene).
-  const ingresosMes = cuentas.reduce((t, c) => {
-    const acomp = c.acompanamiento ? ACOMPANAMIENTO.mensual : 0;
-    const pagaPlan = !c.cortesia && (c.estadoPago === "activa" || c.estadoPago === "impago");
-    return t + acomp + (pagaPlan ? c.precioMes - acomp : 0);
-  }, 0);
   const impagos = cuentas.filter((c) => !c.cortesia && (c.estadoPago === "impago" || c.estadoPago === "pausada")).length;
 
   return (
@@ -218,7 +215,6 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         <Dato icono={Users} titulo="Cuentas" valor={cuentas.length} />
         <Dato icono={AtSign} titulo="Con Instagram" valor={cuentas.filter((c) => c.instagram).length} />
         <Dato icono={Sparkles} titulo="Con IA activa" valor={cuentas.filter((c) => c.iaActiva).length} />
-        <Dato icono={CreditCard} titulo="Ingresos al mes" valor={eur(ingresosMes)} />
         <Dato icono={CreditCard} titulo="Pagos fallidos" valor={impagos} />
         <Dato icono={Gift} titulo="Cuentas regaladas" valor={cuentas.filter((c) => c.cortesia).length} />
         <Dato icono={Users} titulo="Con acompanamiento" valor={cuentas.filter((c) => c.acompanamiento).length} />
@@ -231,6 +227,8 @@ export function PanelAdministradora({ miId }: { miId: string }) {
           <Dato icono={Users} titulo="Montajes por hacer" valor={cuentas.filter((c) => c.montaje === "pagado").length} />
         )}
       </div>
+
+      <IngresosAdmin />
 
       <AltasPendientes />
       <EstadoStripe />
@@ -278,10 +276,15 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                     >
                       <span className="font-medium">{c.nombre}</span>
                       <span className="text-muted-foreground">{ROLES[c.rol] ?? c.rol}</span>
-                      <span className="text-muted-foreground">
-                        Plan: {PLAN_NOMBRE[c.plan] ?? c.plan}
-                        {c.plan !== "interno" && c.plan !== "sin_plan" && ` · ${eur(c.precioMes)}/mes`}
-                      </span>
+                      {c.principal ? (
+                        <span className="text-sky-700">Cuenta adicional de {c.principal} (comparte su plan)</span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          Plan: {PLAN_NOMBRE[c.plan] ?? c.plan}
+                          {c.precioMes > 0 && ` · ${eur(c.precioMes)}/mes`}
+                          {c.cuentasExtra > 0 && ` · ${c.cuentasExtra} ${c.cuentasExtra === 1 ? "cuenta extra" : "cuentas extra"}`}
+                        </span>
+                      )}
                       {c.acompanamiento && <span className="text-primary font-medium">con acompanamiento</span>}
                       {c.montaje === "pagado" && (
                         <button

@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { messages, tenants } from "@/db/schema";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import {
   ACOMPANAMIENTO,
   DIAS_GRACIA_IMPAGO,
@@ -149,6 +149,11 @@ export interface UsoPlan {
 }
 
 export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
+  // Varias cuentas por plan: el plan, el pago y las respuestas son de la cuenta principal y
+  // se comparten entre todas sus cuentas (src/lib/multicuenta.ts).
+  const { principalDe, idsDelGrupo, cuentaSinPlaza } = await import("@/lib/multicuenta");
+  const { respuestasDeExtras } = await import("@/lib/multicuenta-reglas");
+  const principalId = await principalDe(tenantId);
   const [cuenta] = await db
     .select({
       plan: tenants.plan,
@@ -156,9 +161,10 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
       cortesia: tenants.cortesia,
       estadoPago: tenants.estadoPago,
       pagoFallidoDesde: tenants.pagoFallidoDesde,
+      cuentasExtra: tenants.cuentasExtra,
     })
     .from(tenants)
-    .where(eq(tenants.id, tenantId))
+    .where(eq(tenants.id, principalId))
     .limit(1);
   const plan = planPorId(cuenta?.plan);
   const facturacion = evaluarFacturacion({
@@ -168,13 +174,19 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
     pagoFallidoDesde: cuenta?.pagoFallidoDesde ?? null,
   });
   const { extrasDelMes } = await import("@/lib/recargas");
-  const [usados, { extra }] = await Promise.all([mensajesIaDelMes(tenantId), extrasDelMes(tenantId)]);
-  const limite = plan.mensajesMes === null ? null : plan.mensajesMes + extra;
+  const ids = await idsDelGrupo(principalId);
+  const [usados, { extra }, sinPlaza] = await Promise.all([
+    mensajesIaDelGrupo(ids),
+    extrasDelMes(principalId),
+    principalId === tenantId ? Promise.resolve(false) : cuentaSinPlaza(tenantId),
+  ]);
+  const limite = plan.mensajesMes === null ? null : plan.mensajesMes + respuestasDeExtras(cuenta?.cuentasExtra ?? 0) + extra;
   const sinMensajes = limite !== null && usados >= limite;
 
   let motivoBloqueo: string | null = null;
   if (plan.id === "sin_plan") motivoBloqueo = "La cuenta no tiene plan";
   else if (facturacion.bloqueadaPorPago) motivoBloqueo = "IA pausada por falta de pago";
+  else if (sinPlaza) motivoBloqueo = "Esta cuenta extra no esta incluida en el plan";
   else if (sinMensajes) motivoBloqueo = "Limite de mensajes del plan alcanzado";
 
   return {
@@ -190,6 +202,23 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
   };
 }
 
+/** Respuestas de la IA de este mes sumando varias cuentas (las de un mismo plan). */
+export async function mensajesIaDelGrupo(ids: string[]): Promise<number> {
+  if (ids.length === 1) return mensajesIaDelMes(ids[0]);
+  const [fila] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(messages)
+    .where(
+      and(
+        inArray(messages.tenantId, ids),
+        eq(messages.origin, "agent"),
+        eq(messages.direction, "out"),
+        gte(messages.createdAt, inicioDeMes())
+      )
+    );
+  return Number(fila?.n ?? 0);
+}
+
 export function costeEstimadoMes(mensajes: number): number {
   return Math.round(mensajes * COSTE_ESTIMADO_MENSAJE_EUR * 100) / 100;
 }
@@ -200,10 +229,13 @@ export function costeEstimadoMes(mensajes: number): number {
  */
 export async function usoParaResponder(tenantId: string): Promise<UsoPlan> {
   const { intentarRecargaAuto, revisarAvisoUso } = await import("@/lib/recargas");
+  const { principalDe } = await import("@/lib/multicuenta");
+  // Recargas y avisos van a la cuenta principal: es la que paga y la que comparte respuestas.
+  const principalId = await principalDe(tenantId);
   let uso = await usoDelPlan(tenantId);
   if (uso.agotado && uso.motivoBloqueo === "Limite de mensajes del plan alcanzado") {
-    if (await intentarRecargaAuto(tenantId)) uso = await usoDelPlan(tenantId);
+    if (await intentarRecargaAuto(principalId)) uso = await usoDelPlan(tenantId);
   }
-  revisarAvisoUso(tenantId, uso.usados, uso.limite).catch(() => {});
+  revisarAvisoUso(principalId, uso.usados, uso.limite).catch(() => {});
   return uso;
 }

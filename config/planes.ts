@@ -27,6 +27,8 @@ export interface LimitesPlan {
   analisisMes: number;
   /** Objetivos de llamada a la vez: 1 = elige call setting o closing; 2 = los dos, con reglas. */
   objetivos: 1 | 2;
+  /** Cuentas de Instagram + Facebook incluidas (la principal cuenta). Comparten las respuestas. */
+  cuentas: number;
 }
 
 export interface PlanCatalogo {
@@ -68,7 +70,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     mensajesMes: 1000,
     precio: 97,
     descripcion: "Para empezar: unas 100 conversaciones al mes.",
-    limites: { equipo: 5, pipelines: 3, etapas: 10, documentos: 20, analisisMes: 1, objetivos: 1 },
+    limites: { equipo: 5, pipelines: 3, etapas: 10, documentos: 20, analisisMes: 1, objetivos: 1, cuentas: 1 },
   },
   {
     id: "pro",
@@ -77,7 +79,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     precio: 247,
     descripcion: "Para cuentas con movimiento: unas 400 conversaciones al mes.",
     destacado: true,
-    limites: { equipo: 15, pipelines: 10, etapas: 25, documentos: 50, analisisMes: 3, objetivos: 2 },
+    limites: { equipo: 15, pipelines: 10, etapas: 25, documentos: 50, analisisMes: 3, objetivos: 2, cuentas: 1 },
   },
   {
     id: "premium",
@@ -85,7 +87,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     mensajesMes: 12000,
     precio: 597,
     descripcion: "Para mucho volumen: unas 1.200 conversaciones al mes.",
-    limites: { equipo: null, pipelines: null, etapas: null, documentos: 150, analisisMes: 10, objetivos: 2 },
+    limites: { equipo: null, pipelines: null, etapas: null, documentos: 150, analisisMes: 10, objetivos: 2, cuentas: 3 },
   },
 ];
 
@@ -137,6 +139,19 @@ export const RECARGA_RESPUESTAS = {
   precio: 49,
   /** Tope de recargas automaticas al mes que puede elegir el cliente. */
   topeMaximo: 5,
+};
+
+/**
+ * Cuenta extra (decision de Mariona, 13 dic 2026): en cualquier plan se puede conectar otra
+ * cuenta (otro Instagram con su pagina de Facebook, con su propio cerebro y su CRM) por 97 €
+ * al mes. Cada cuenta extra suma 1.000 respuestas al mes a las del plan (todas se comparten).
+ * En pago anual se cobra igual que el plan: 10 meses (970 € al año). Mas de `maximo` = plan
+ * de agencias.
+ */
+export const CUENTA_EXTRA = {
+  precio: 97,
+  respuestas: 1000,
+  maximo: 5,
 };
 
 /** Montaje express: pago unico, te lo dejamos montado en 48 h (decision de Mariona, 13 dic 2026). */

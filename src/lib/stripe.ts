@@ -1,9 +1,9 @@
 import "server-only";
 import Stripe from "stripe";
 import { db } from "@/db";
-import { billingEventos, billingPrecios, tenants } from "@/db/schema";
+import { billingEventos, billingPrecios, cobros, tenants } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
-import { ACOMPANAMIENTO, DIAS_PRUEBA, MONTAJE_EXPRESS, PLANES_CATALOGO, RECARGA_ANALISIS, RECARGA_RESPUESTAS, precioAnual, type Periodo } from "../../config/planes";
+import { ACOMPANAMIENTO, CUENTA_EXTRA, DIAS_PRUEBA, MONTAJE_EXPRESS, PLANES_CATALOGO, RECARGA_ANALISIS, RECARGA_RESPUESTAS, precioAnual, type Periodo } from "../../config/planes";
 
 /**
  * Cobros con Stripe Billing (como SetSmart, ManyChat o CloseBot):
@@ -73,6 +73,22 @@ export function articulos(): Articulo[] {
       nombre: `Settervia ${p.nombre} · anual`,
       descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes, pago anual (2 meses gratis)`,
     })),
+    // Cuenta extra (otro Instagram + Facebook): va dentro de la suscripcion del plan, con el
+    // mismo periodo (Stripe no mezcla periodos en una suscripcion).
+    {
+      plan: "cuenta_extra",
+      tipo: "mensual",
+      importeCentimos: CUENTA_EXTRA.precio * 100,
+      nombre: "Settervia · Cuenta extra",
+      descripcion: `Otra cuenta de Instagram y Facebook, con ${CUENTA_EXTRA.respuestas.toLocaleString("es")} respuestas mas al mes`,
+    },
+    {
+      plan: "cuenta_extra",
+      tipo: "anual",
+      importeCentimos: precioAnual({ precio: CUENTA_EXTRA.precio }) * 100,
+      nombre: "Settervia · Cuenta extra · anual",
+      descripcion: `Otra cuenta de Instagram y Facebook, con ${CUENTA_EXTRA.respuestas.toLocaleString("es")} respuestas mas al mes, pago anual`,
+    },
     {
       plan: "acompanamiento",
       tipo: "mensual",
@@ -272,7 +288,7 @@ export async function crearCheckoutMontaje(input: { tenantId: string; email: str
     client_reference_id: input.tenantId,
     tax_id_collection: { enabled: true, required: "if_supported" },
     customer_update: { name: "auto", address: "auto" },
-    invoice_creation: { enabled: true, invoice_data: { footer: PIE_FACTURA } },
+    invoice_creation: { enabled: true, invoice_data: { footer: PIE_FACTURA, metadata: { tenantId: input.tenantId, tipo: "montaje" } } },
     metadata: { tenantId: input.tenantId, tipo: "montaje" },
     success_url: `${base}/plan?montaje=ok`,
     cancel_url: `${base}/plan`,
@@ -299,7 +315,7 @@ export async function crearCheckoutRespuestas(input: { tenantId: string; email: 
       },
     ],
     client_reference_id: input.tenantId,
-    invoice_creation: { enabled: true, invoice_data: { footer: PIE_FACTURA } },
+    invoice_creation: { enabled: true, invoice_data: { footer: PIE_FACTURA, metadata: { tenantId: input.tenantId, tipo: "recarga_respuestas" } } },
     metadata: { tenantId: input.tenantId, tipo: "recarga_respuestas" },
     success_url: `${base}/plan?recarga=ok`,
     cancel_url: `${base}/plan`,
@@ -493,9 +509,14 @@ export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<stri
     return tenantId;
   }
 
-  const item = sub.items.data[0];
+  // La linea del plan (la suscripcion puede llevar tambien la de cuentas extra).
+  const item = sub.items.data.find((i) => PLANES_CATALOGO.some((p) => p.id === i.price?.metadata?.plan)) ?? sub.items.data[0];
   const plan = item?.price?.metadata?.plan ?? sub.metadata?.plan;
   const fin = (item as unknown as { current_period_end?: number })?.current_period_end;
+  const lineaExtra = sub.items.data.find((i) => i.price?.metadata?.plan === "cuenta_extra");
+  const vigenteSub = estado !== "cancelada";
+  const cuentasExtra = vigenteSub ? lineaExtra?.quantity ?? 0 : 0;
+  const periodo = item?.price?.recurring?.interval === "year" ? "anual" : "mensual";
   const [antes] = await db
     .select({ desde: tenants.pagoFallidoDesde })
     .from(tenants)
@@ -508,12 +529,85 @@ export async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<stri
       stripeCustomerId: customer,
       stripeSubscriptionId: sub.id,
       ...(plan && PLANES_CATALOGO.some((p) => p.id === plan) ? { plan } : {}),
+      cuentasExtra,
+      periodo,
       pagoFallidoDesde: estado === "impago" ? antes?.desde ?? new Date() : null,
       suscripcionHasta: fin ? new Date(fin * 1000) : null,
       updatedAt: new Date(),
     })
     .where(eq(tenants.id, tenantId));
+  if (plan && PLANES_CATALOGO.some((p) => p.id === plan)) {
+    const { propagarPlan } = await import("@/lib/multicuenta");
+    await propagarPlan(tenantId, plan);
+  }
   return tenantId;
+}
+
+/**
+ * Pone `cantidad` cuentas extra en la suscripcion del plan (mismo periodo que el plan).
+ * Con la suscripcion activa se factura ya la parte proporcional; en la prueba, nada hasta
+ * que acabe. Devuelve error si no hay suscripcion o el precio no esta sincronizado.
+ */
+export async function ajustarCuentasExtra(principalId: string, cantidad: number): Promise<{ ok: true } | { error: string }> {
+  if (!stripeConfigurado()) return { error: "Los pagos todavia no estan activos" };
+  const [t] = await db.select({ sub: tenants.stripeSubscriptionId }).from(tenants).where(eq(tenants.id, principalId)).limit(1);
+  if (!t?.sub) return { error: "Activa primero el pago del plan" };
+  const s = stripe();
+  const sub = await s.subscriptions.retrieve(t.sub);
+  if (!["active", "trialing", "past_due"].includes(sub.status)) return { error: "Tu suscripcion no esta activa" };
+  const lineaPlan = sub.items.data.find((i) => PLANES_CATALOGO.some((p) => p.id === i.price?.metadata?.plan));
+  const periodo: Periodo = lineaPlan?.price?.recurring?.interval === "year" ? "anual" : "mensual";
+  const linea = sub.items.data.find((i) => i.price?.metadata?.plan === "cuenta_extra");
+  const n = Math.max(0, Math.min(Math.round(cantidad), CUENTA_EXTRA.maximo));
+  const prorrateo = sub.status === "trialing" ? "none" : "always_invoice";
+  if (n === 0) {
+    if (linea) await s.subscriptionItems.del(linea.id, { proration_behavior: prorrateo === "none" ? "none" : "create_prorations" });
+  } else if (linea) {
+    await s.subscriptionItems.update(linea.id, { quantity: n, proration_behavior: prorrateo });
+  } else {
+    const price = await precioActual("cuenta_extra", periodo);
+    if (!price) return { error: "La cuenta extra todavia no esta disponible (sincroniza los precios)" };
+    await s.subscriptionItems.create({ subscription: sub.id, price, quantity: n, proration_behavior: prorrateo });
+  }
+  await db.update(tenants).set({ cuentasExtra: n, updatedAt: new Date() }).where(eq(tenants.id, principalId));
+  return { ok: true };
+}
+
+/**
+ * Apunta en `cobros` cada linea de una factura pagada (para el panel de ingresos). Una sola
+ * vez por linea (indice unico en stripe_ref), aunque Stripe repita el evento.
+ */
+export async function registrarCobrosDeFactura(factura: Stripe.Invoice): Promise<void> {
+  const { clasificarLinea } = await import("@/lib/multicuenta-reglas");
+  const customer = typeof factura.customer === "string" ? factura.customer : factura.customer?.id;
+  const tenantId = await cuentaDeCliente(customer, factura.metadata);
+  const lineas = (factura.lines?.data ?? []) as unknown as Array<{
+    id: string;
+    amount: number;
+    description?: string | null;
+    currency?: string;
+    price?: { metadata?: Stripe.Metadata } | null;
+    pricing?: { price_details?: { price?: string | { metadata?: Stripe.Metadata } } } | null;
+    discount_amounts?: Array<{ amount: number }> | null;
+  }>;
+  const fecha = factura.status_transitions?.paid_at ? new Date(factura.status_transitions.paid_at * 1000) : new Date();
+  const filas = lineas
+    .map((l) => {
+      const p = l.pricing?.price_details?.price;
+      const metaPrecio = l.price?.metadata ?? (typeof p === "object" ? p?.metadata : undefined);
+      const descuento = (l.discount_amounts ?? []).reduce((a, d) => a + (d.amount ?? 0), 0);
+      return {
+        tenantId,
+        tipo: clasificarLinea({ metaPrecio: metaPrecio ?? null }, factura.metadata ?? null),
+        concepto: (l.description ?? "").slice(0, 200),
+        importeCentimos: (l.amount ?? 0) - descuento,
+        moneda: l.currency ?? factura.currency ?? "eur",
+        stripeRef: `${factura.id}:${l.id}`,
+        cobradoAt: fecha,
+      };
+    })
+    .filter((f) => f.importeCentimos !== 0);
+  if (filas.length) await db.insert(cobros).values(filas).onConflictDoNothing();
 }
 
 /** Suscripcion a la que pertenece una factura (cambia de sitio segun la version de la API). */
@@ -643,6 +737,11 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
       break;
     }
     case "invoice.paid": {
+      try {
+        await registrarCobrosDeFactura(evento.data.object as Stripe.Invoice);
+      } catch (err) {
+        console.error("[cobros]", err instanceof Error ? err.message : err);
+      }
       tenantId = await cuentaDeFacturaDelPlan(evento.data.object as Stripe.Invoice);
       if (tenantId) {
         await db

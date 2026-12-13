@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 import { RecargasYMontaje } from "@/components/plan/RecargasYMontaje";
+import { CuentasDelPlan } from "@/components/plan/CuentasDelPlan";
 
 
 interface PlanCatalogo {
@@ -54,6 +55,7 @@ interface Datos {
   limitesCuenta: { limites: Limites; uso: Limites };
   extra: number;
   recarga: { cantidad: number; precio: number; topeMaximo: number; auto: boolean; tope: number };
+  adicional: { nombrePrincipal: string } | null;
   montaje: { activo: boolean; precio: number; nombre: string; descripcion: string; estado: string | null };
 }
 
@@ -114,6 +116,8 @@ export function MiPlan() {
   const interno = datos.plan.id === "interno";
   const suscrita = ["prueba", "activa", "impago", "pausada"].includes(f.estado);
   const pct = datos.limite ? Math.min(100, Math.round((datos.usados / datos.limite) * 100)) : 0;
+  // En una cuenta adicional solo se ve el uso compartido: el plan y los pagos van en la principal.
+  const adicional = datos.adicional;
 
   return (
     <div className="space-y-6">
@@ -167,7 +171,13 @@ export function MiPlan() {
             );
           })}
         </div>
-        {!interno && !f.cortesia && (
+        {adicional && (
+          <p className="text-sm text-muted-foreground">
+            Esta cuenta va con el plan de <strong className="text-foreground">{adicional.nombrePrincipal}</strong> y comparte sus
+            respuestas. El plan y los pagos se gestionan desde esa cuenta.
+          </p>
+        )}
+        {!interno && !f.cortesia && !adicional && (
           <Button variant="outline" render={<Link href="/settings/facturacion" />}>
             <CreditCard className="h-4 w-4 mr-1.5" />
             Tarjeta, facturas y suscripción
@@ -175,7 +185,9 @@ export function MiPlan() {
         )}
       </div>
 
-      {!interno && (
+      <CuentasDelPlan />
+
+      {!interno && !adicional && (
         <RecargasYMontaje
           recarga={datos.recarga}
           montaje={datos.montaje}
@@ -186,7 +198,7 @@ export function MiPlan() {
         />
       )}
 
-      {!interno && !f.cortesia && (
+      {!interno && !f.cortesia && !adicional && (
         <>
           <div>
             <h2 className="font-semibold">Planes</h2>
@@ -295,7 +307,7 @@ export function MiPlan() {
         </>
       )}
 
-      {!interno && <ServicioAcompanamiento datos={datos} onPedido={cargar} />}
+      {!interno && !adicional && <ServicioAcompanamiento datos={datos} onPedido={cargar} />}
     </div>
   );
 }

@@ -13,7 +13,8 @@ import {
 } from "@/db/schema";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { costeEstimadoMes, inicioDeMes, planPorId } from "@/lib/planes";
-import { ACOMPANAMIENTO, ETAPAS_BASE } from "../../config/planes";
+import { ETAPAS_BASE } from "../../config/planes";
+import { cuotaMensual } from "@/lib/multicuenta-reglas";
 import { CHANNELS } from "@/lib/channels/types";
 
 /**
@@ -116,6 +117,8 @@ export interface FilaUsuarioAdmin {
     cortesia: boolean;
     estadoPago: string;
     precioMes: number;
+    principal: string | null;
+    cuentasExtra: number;
     estado: string;
     instagram: boolean;
     facebook: boolean;
@@ -147,6 +150,9 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
       cortesia: tenants.cortesia,
       estadoPago: tenants.estadoPago,
       estado: tenants.status,
+      principal: tenants.cuentaPrincipalId,
+      cuentasExtra: tenants.cuentasExtra,
+      periodo: tenants.periodo,
     })
     .from(tenantMembers)
     .innerJoin(tenants, eq(tenants.id, tenantMembers.tenantId))
@@ -210,7 +216,12 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
         montaje: m.montaje,
         cortesia: m.cortesia,
         estadoPago: m.estadoPago,
-        precioMes: planPorId(m.plan).precio + (m.modalidad === "acompanado" ? ACOMPANAMIENTO.mensual : 0),
+        // Cuota mensual real (plan + cuentas extra + acompanamiento, anual repartido); 0 en las adicionales.
+        precioMes: m.principal
+          ? 0
+          : cuotaMensual({ plan: m.plan, periodo: m.periodo, cuentasExtra: m.cuentasExtra, acompanamiento: m.modalidad === "acompanado", cortesia: m.cortesia, estadoPago: m.estadoPago }),
+        principal: m.principal ? membresias.find((x) => x.tenantId === m.principal)?.nombre ?? "otra cuenta" : null,
+        cuentasExtra: m.cuentasExtra,
         estado: m.estado,
         instagram: canales.some((c) => c.tenantId === m.tenantId && c.platform === "instagram"),
         facebook: canales.some((c) => c.tenantId === m.tenantId && c.platform === "facebook"),
