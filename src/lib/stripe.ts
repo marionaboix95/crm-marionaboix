@@ -70,7 +70,7 @@ export function articulos(): Articulo[] {
       plan: p.id,
       tipo: "anual" as const,
       importeCentimos: Math.round(precioAnual(p) * 100),
-      nombre: `GoodWood ${p.nombre} · anual`,
+      nombre: `Settervia ${p.nombre} · anual`,
       descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes, pago anual (2 meses gratis)`,
     })),
     {
