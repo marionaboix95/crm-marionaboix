@@ -46,7 +46,7 @@ export function urlApp(origen?: string): string {
 // Precios
 // ---------------------------------------------------------------------------
 
-/** Todo lo que se vende: los tres planes (mensuales) y el acompanamiento (alta + cuota). */
+/** Todo lo que se vende: los cuatro planes (mensuales, trimestrales y anuales) y el acompanamiento (alta + cuota). */
 interface Articulo {
   plan: string;
   /** mensual | trimestral | anual | alta (pago unico) */

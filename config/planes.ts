@@ -200,7 +200,7 @@ export function planSiguiente(planId: string | null | undefined): PlanCatalogo |
 }
 
 /**
- * Cuenta extra (decision de Mariona, 13 dic 2026): en cualquier plan se puede conectar otra
+ * Cuenta extra (decision de Mariona, 13 dic 2026): desde el Basico (Inicio no, 14 dic 2026) se puede conectar otra
  * cuenta (otro Instagram con su pagina de Facebook, con su propio cerebro y su CRM) por 97 €
  * al mes. Cada cuenta extra suma 1.000 respuestas al mes a las del plan (todas se comparten).
  * En pago anual se cobra igual que el plan: 10 meses (970 € al año). Mas de `maximo` = plan

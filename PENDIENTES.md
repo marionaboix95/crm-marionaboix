@@ -15,6 +15,8 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 
 ## Palabras clave con lead magnet (14 dic 2026)
 - [ ] Aplicar en la base de produccion la migracion 20261214140000_campanas_lead_magnet.sql.
+- [ ] Aplicar en la base de produccion la migracion 20261214150000_impagos_trimestral.sql (plan de precios: avisos de
+      cobro fallido y oferta trimestral). Sin ella, crear cuentas nuevas puede fallar.
 - [ ] Bucket de archivos (S3/R2) para subir documentos; mientras, las campanas usan enlace (Drive, Canva...).
 - [ ] Con el dominio propio: APP_BASE_URL para que el enlace salga como settervia.com/d/...
 - [ ] Probar con un post real de Instagram y de Facebook (comentario, datos, entrega, apertura).
