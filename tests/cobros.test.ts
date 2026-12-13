@@ -4,7 +4,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({ db: {} }));
 
 import { evaluarFacturacion, planPorId } from "@/lib/planes";
-import { estadoDesdeStripe } from "@/lib/stripe";
+import { esDeAcompanamiento, estadoDesdeStripe } from "@/lib/stripe";
+import type Stripe from "stripe";
+import { ACOMPANAMIENTO } from "../config/planes";
 
 const DIA = 86_400_000;
 const ahora = new Date("2026-12-13T12:00:00Z");
@@ -43,11 +45,18 @@ describe("cobros: estados de Stripe", () => {
   });
 });
 
-describe("planes: modalidades", () => {
-  it("mismos limites, distinto precio", () => {
-    const a = planPorId("pro", "autonomo");
-    const b = planPorId("pro", "acompanado");
-    expect(a.mensajesMes).toBe(b.mensajesMes);
-    expect(b.precio).toBeGreaterThan(a.precio);
+describe("acompanamiento aparte", () => {
+  it("los planes tienen un solo precio y el acompanamiento va por separado", () => {
+    expect(planPorId("pro").precio).toBe(247);
+    expect(ACOMPANAMIENTO.alta).toBeGreaterThan(0);
+    expect(ACOMPANAMIENTO.mensual).toBeGreaterThan(planPorId("premium").precio);
+  });
+  it("reconoce la suscripcion del acompanamiento por su metadata o su precio", () => {
+    const vacio = { data: [] } as unknown as Stripe.Subscription["items"];
+    expect(esDeAcompanamiento({ metadata: { tipo: "acompanamiento" }, items: vacio })).toBe(true);
+    const items = { data: [{ price: { metadata: { plan: "acompanamiento" } } }] } as unknown as Stripe.Subscription["items"];
+    expect(esDeAcompanamiento({ metadata: {}, items })).toBe(true);
+    const plan = { data: [{ price: { metadata: { plan: "pro" } } }] } as unknown as Stripe.Subscription["items"];
+    expect(esDeAcompanamiento({ metadata: { tipo: "plan" }, items: plan })).toBe(false);
   });
 });

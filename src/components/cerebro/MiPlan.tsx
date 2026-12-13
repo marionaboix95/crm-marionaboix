@@ -7,26 +7,27 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 
-type Modalidad = "autonomo" | "acompanado";
 
 interface PlanCatalogo {
   id: string;
   nombre: string;
   mensajesMes: number;
-  precio: Record<Modalidad, number>;
+  precio: number;
   descripcion: string;
   destacado?: boolean;
 }
 
 interface Datos {
   plan: { id: string; nombre: string };
-  modalidad: Modalidad;
+  acompanamiento: boolean;
   usados: number;
   limite: number | null;
   facturacion: { estado: string; cortesia: boolean; diasParaPausa: number | null; bloqueadaPorPago: boolean };
   motivoBloqueo: string | null;
   catalogo: PlanCatalogo[];
-  modalidades: Record<Modalidad, { nombre: string; incluye: string[] }>;
+  incluido: string[];
+  servicio: { nombre: string; resumen: string; alta: number; mensual: number; mesesMinimos: number; incluye: string[] };
+  acompanamientoSolicitado: boolean;
   diasPrueba: number;
   pagosActivos: boolean;
   tieneCliente: boolean;
@@ -50,7 +51,6 @@ const ESTADOS: Record<string, string> = {
 
 export function MiPlan() {
   const [datos, setDatos] = useState<Datos | null>(null);
-  const [modalidad, setModalidad] = useState<Modalidad>("autonomo");
   const [cargando, setCargando] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
@@ -58,7 +58,6 @@ export function MiPlan() {
     if (!r.ok) return;
     const d: Datos = await r.json();
     setDatos(d);
-    setModalidad(d.modalidad);
   }, []);
 
   useEffect(() => {
@@ -66,6 +65,8 @@ export function MiPlan() {
     const q = new URLSearchParams(window.location.search).get("pago");
     if (q === "ok") toast.success("Listo! Tu plan se activa en unos segundos.");
     if (q === "cancelado") toast.message("Pago cancelado: no se te ha cobrado nada.");
+    if (new URLSearchParams(window.location.search).get("acompanamiento") === "ok")
+      toast.success("Acompanamiento contratado. Te escribimos para la llamada de arranque.");
   }, [cargar]);
 
   async function ir(ruta: string, cuerpo?: object, clave = ruta) {
@@ -114,7 +115,7 @@ export function MiPlan() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <span>
             Plan: <strong>{datos.plan.nombre}</strong>
-            {!interno && datos.plan.id !== "sin_plan" && ` · ${datos.modalidades[datos.modalidad].nombre}`}
+            {datos.acompanamiento && " · con acompanamiento"}
           </span>
           {!interno && <span className="text-muted-foreground">Pago: {f.cortesia ? "regalado" : ESTADOS[f.estado] ?? f.estado}</span>}
         </div>
@@ -140,24 +141,12 @@ export function MiPlan() {
 
       {!interno && !f.cortesia && (
         <>
-          <div className="inline-flex rounded-xl border bg-card p-1">
-            {(Object.keys(datos.modalidades) as Modalidad[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setModalidad(m)}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm cursor-pointer",
-                  modalidad === m ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground"
-                )}
-              >
-                {datos.modalidades[m].nombre}
-              </button>
-            ))}
+          <div>
+            <h2 className="font-semibold">Planes</h2>
+            <p className="text-sm text-muted-foreground">Lo configuras y lo usas por tu cuenta. Todos incluyen:</p>
           </div>
-
           <ul className="grid gap-1 text-sm text-muted-foreground">
-            {datos.modalidades[modalidad].incluye.map((x) => (
+            {datos.incluido.map((x) => (
               <li key={x} className="flex items-start gap-1.5">
                 <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                 {x}
@@ -167,7 +156,7 @@ export function MiPlan() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {datos.catalogo.map((p) => {
-              const actual = p.id === datos.plan.id && modalidad === datos.modalidad && suscrita;
+              const actual = p.id === datos.plan.id && suscrita;
               return (
                 <div
                   key={p.id}
@@ -183,7 +172,7 @@ export function MiPlan() {
                       {p.destacado && <Sparkles className="h-3.5 w-3.5 text-primary" />}
                     </p>
                     <p className="text-2xl font-semibold mt-1">
-                      {euros(p.precio[modalidad])}
+                      {euros(p.precio)}
                       <span className="text-sm font-normal text-muted-foreground"> /mes</span>
                     </p>
                   </div>
@@ -199,7 +188,7 @@ export function MiPlan() {
                     <p className="text-xs text-muted-foreground">Para cambiar de plan usa Gestionar pago.</p>
                   ) : datos.pagosActivos ? (
                     <Button
-                      onClick={() => ir("/api/billing/checkout", { plan: p.id, modalidad }, p.id)}
+                      onClick={() => ir("/api/billing/checkout", { plan: p.id }, p.id)}
                       disabled={cargando !== null}
                       className="cursor-pointer"
                     >
@@ -220,6 +209,76 @@ export function MiPlan() {
             Precios sin impuestos. Puedes cancelar cuando quieras desde Gestionar pago.
           </p>
         </>
+      )}
+
+      {!interno && <ServicioAcompanamiento datos={datos} cargando={cargando} onContratar={() => ir("/api/billing/checkout", { plan: "acompanamiento" }, "acompanamiento")} onPedido={cargar} />}
+    </div>
+  );
+}
+
+function ServicioAcompanamiento({
+  datos,
+  cargando,
+  onContratar,
+  onPedido,
+}: {
+  datos: Datos;
+  cargando: string | null;
+  onContratar: () => void;
+  onPedido: () => void;
+}) {
+  const sv = datos.servicio;
+  const [enviando, setEnviando] = useState(false);
+
+  async function pedirLlamada() {
+    setEnviando(true);
+    const r = await fetch("/api/plan/acompanamiento", { method: "POST" });
+    setEnviando(false);
+    if (!r.ok) return toast.error("No se pudo enviar");
+    toast.success("Hecho. Te contactamos para la llamada.");
+    onPedido();
+  }
+
+  return (
+    <div className="rounded-2xl border-2 border-primary/40 bg-card p-5 shadow-sm space-y-3">
+      <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-primary">
+        <Sparkles className="h-4 w-4" /> Servicio aparte
+      </div>
+      <div>
+        <p className="text-lg font-semibold">{sv.nombre}</p>
+        <p className="text-sm text-muted-foreground">{sv.resumen} Se suma a cualquier plan.</p>
+      </div>
+      <ul className="grid gap-1 text-sm">
+        {sv.incluye.map((x) => (
+          <li key={x} className="flex items-start gap-1.5">
+            <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+            {x}
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm">
+        <strong>{euros(sv.alta)}</strong> de puesta en marcha + <strong>{euros(sv.mensual)}</strong>/mes
+        <span className="text-muted-foreground"> · minimo {sv.mesesMinimos} meses</span>
+      </p>
+      {datos.acompanamiento ? (
+        <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
+          <Check className="h-4 w-4" /> Ya lo tienes contratado
+        </p>
+      ) : !datos.puedeGestionar ? null : (
+        <div className="flex flex-wrap gap-2">
+          {datos.acompanamientoSolicitado ? (
+            <p className="text-sm text-muted-foreground">Nos has pedido una llamada: te contactamos muy pronto.</p>
+          ) : (
+            <Button variant="outline" className="cursor-pointer" disabled={enviando} onClick={pedirLlamada}>
+              {enviando ? "Enviando..." : "Quiero una llamada para verlo"}
+            </Button>
+          )}
+          {datos.pagosActivos && (
+            <Button className="cursor-pointer" disabled={cargando !== null} onClick={onContratar}>
+              {cargando === "acompanamiento" ? "Abriendo pago..." : "Contratar ahora"}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

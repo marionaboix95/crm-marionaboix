@@ -10,7 +10,8 @@ import {
   tenants,
 } from "@/db/schema";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
-import { costeEstimadoMes, esModalidad, inicioDeMes, planPorId } from "@/lib/planes";
+import { costeEstimadoMes, inicioDeMes, planPorId } from "@/lib/planes";
+import { ACOMPANAMIENTO } from "../../config/planes";
 import { CHANNELS } from "@/lib/channels/types";
 import { sincronizarPipeline } from "@/lib/pipeline/sincronizar";
 
@@ -38,7 +39,7 @@ export async function crearCuenta(input: {
   nombre: string;
   propietariaId: string;
   plan?: string;
-  modalidad?: "autonomo" | "acompanado";
+  acompanamiento?: boolean;
   cortesia?: boolean;
 }): Promise<{ tenantId: string }> {
   const [cuenta] = await db
@@ -48,7 +49,7 @@ export async function crearCuenta(input: {
       slug: slugAleatorio(input.nombre),
       ownerId: input.propietariaId,
       plan: input.plan ?? "sin_plan",
-      modalidad: input.modalidad ?? "autonomo",
+      modalidad: input.acompanamiento ? "acompanado" : "autonomo",
       cortesia: input.cortesia ?? false,
       status: "activa",
     })
@@ -85,7 +86,8 @@ export interface FilaUsuarioAdmin {
     nombre: string;
     rol: string;
     plan: string;
-    modalidad: string;
+    acompanamiento: boolean;
+    acompanamientoSolicitado: string | null;
     cortesia: boolean;
     estadoPago: string;
     precioMes: number;
@@ -115,6 +117,7 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
       nombre: tenants.name,
       plan: tenants.plan,
       modalidad: tenants.modalidad,
+      solicitado: tenants.acompanamientoSolicitadoEn,
       cortesia: tenants.cortesia,
       estadoPago: tenants.estadoPago,
       estado: tenants.status,
@@ -176,17 +179,18 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
         nombre: m.nombre,
         rol: m.rol,
         plan: m.plan,
-        modalidad: m.modalidad,
+        acompanamiento: m.modalidad === "acompanado",
+        acompanamientoSolicitado: m.solicitado ? new Date(m.solicitado).toISOString() : null,
         cortesia: m.cortesia,
         estadoPago: m.estadoPago,
-        precioMes: planPorId(m.plan, esModalidad(m.modalidad) ? m.modalidad : "autonomo").precio,
+        precioMes: planPorId(m.plan).precio + (m.modalidad === "acompanado" ? ACOMPANAMIENTO.mensual : 0),
         estado: m.estado,
         instagram: canales.some((c) => c.tenantId === m.tenantId && c.platform === "instagram"),
         facebook: canales.some((c) => c.tenantId === m.tenantId && c.platform === "facebook"),
         iaActiva: ia.some((c) => c.tenantId === m.tenantId),
         contactos: conteos.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
         mensajesIaMes: usoMes.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
-        limiteMes: planPorId(m.plan, esModalidad(m.modalidad) ? m.modalidad : "autonomo").mensajesMes,
+        limiteMes: planPorId(m.plan).mensajesMes,
         costeEstimadoMes: costeEstimadoMes(usoMes.find((c) => c.tenantId === m.tenantId)?.n ?? 0),
       })),
   }));

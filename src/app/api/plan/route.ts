@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { tenants } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { requireMember } from "@/lib/api-auth";
-import { MODALIDADES, PLANES_CATALOGO, usoDelPlan } from "@/lib/planes";
+import { ACOMPANAMIENTO, INCLUIDO_EN_PLANES, PLANES_CATALOGO, usoDelPlan } from "@/lib/planes";
 import { stripeConfigurado } from "@/lib/stripe";
 import { DIAS_PRUEBA } from "../../../../config/planes";
 
@@ -19,7 +19,7 @@ export async function GET() {
   const [uso, [cuenta]] = await Promise.all([
     usoDelPlan(auth.member.tenantId),
     db
-      .select({ customer: tenants.stripeCustomerId, nota: tenants.cortesiaNota })
+      .select({ customer: tenants.stripeCustomerId, nota: tenants.cortesiaNota, solicitado: tenants.acompanamientoSolicitadoEn })
       .from(tenants)
       .where(eq(tenants.id, auth.member.tenantId))
       .limit(1),
@@ -27,7 +27,9 @@ export async function GET() {
   return NextResponse.json({
     ...uso,
     catalogo: PLANES_CATALOGO,
-    modalidades: MODALIDADES,
+    incluido: INCLUIDO_EN_PLANES,
+    servicio: ACOMPANAMIENTO,
+    acompanamientoSolicitado: Boolean(cuenta?.solicitado),
     diasPrueba: DIAS_PRUEBA,
     pagosActivos: stripeConfigurado(),
     tieneCliente: Boolean(cuenta?.customer),

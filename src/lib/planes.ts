@@ -3,10 +3,10 @@ import { db } from "@/db";
 import { messages, tenants } from "@/db/schema";
 import { and, eq, gte, sql } from "drizzle-orm";
 import {
+  ACOMPANAMIENTO,
   DIAS_GRACIA_IMPAGO,
-  MODALIDADES,
+  INCLUIDO_EN_PLANES,
   PLANES_CATALOGO,
-  type Modalidad,
 } from "../../config/planes";
 
 /**
@@ -19,7 +19,7 @@ import {
 export interface Plan {
   id: string;
   nombre: string;
-  /** Euros al mes de la modalidad pedida (0 si interno o sin plan). */
+  /** Euros al mes (0 si interno o sin plan). */
   precio: number;
   /** Respuestas de la IA al mes. null = sin limite. */
   mensajesMes: number | null;
@@ -46,18 +46,14 @@ const INTERNO: Plan = {
   elegible: false,
 };
 
-export function esModalidad(valor: unknown): valor is Modalidad {
-  return valor === "autonomo" || valor === "acompanado";
-}
-
-export function planPorId(id: string | null | undefined, modalidad: Modalidad = "autonomo"): Plan {
+export function planPorId(id: string | null | undefined): Plan {
   if (id === "interno") return INTERNO;
   const p = PLANES_CATALOGO.find((x) => x.id === id);
   if (!p) return SIN_PLAN;
   return {
     id: p.id,
     nombre: p.nombre,
-    precio: p.precio[modalidad],
+    precio: p.precio,
     mensajesMes: p.mensajesMes,
     descripcion: p.descripcion,
     elegible: true,
@@ -67,7 +63,7 @@ export function planPorId(id: string | null | undefined, modalidad: Modalidad = 
 /** Todos los planes que se pueden asignar (para validar entradas). */
 export const PLANES: Plan[] = [SIN_PLAN, ...PLANES_CATALOGO.map((p) => planPorId(p.id)), INTERNO];
 
-export { MODALIDADES, PLANES_CATALOGO };
+export { ACOMPANAMIENTO, INCLUIDO_EN_PLANES, PLANES_CATALOGO };
 
 /** Primer instante del mes en curso (UTC). */
 export function inicioDeMes(ahora = new Date()): Date {
@@ -138,7 +134,8 @@ export function evaluarFacturacion(
 
 export interface UsoPlan {
   plan: Plan;
-  modalidad: Modalidad;
+  /** true si tiene contratado el servicio de acompanamiento. */
+  acompanamiento: boolean;
   usados: number;
   limite: number | null;
   restantes: number | null;
@@ -160,8 +157,7 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
     .from(tenants)
     .where(eq(tenants.id, tenantId))
     .limit(1);
-  const modalidad: Modalidad = esModalidad(cuenta?.modalidad) ? cuenta.modalidad : "autonomo";
-  const plan = planPorId(cuenta?.plan, modalidad);
+  const plan = planPorId(cuenta?.plan);
   const facturacion = evaluarFacturacion({
     plan: cuenta?.plan ?? "sin_plan",
     cortesia: cuenta?.cortesia ?? false,
@@ -179,7 +175,7 @@ export async function usoDelPlan(tenantId: string): Promise<UsoPlan> {
 
   return {
     plan,
-    modalidad,
+    acompanamiento: cuenta?.modalidad === "acompanado",
     usados,
     limite,
     restantes: limite === null ? null : Math.max(0, limite - usados),

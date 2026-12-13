@@ -258,8 +258,12 @@ export const tenants = pgTable("tenants", {
   status: text("status").notNull().default("activa"),
   /** Perfil de Zernio de la cuenta (las redes de cada cuenta viven en su perfil). */
   zernioProfileId: text("zernio_profile_id"),
-  /** autonomo (por su cuenta) | acompanado (con acompanamiento personalizado). */
+  /** autonomo | acompanado = tiene contratado el servicio de acompanamiento (aparte del plan). */
   modalidad: text("modalidad").notNull().default("autonomo"),
+  /** Suscripcion de Stripe del servicio de acompanamiento (distinta de la del plan). */
+  stripeAcompanamientoId: text("stripe_acompanamiento_id"),
+  /** Cuando pidio desde la app una llamada para el acompanamiento (null = no lo ha pedido). */
+  acompanamientoSolicitadoEn: timestamp("acompanamiento_solicitado_en", { withTimezone: true }),
   /** true = plan regalado por la plataforma: no se le cobra ni se le bloquea por pago. */
   cortesia: boolean("cortesia").notNull().default(false),
   cortesiaNota: text("cortesia_nota"),

@@ -3,8 +3,7 @@ import Stripe from "stripe";
 import { db } from "@/db";
 import { billingEventos, billingPrecios, tenants } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
-import { DIAS_PRUEBA, PLANES_CATALOGO, type Modalidad } from "../../config/planes";
-import { MODALIDADES } from "../../config/planes";
+import { ACOMPANAMIENTO, DIAS_PRUEBA, PLANES_CATALOGO } from "../../config/planes";
 
 /**
  * Cobros con Stripe Billing (como SetSmart, ManyChat o CloseBot):
@@ -47,87 +46,116 @@ export function urlApp(origen?: string): string {
 // Precios
 // ---------------------------------------------------------------------------
 
+/** Todo lo que se vende: los tres planes (mensuales) y el acompanamiento (alta + cuota). */
+interface Articulo {
+  plan: string;
+  /** mensual | alta (pago unico) */
+  tipo: "mensual" | "alta";
+  importeCentimos: number;
+  nombre: string;
+  descripcion: string;
+}
+
+export function articulos(): Articulo[] {
+  return [
+    ...PLANES_CATALOGO.map((p) => ({
+      plan: p.id,
+      tipo: "mensual" as const,
+      importeCentimos: Math.round(p.precio * 100),
+      nombre: `GoodWood ${p.nombre}`,
+      descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes`,
+    })),
+    {
+      plan: "acompanamiento",
+      tipo: "mensual",
+      importeCentimos: Math.round(ACOMPANAMIENTO.mensual * 100),
+      nombre: `GoodWood · ${ACOMPANAMIENTO.nombre}`,
+      descripcion: "Cuota mensual del acompanamiento",
+    },
+    {
+      plan: "acompanamiento",
+      tipo: "alta",
+      importeCentimos: Math.round(ACOMPANAMIENTO.alta * 100),
+      nombre: "GoodWood · Puesta en marcha del acompanamiento",
+      descripcion: "Pago unico: llamada de arranque y montaje del cerebro",
+    },
+  ];
+}
+
 /**
- * Crea en Stripe un producto por plan y un precio mensual por modalidad, segun
- * config/planes.ts. Idempotente: si el precio con ese importe ya existe, no lo repite.
+ * Crea en Stripe un producto y un precio por articulo, segun config/planes.ts.
+ * Idempotente: si el precio con ese importe ya existe, no lo repite.
  */
 export async function sincronizarPrecios(): Promise<{ creados: number; existentes: number }> {
   const s = stripe();
   let creados = 0;
   let existentes = 0;
-  for (const plan of PLANES_CATALOGO) {
-    for (const modalidad of Object.keys(MODALIDADES) as Modalidad[]) {
-      const importe = Math.round(plan.precio[modalidad] * 100);
-      const [ya] = await db
-        .select()
-        .from(billingPrecios)
-        .where(
-          and(
-            eq(billingPrecios.plan, plan.id),
-            eq(billingPrecios.modalidad, modalidad),
-            eq(billingPrecios.importeCentimos, importe)
-          )
+  for (const art of articulos()) {
+    const [ya] = await db
+      .select()
+      .from(billingPrecios)
+      .where(
+        and(
+          eq(billingPrecios.plan, art.plan),
+          eq(billingPrecios.modalidad, art.tipo),
+          eq(billingPrecios.importeCentimos, art.importeCentimos)
         )
-        .limit(1);
-      if (ya) {
-        existentes++;
-        continue;
-      }
-      const lookup = `goodwood_${plan.id}_${modalidad}_${importe}`;
-      const encontrados = await s.prices.list({ lookup_keys: [lookup], limit: 1 });
-      let precio = encontrados.data[0];
-      if (!precio) {
-        const producto = await s.products.create(
-          {
-            name: `GoodWood ${plan.nombre} · ${MODALIDADES[modalidad].nombre}`,
-            description: `${plan.mensajesMes.toLocaleString("es")} respuestas de la IA al mes`,
-            metadata: { plan: plan.id, modalidad },
-          },
-          { idempotencyKey: `producto-${lookup}` }
-        );
-        precio = await s.prices.create(
-          {
-            product: producto.id,
-            currency: "eur",
-            unit_amount: importe,
-            recurring: { interval: "month" },
-            lookup_key: lookup,
-            tax_behavior: "exclusive",
-            metadata: { plan: plan.id, modalidad },
-          },
-          { idempotencyKey: `precio-${lookup}` }
-        );
-        creados++;
-      } else {
-        existentes++;
-      }
-      await db
-        .insert(billingPrecios)
-        .values({
-          plan: plan.id,
-          modalidad,
-          importeCentimos: importe,
-          stripeProductId: typeof precio.product === "string" ? precio.product : precio.product.id,
-          stripePriceId: precio.id,
-        })
-        .onConflictDoNothing();
+      )
+      .limit(1);
+    if (ya) {
+      existentes++;
+      continue;
     }
+    const lookup = `goodwood_${art.plan}_${art.tipo}_${art.importeCentimos}`;
+    const encontrados = await s.prices.list({ lookup_keys: [lookup], limit: 1 });
+    let precio = encontrados.data[0];
+    if (!precio) {
+      const metadata = { plan: art.plan, tipo: art.tipo };
+      const producto = await s.products.create(
+        { name: art.nombre, description: art.descripcion, metadata },
+        { idempotencyKey: `producto-${lookup}` }
+      );
+      precio = await s.prices.create(
+        {
+          product: producto.id,
+          currency: "eur",
+          unit_amount: art.importeCentimos,
+          ...(art.tipo === "mensual" ? { recurring: { interval: "month" as const } } : {}),
+          lookup_key: lookup,
+          tax_behavior: "exclusive",
+          metadata,
+        },
+        { idempotencyKey: `precio-${lookup}` }
+      );
+      creados++;
+    } else {
+      existentes++;
+    }
+    await db
+      .insert(billingPrecios)
+      .values({
+        plan: art.plan,
+        modalidad: art.tipo,
+        importeCentimos: art.importeCentimos,
+        stripeProductId: typeof precio.product === "string" ? precio.product : precio.product.id,
+        stripePriceId: precio.id,
+      })
+      .onConflictDoNothing();
   }
   return { creados, existentes };
 }
 
-async function precioActual(plan: string, modalidad: Modalidad): Promise<string | null> {
-  const p = PLANES_CATALOGO.find((x) => x.id === plan);
-  if (!p) return null;
-  const importe = Math.round(p.precio[modalidad] * 100);
+async function precioActual(plan: string, tipo: "mensual" | "alta"): Promise<string | null> {
+  const art = articulos().find((a) => a.plan === plan && a.tipo === tipo);
+  if (!art) return null;
   const [fila] = await db
     .select({ id: billingPrecios.stripePriceId })
     .from(billingPrecios)
     .where(
       and(
         eq(billingPrecios.plan, plan),
-        eq(billingPrecios.modalidad, modalidad),
-        eq(billingPrecios.importeCentimos, importe)
+        eq(billingPrecios.modalidad, tipo),
+        eq(billingPrecios.importeCentimos, art.importeCentimos)
       )
     )
     .limit(1);
@@ -158,10 +186,9 @@ export async function crearCheckout(input: {
   tenantId: string;
   email: string;
   plan: string;
-  modalidad: Modalidad;
   origen: string;
 }): Promise<{ url: string } | { error: string }> {
-  const price = await precioActual(input.plan, input.modalidad);
+  const price = await precioActual(input.plan, "mensual");
   if (!price) return { error: "Ese plan todavia no esta disponible para contratar" };
   const customer = await clienteStripeDe(input.tenantId, input.email);
   const base = urlApp(input.origen);
@@ -177,10 +204,49 @@ export async function crearCheckout(input: {
     automatic_tax: { enabled: process.env.STRIPE_TAX === "true" },
     subscription_data: {
       ...(DIAS_PRUEBA > 0 ? { trial_period_days: DIAS_PRUEBA } : {}),
-      metadata: { tenantId: input.tenantId, plan: input.plan, modalidad: input.modalidad },
+      metadata: { tenantId: input.tenantId, plan: input.plan, tipo: "plan" },
     },
-    metadata: { tenantId: input.tenantId, plan: input.plan, modalidad: input.modalidad },
+    metadata: { tenantId: input.tenantId, plan: input.plan, tipo: "plan" },
     success_url: `${base}/plan?pago=ok`,
+    cancel_url: `${base}/plan?pago=cancelado`,
+  });
+  if (!sesion.url) return { error: "Stripe no devolvio la pagina de pago" };
+  return { url: sesion.url };
+}
+
+/**
+ * Contratar el acompanamiento: pago de puesta en marcha + cuota mensual, en una
+ * suscripcion propia (aparte de la del plan, para que cancelar uno no toque el otro).
+ */
+export async function crearCheckoutAcompanamiento(input: {
+  tenantId: string;
+  email: string;
+  origen: string;
+}): Promise<{ url: string } | { error: string }> {
+  const [mensual, alta] = await Promise.all([
+    precioActual("acompanamiento", "mensual"),
+    precioActual("acompanamiento", "alta"),
+  ]);
+  if (!mensual || !alta) return { error: "El acompanamiento todavia no esta disponible para contratar" };
+  const customer = await clienteStripeDe(input.tenantId, input.email);
+  const base = urlApp(input.origen);
+  const meta = { tenantId: input.tenantId, plan: "acompanamiento", tipo: "acompanamiento" };
+  const sesion = await stripe().checkout.sessions.create({
+    mode: "subscription",
+    customer,
+    line_items: [
+      { price: mensual, quantity: 1 },
+      { price: alta, quantity: 1 },
+    ],
+    client_reference_id: input.tenantId,
+    allow_promotion_codes: true,
+    billing_address_collection: "required",
+    tax_id_collection: { enabled: true },
+    customer_update: { name: "auto", address: "auto" },
+    automatic_tax: { enabled: process.env.STRIPE_TAX === "true" },
+    subscription_data: { metadata: meta },
+    metadata: meta,
+    success_url: `${base}/plan?acompanamiento=ok`,
     cancel_url: `${base}/plan?pago=cancelado`,
   });
   if (!sesion.url) return { error: "Stripe no devolvio la pagina de pago" };
@@ -235,14 +301,36 @@ async function cuentaDeCliente(customer: string | null | undefined, metadata?: S
   return fila?.id ?? null;
 }
 
+/** true si la suscripcion es la del servicio de acompanamiento (no la del plan). */
+export function esDeAcompanamiento(sub: Pick<Stripe.Subscription, "metadata" | "items">): boolean {
+  if (sub.metadata?.tipo === "acompanamiento") return true;
+  return sub.items.data.some((i) => i.price?.metadata?.plan === "acompanamiento");
+}
+
 async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<string | null> {
   const customer = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
   const tenantId = await cuentaDeCliente(customer, sub.metadata);
   if (!tenantId) return null;
   const estado = estadoDesdeStripe(sub.status);
+
+  // Acompanamiento: solo enciende o apaga el servicio; el plan y su pago no se tocan.
+  if (esDeAcompanamiento(sub)) {
+    const vigente = estado === "prueba" || estado === "activa" || estado === "impago";
+    await db
+      .update(tenants)
+      .set({
+        stripeCustomerId: customer,
+        stripeAcompanamientoId: sub.id,
+        modalidad: vigente ? "acompanado" : "autonomo",
+        ...(vigente ? { acompanamientoSolicitadoEn: null } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(tenants.id, tenantId));
+    return tenantId;
+  }
+
   const item = sub.items.data[0];
   const plan = item?.price?.metadata?.plan ?? sub.metadata?.plan;
-  const modalidad = item?.price?.metadata?.modalidad ?? sub.metadata?.modalidad;
   const fin = (item as unknown as { current_period_end?: number })?.current_period_end;
   const [antes] = await db
     .select({ desde: tenants.pagoFallidoDesde })
@@ -256,12 +344,41 @@ async function aplicarSuscripcion(sub: Stripe.Subscription): Promise<string | nu
       stripeCustomerId: customer,
       stripeSubscriptionId: sub.id,
       ...(plan && PLANES_CATALOGO.some((p) => p.id === plan) ? { plan } : {}),
-      ...(modalidad === "autonomo" || modalidad === "acompanado" ? { modalidad } : {}),
       pagoFallidoDesde: estado === "impago" ? antes?.desde ?? new Date() : null,
       suscripcionHasta: fin ? new Date(fin * 1000) : null,
       updatedAt: new Date(),
     })
     .where(eq(tenants.id, tenantId));
+  return tenantId;
+}
+
+/** Suscripcion a la que pertenece una factura (cambia de sitio segun la version de la API). */
+function suscripcionDeFactura(factura: Stripe.Invoice): string | null {
+  const f = factura as unknown as {
+    subscription?: string | { id: string } | null;
+    parent?: { subscription_details?: { subscription?: string | { id: string } | null } | null } | null;
+  };
+  const sub = f.subscription ?? f.parent?.subscription_details?.subscription ?? null;
+  return typeof sub === "string" ? sub : sub?.id ?? null;
+}
+
+/**
+ * Cuenta cuyo PLAN cobra esta factura. Las facturas del acompanamiento no cambian el
+ * estado de pago del plan (devuelve null para ellas).
+ */
+async function cuentaDeFacturaDelPlan(factura: Stripe.Invoice): Promise<string | null> {
+  const customer = typeof factura.customer === "string" ? factura.customer : factura.customer?.id;
+  const tenantId = await cuentaDeCliente(customer);
+  if (!tenantId) return null;
+  const sub = suscripcionDeFactura(factura);
+  if (sub) {
+    const [c] = await db
+      .select({ acomp: tenants.stripeAcompanamientoId })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
+    if (c?.acomp && c.acomp === sub) return null;
+  }
   return tenantId;
 }
 
@@ -298,9 +415,7 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
       break;
     }
     case "invoice.payment_failed": {
-      const factura = evento.data.object as Stripe.Invoice;
-      const customer = typeof factura.customer === "string" ? factura.customer : factura.customer?.id;
-      tenantId = await cuentaDeCliente(customer);
+      tenantId = await cuentaDeFacturaDelPlan(evento.data.object as Stripe.Invoice);
       if (tenantId) {
         const [antes] = await db
           .select({ desde: tenants.pagoFallidoDesde })
@@ -315,9 +430,7 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
       break;
     }
     case "invoice.paid": {
-      const factura = evento.data.object as Stripe.Invoice;
-      const customer = typeof factura.customer === "string" ? factura.customer : factura.customer?.id;
-      tenantId = await cuentaDeCliente(customer);
+      tenantId = await cuentaDeFacturaDelPlan(evento.data.object as Stripe.Invoice);
       if (tenantId) {
         await db
           .update(tenants)

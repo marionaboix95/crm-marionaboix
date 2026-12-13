@@ -13,14 +13,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { MODALIDADES, PLANES_CATALOGO, type Modalidad } from "../../../config/planes";
+import { ACOMPANAMIENTO, PLANES_CATALOGO } from "../../../config/planes";
 import type { CuentaAdmin } from "./PanelAdministradora";
 
 const euros = (n: number) => `${new Intl.NumberFormat("es", { useGrouping: "always" }).format(n)} €`;
 
 /**
- * La administradora decide el plan de una cuenta: cual, en que modalidad y si es
- * gratis (cortesia). Una cuenta de cortesia nunca paga ni se bloquea por pago.
+ * La administradora decide el plan de una cuenta, si es gratis (cortesia) y si tiene
+ * el servicio de acompanamiento. Una cuenta de cortesia nunca paga ni se bloquea por pago.
  */
 export function PlanCuentaDialog({
   cuenta,
@@ -32,7 +32,7 @@ export function PlanCuentaDialog({
   onHecho: () => void;
 }) {
   const [plan, setPlan] = useState("sin_plan");
-  const [modalidad, setModalidad] = useState<Modalidad>("autonomo");
+  const [acompanamiento, setAcompanamiento] = useState(false);
   const [cortesia, setCortesia] = useState(false);
   const [nota, setNota] = useState("");
   const [guardando, setGuardando] = useState(false);
@@ -40,7 +40,7 @@ export function PlanCuentaDialog({
   useEffect(() => {
     if (!cuenta) return;
     setPlan(cuenta.plan);
-    setModalidad(cuenta.modalidad === "acompanado" ? "acompanado" : "autonomo");
+    setAcompanamiento(cuenta.acompanamiento);
     setCortesia(cuenta.cortesia);
     setNota("");
   }, [cuenta]);
@@ -52,7 +52,7 @@ export function PlanCuentaDialog({
     const r = await fetch(`/api/admin/cuentas/${cuenta.tenantId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan, modalidad, cortesia, ...(nota.trim() ? { nota: nota.trim() } : {}) }),
+      body: JSON.stringify({ plan, acompanamiento, cortesia, ...(nota.trim() ? { nota: nota.trim() } : {}) }),
     });
     const body = await r.json().catch(() => ({}));
     setGuardando(false);
@@ -83,7 +83,7 @@ export function PlanCuentaDialog({
                   <span className="font-medium">{p.nombre}</span>
                   {"precio" in p && (
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {new Intl.NumberFormat("es", { useGrouping: "always" }).format(p.mensajesMes)} resp. · {euros(p.precio[modalidad])}/mes
+                      {new Intl.NumberFormat("es", { useGrouping: "always" }).format(p.mensajesMes)} resp. · {euros(p.precio)}/mes
                     </span>
                   )}
                 </label>
@@ -91,17 +91,21 @@ export function PlanCuentaDialog({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Modalidad</Label>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(Object.keys(MODALIDADES) as Modalidad[]).map((m) => (
-                <label key={m} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer">
-                  <input type="radio" name="modalidad" checked={modalidad === m} onChange={() => setModalidad(m)} />
-                  {MODALIDADES[m].nombre}
-                </label>
-              ))}
-            </div>
-          </div>
+          <label className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={acompanamiento}
+              onChange={(e) => setAcompanamiento(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium">Acompanamiento activo</span>
+              <span className="block text-xs text-muted-foreground">
+                Servicio aparte ({euros(ACOMPANAMIENTO.alta)} de alta + {euros(ACOMPANAMIENTO.mensual)}/mes). Marcalo si lo ha
+                contratado contigo fuera de la app.
+              </span>
+            </span>
+          </label>
 
           <label className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer">
             <input type="checkbox" checked={cortesia} onChange={(e) => setCortesia(e.target.checked)} className="mt-0.5" />

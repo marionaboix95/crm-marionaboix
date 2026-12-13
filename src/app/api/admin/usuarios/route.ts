@@ -7,7 +7,7 @@ import { crearCuenta, listarUsuariosAdmin } from "@/lib/cuentas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { correoDeAccesoActivo, invitarPorCorreo } from "@/lib/auth-correo";
 import { validarClave } from "@/lib/clave";
-import { esModalidad, PLANES } from "@/lib/planes";
+import { PLANES } from "@/lib/planes";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     clave?: unknown;
     nombreCuenta?: unknown;
     plan?: unknown;
-    modalidad?: unknown;
+    acompanamiento?: unknown;
     cortesia?: unknown;
     invitar?: unknown;
   } | null;
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       ? body.nombreCuenta.trim()
       : nombre || email.split("@")[0];
   const plan = typeof body?.plan === "string" && PLANES.some((p) => p.id === body.plan) ? body.plan : "sin_plan";
-  const modalidad = esModalidad(body?.modalidad) ? body.modalidad : "autonomo";
+  const acompanamiento = body?.acompanamiento === true;
   const cortesia = body?.cortesia === true;
   const invitar = body?.invitar === true && correoDeAccesoActivo();
 
@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
     })
     .onConflictDoNothing({ target: teamMembers.id });
 
-  const { tenantId } = await crearCuenta({ nombre: nombreCuenta, propietariaId: userId, plan, modalidad, cortesia });
+  const { tenantId } = await crearCuenta({ nombre: nombreCuenta, propietariaId: userId, plan, acompanamiento, cortesia });
 
   return NextResponse.json(
     {
