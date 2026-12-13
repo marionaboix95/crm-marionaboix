@@ -33,8 +33,8 @@
 name: Sweepers
 
 on:
-  # schedule:
-  #   - cron: "*/30 * * * *"
+  schedule:
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -77,3 +77,12 @@ jobs:
           curl -sS -m 60 -o /dev/null -w "automations/process -> %{http_code}\n" \
             -H "Authorization: Bearer $SECRETO" \
             "$BASE/api/automations/process"
+
+      # Seguimientos automaticos (dentro de las 24 h de Meta) y avisos de cobros fallidos.
+      # En vercel.json solo corre una vez al dia; aqui va cada 30 min para que salgan a su hora.
+      - name: Enviar seguimientos pendientes
+        if: steps.config.outputs.listo == 'true'
+        run: |
+          curl -sS -m 60 -o /dev/null -w "seguimientos/process -> %{http_code}\n" \
+            -H "Authorization: Bearer $SECRETO" \
+            "$BASE/api/seguimientos/process"
