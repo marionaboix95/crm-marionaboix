@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getUsuarioSesion } from "@/lib/team";
+import { confiarEnDispositivo, dispositivoDeConfianza } from "@/lib/dispositivos";
+import { COOKIE_DISPOSITIVO } from "@/lib/dispositivo";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +22,11 @@ export async function POST(request: NextRequest) {
     accion?: string;
     factorId?: string;
     codigo?: string;
+    /** Recordar este dispositivo 30 dias (por defecto si). */
+    recordar?: boolean;
   };
+  const recordar = cuerpo.recordar !== false;
+  const ua = request.headers.get("user-agent");
   const supabase = await createClient();
   const { data: sesion } = await supabase.auth.getUser();
   if (!sesion?.user) {
@@ -34,7 +40,8 @@ export async function POST(request: NextRequest) {
   if (cuerpo.accion !== "verificar" && cuerpo.accion !== "salir") {
     const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (nivel?.nextLevel === "aal2" && nivel.currentLevel !== "aal2") {
-      return NextResponse.json({ error: "Falta el código de verificación" }, { status: 401 });
+      const confianza = await dispositivoDeConfianza(request.cookies.get(COOKIE_DISPOSITIVO)?.value, sesion.user.id);
+      if (!confianza) return NextResponse.json({ error: "Falta el código de verificación" }, { status: 401 });
     }
   }
 
@@ -70,7 +77,10 @@ export async function POST(request: NextRequest) {
       if (error) {
         return NextResponse.json({ error: "El código no es correcto. Prueba con el que sale ahora en la app." }, { status: 400 });
       }
-      return NextResponse.json({ ok: true });
+      const res = NextResponse.json({ ok: true });
+      // El dispositivo donde se activa queda como de confianza.
+      await confiarEnDispositivo(res, sesion.user.id, ua).catch((e) => console.error("[dispositivo]", e));
+      return res;
     }
 
     case "verificar": {
@@ -86,7 +96,9 @@ export async function POST(request: NextRequest) {
       if (error) {
         return NextResponse.json({ error: "El código no es correcto o ha caducado. Prueba con el siguiente." }, { status: 400 });
       }
-      return NextResponse.json({ ok: true });
+      const res = NextResponse.json({ ok: true });
+      if (recordar) await confiarEnDispositivo(res, sesion.user.id, ua).catch((e) => console.error("[dispositivo]", e));
+      return res;
     }
 
     case "quitar": {

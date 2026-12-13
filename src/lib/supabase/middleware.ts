@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { modoLocal } from "@/lib/modo-local";
 import { opcionesDeCookie } from "@/lib/supabase/cookies";
+import { COOKIE_DISPOSITIVO, leerCookieDispositivo } from "@/lib/dispositivo";
 
 // `/correo` sirve las plantillas de los correos de acceso: las descarga el servidor de
 // autenticacion, que no tiene sesion en el CRM. Son plantillas vacias, sin datos.
@@ -77,22 +78,32 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Verificacion en dos pasos: quien la tiene activada pone el codigo antes de entrar.
-  if (user && !isPublicPath && !isPublicApi) {
+  // Verificacion al entrar (como en las demas apps):
+  //  - En un dispositivo de confianza (cookie firmada, 30 dias) no se pide nada.
+  //  - Con app de verificacion: el codigo de la app.
+  //  - Sin app y con el correo de la plataforma configurado: un codigo por correo la
+  //    primera vez en cada dispositivo nuevo (el primer dispositivo de cada persona entra
+  //    sin codigo). Sin correo configurado no se pide nada, como hasta ahora.
+  // Las dos rutas que reciben esos codigos tienen que poder llamarse sin el codigo:
+  // ellas mismas limitan lo que se puede hacer.
+  const rutaDelCodigo = pathname === "/api/seguridad/dos-pasos" || pathname === "/api/seguridad/dispositivo";
+  if (user && !isPublicPath && !isPublicApi && !rutaDelCodigo) {
     const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    // La ruta que recibe el codigo tiene que poder llamarse ANTES de tener el codigo
-    // (si no, nadie con la verificacion activada podria entrar). Ella misma comprueba
-    // que sin el codigo solo se puede verificar o salir.
-    const rutaDelCodigo = pathname === "/api/seguridad/dos-pasos";
-    if (nivel && nivel.nextLevel === "aal2" && nivel.currentLevel !== "aal2" && !rutaDelCodigo) {
-      if (pathname.startsWith("/api/")) {
-        return NextResponse.json({ error: "Falta el codigo de verificacion" }, { status: 401 });
+    const tieneApp = nivel?.nextLevel === "aal2";
+    const verificada = nivel?.currentLevel === "aal2";
+    const correoPlataforma = Boolean(process.env.RESEND_API_KEY?.trim() && process.env.CORREO_REMITENTE?.trim());
+    if (!verificada && (tieneApp || correoPlataforma)) {
+      const deConfianza = await leerCookieDispositivo(request.cookies.get(COOKIE_DISPOSITIVO)?.value, user.id);
+      if (!deConfianza) {
+        if (pathname.startsWith("/api/")) {
+          return NextResponse.json({ error: "Falta el código de verificación" }, { status: 401 });
+        }
+        const url = request.nextUrl.clone();
+        url.pathname = tieneApp ? "/auth/verificar" : "/auth/nuevo-dispositivo";
+        url.search = "";
+        url.searchParams.set("redirect", pathname);
+        return NextResponse.redirect(url);
       }
-      const url = request.nextUrl.clone();
-      url.pathname = "/auth/verificar";
-      url.search = "";
-      url.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(url);
     }
   }
 

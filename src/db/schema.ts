@@ -824,6 +824,25 @@ export const conexionesCalendario = pgTable(
   (t) => [unique("conexiones_calendario_tenant_id_proveedor_key").on(t.tenantId, t.proveedor)]
 );
 
+/** Navegadores de confianza (no vuelven a pedir el codigo en 30 dias). Ver src/lib/dispositivo.ts. */
+export const dispositivosConfianza = pgTable("dispositivos_confianza", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => teamMembers.id, { onDelete: "cascade" }),
+  nombre: text("nombre"),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  ultimoUso: timestamp("ultimo_uso", { withTimezone: true }).notNull().defaultNow(),
+  caducaEn: timestamp("caduca_en", { withTimezone: true }).notNull(),
+});
+
+/** Codigo por correo para entrar desde un dispositivo nuevo (uno vigente por persona). */
+export const codigosAcceso = pgTable("codigos_acceso", {
+  userId: uuid("user_id").primaryKey().references(() => teamMembers.id, { onDelete: "cascade" }),
+  codigoHash: text("codigo_hash").notNull(),
+  caducaEn: timestamp("caduca_en", { withTimezone: true }).notNull(),
+  intentos: integer("intentos").notNull().default(0),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Analisis de conversaciones: propuesta de como habla el negocio y sus preguntas frecuentes. */
 export const analisisEstilo = pgTable("analisis_estilo", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -1,6 +1,9 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
 import { modoLocal } from "@/lib/modo-local";
+import { COOKIE_DISPOSITIVO } from "@/lib/dispositivo";
+import { dispositivoDeConfianza } from "@/lib/dispositivos";
 
 /**
  * Verificacion en dos pasos (codigo de una app como Google Authenticator), con el MFA de
@@ -18,12 +21,17 @@ export async function estadoDosPasos(): Promise<EstadoDosPasos> {
   if (modoLocal()) return { activada: true, sesionVerificada: true };
   try {
     const supabase = await createClient();
-    const [{ data: nivel }, { data: factores }] = await Promise.all([
+    const [{ data: nivel }, { data: factores }, { data: sesion }] = await Promise.all([
       supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
       supabase.auth.mfa.listFactors(),
+      supabase.auth.getUser(),
     ]);
     const activada = (factores?.totp ?? []).some((f) => f.status === "verified");
-    return { activada, sesionVerificada: !activada || nivel?.currentLevel === "aal2" };
+    if (!activada || nivel?.currentLevel === "aal2") return { activada, sesionVerificada: true };
+    // Dispositivo de confianza: ya puso el codigo aqui en los ultimos 30 dias.
+    const valor = (await cookies()).get(COOKIE_DISPOSITIVO)?.value;
+    const confianza = sesion?.user ? await dispositivoDeConfianza(valor, sesion.user.id) : false;
+    return { activada, sesionVerificada: confianza };
   } catch {
     return { activada: false, sesionVerificada: false };
   }
