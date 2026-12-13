@@ -99,6 +99,19 @@ Canales y fuente
 - FR-054 Filtros por fuente en pipeline, contactos e informes; informe de llamadas agendadas
   por fuente y por miembro del equipo.
 
+- FR-055 YouTube como cuarto canal: igual que TikTok, solo respuesta publica a comentarios
+  (sin mensajes directos). El comentario con palabra clave crea el contacto con fuente
+  YouTube y la respuesta invita a la agenda o a seguir por Instagram.
+
+Palabras clave (tipo ManyChat)
+- FR-060 Seccion "Palabras clave" por cuenta: palabra, red (Instagram, Facebook, TikTok,
+  YouTube), donde aplica (todas las publicaciones o una concreta, comentarios o mensajes),
+  respuesta publica opcional y primer mensaje privado (solo Instagram y Facebook).
+- FR-061 Tras el primer mensaje, la conversacion la lleva el setter con el cerebro de la
+  cuenta; el destino siempre es la llamada.
+- FR-062 Cada disparo crea o actualiza el contacto con su fuente y la palabra clave que uso,
+  y suma en el informe por palabra clave (cuantos entran, contestan y agendan).
+
 Administracion de la plataforma
 - FR-040 Rol de plataforma "superadmin" (solo Mariona), distinto de los roles dentro de una cuenta.
 - FR-041 Pantalla Administracion > Usuarios y cuentas: listado, alta, desactivar, plan.
