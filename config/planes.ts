@@ -41,9 +41,20 @@ export interface PlanCatalogo {
   limites: LimitesPlan;
 }
 
+/**
+ * Pago anual (decision de Mariona, 13 dic 2026): se pagan 10 meses y se usan 12
+ * ("2 meses gratis"), igual que la competencia. Las respuestas siguen siendo por mes.
+ */
+export const MESES_PAGADOS_ANUAL = 10;
+export type Periodo = "mensual" | "anual";
+export function precioAnual(p: { precio: number }): number {
+  return p.precio * MESES_PAGADOS_ANUAL;
+}
+
 /** Lo que incluyen todos los planes. */
 export const INCLUIDO_EN_PLANES = [
-  "Setter de IA en Instagram y Facebook",
+  "Setter de IA en Instagram y Facebook, contestando 24/7",
+  "Seguimientos automaticos si el lead deja de contestar",
   "Estrategia de setting GoodWood de base",
   "Cerebro con tus instrucciones y documentos",
   "CRM con pipeline, contactos y conversaciones",

@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 import { AnalisisEstilo } from "./AnalisisEstilo";
+import { Seguimientos } from "./Seguimientos";
 import { Input } from "@/components/ui/input";
 
 interface Documento {
@@ -294,6 +295,8 @@ export function CerebroEditor() {
           </label>
         )}
       </section>
+
+      <Seguimientos editable={editable} />
 
       {/* 1. Instrucciones */}
       <section id="estilo" className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3 scroll-mt-20">

@@ -5,7 +5,7 @@ import { crearCheckoutWeb, esPlanDeWeb, urlWeb } from "@/lib/altas-web";
 export const dynamic = "force-dynamic";
 
 /**
- * Boton "Empezar" de la web: /api/publico/contratar?plan=pro lleva a la pagina de pago
+ * Boton "Empezar" de la web: /api/publico/contratar?plan=pro[&periodo=anual] lleva a la pagina de pago
  * de Stripe. Si los pagos aun no estan activos, vuelve a la web con aviso.
  */
 export async function GET(request: NextRequest) {
@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
   if (!esPlanDeWeb(plan)) return NextResponse.redirect(`${web}/precios`, 303);
   if (!stripeConfigurado()) return NextResponse.redirect(`${web}/contacto?pronto=1`, 303);
   try {
-    const r = await crearCheckoutWeb(plan, request.nextUrl.origin);
+    const periodo = request.nextUrl.searchParams.get("periodo") === "anual" ? "anual" : "mensual";
+    const r = await crearCheckoutWeb(plan, request.nextUrl.origin, periodo);
     if ("error" in r) return NextResponse.redirect(`${web}/contacto?pronto=1`, 303);
     return NextResponse.redirect(r.url, 303);
   } catch (err) {

@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { db } from "@/db";
 import { billingEventos, billingPrecios, tenants } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
-import { ACOMPANAMIENTO, DIAS_PRUEBA, PLANES_CATALOGO, RECARGA_ANALISIS } from "../../config/planes";
+import { ACOMPANAMIENTO, DIAS_PRUEBA, PLANES_CATALOGO, RECARGA_ANALISIS, precioAnual, type Periodo } from "../../config/planes";
 
 /**
  * Cobros con Stripe Billing (como SetSmart, ManyChat o CloseBot):
@@ -49,8 +49,8 @@ export function urlApp(origen?: string): string {
 /** Todo lo que se vende: los tres planes (mensuales) y el acompanamiento (alta + cuota). */
 interface Articulo {
   plan: string;
-  /** mensual | alta (pago unico) */
-  tipo: "mensual" | "alta";
+  /** mensual | anual | alta (pago unico) */
+  tipo: "mensual" | "anual" | "alta";
   importeCentimos: number;
   nombre: string;
   descripcion: string;
@@ -64,6 +64,14 @@ export function articulos(): Articulo[] {
       importeCentimos: Math.round(p.precio * 100),
       nombre: `GoodWood ${p.nombre}`,
       descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes`,
+    })),
+    // Pago anual: 2 meses gratis (config/planes.ts › MESES_PAGADOS_ANUAL).
+    ...PLANES_CATALOGO.map((p) => ({
+      plan: p.id,
+      tipo: "anual" as const,
+      importeCentimos: Math.round(precioAnual(p) * 100),
+      nombre: `GoodWood ${p.nombre} · anual`,
+      descripcion: `${p.mensajesMes.toLocaleString("es")} respuestas de la IA al mes, pago anual (2 meses gratis)`,
     })),
     {
       plan: "acompanamiento",
@@ -121,6 +129,7 @@ export async function sincronizarPrecios(): Promise<{ creados: number; existente
           currency: "eur",
           unit_amount: art.importeCentimos,
           ...(art.tipo === "mensual" ? { recurring: { interval: "month" as const } } : {}),
+          ...(art.tipo === "anual" ? { recurring: { interval: "year" as const } } : {}),
           lookup_key: lookup,
           tax_behavior: "exclusive",
           metadata,
@@ -145,7 +154,7 @@ export async function sincronizarPrecios(): Promise<{ creados: number; existente
   return { creados, existentes };
 }
 
-async function precioActual(plan: string, tipo: "mensual" | "alta"): Promise<string | null> {
+async function precioActual(plan: string, tipo: "mensual" | "anual" | "alta"): Promise<string | null> {
   const art = articulos().find((a) => a.plan === plan && a.tipo === tipo);
   if (!art) return null;
   const [fila] = await db
@@ -162,9 +171,9 @@ async function precioActual(plan: string, tipo: "mensual" | "alta"): Promise<str
   return fila?.id ?? null;
 }
 
-/** Precio mensual vigente de un plan en Stripe (null si aun no se sincronizo). */
-export function precioDePlan(plan: string): Promise<string | null> {
-  return precioActual(plan, "mensual");
+/** Precio vigente de un plan en Stripe, mensual o anual (null si aun no se sincronizo). */
+export function precioDePlan(plan: string, periodo: Periodo = "mensual"): Promise<string | null> {
+  return precioActual(plan, periodo);
 }
 
 // ---------------------------------------------------------------------------
@@ -202,8 +211,10 @@ export async function crearCheckout(input: {
   email: string;
   plan: string;
   origen: string;
+  periodo?: Periodo;
 }): Promise<{ url: string } | { error: string }> {
-  const price = await precioActual(input.plan, "mensual");
+  const periodo: Periodo = input.periodo === "anual" ? "anual" : "mensual";
+  const price = await precioActual(input.plan, periodo);
   if (!price) return { error: "Ese plan todavia no esta disponible para contratar" };
   const customer = await clienteStripeDe(input.tenantId, input.email);
   const base = urlApp(input.origen);
@@ -221,9 +232,9 @@ export async function crearCheckout(input: {
     automatic_tax: { enabled: process.env.STRIPE_TAX === "true" },
     subscription_data: {
       ...(DIAS_PRUEBA > 0 ? { trial_period_days: DIAS_PRUEBA } : {}),
-      metadata: { tenantId: input.tenantId, plan: input.plan, tipo: "plan" },
+      metadata: { tenantId: input.tenantId, plan: input.plan, tipo: "plan", periodo },
     },
-    metadata: { tenantId: input.tenantId, plan: input.plan, tipo: "plan" },
+    metadata: { tenantId: input.tenantId, plan: input.plan, tipo: "plan", periodo },
     success_url: `${base}/plan?pago=ok`,
     cancel_url: `${base}/plan?pago=cancelado`,
   });

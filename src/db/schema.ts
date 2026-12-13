@@ -401,6 +401,10 @@ export const conversations = pgTable(
     needsHuman: boolean("needs_human").notNull().default(false),
     needsHumanReason: text("needs_human_reason"),
     needsHumanAt: timestamp("needs_human_at", { withTimezone: true }),
+    /** Seguimientos automaticos mandados desde el ultimo mensaje del lead (`seguimientoRef`). */
+    seguimientosEnviados: integer("seguimientos_enviados").notNull().default(0),
+    seguimientoRef: timestamp("seguimiento_ref", { withTimezone: true }),
+    seguimientoUltimoAt: timestamp("seguimiento_ultimo_at", { withTimezone: true }),
     /** Campos ctwa_* y meta_ad_* de Zernio: de que anuncio vino el lead. */
     metadata: jsonb("metadata"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -666,6 +670,10 @@ export const cerebros = pgTable("cerebros", {
   enlaceClosing: text("enlace_closing"),
   /** Con objetivo "ambos": cuando lleva a cada llamada (lo escribe el negocio). */
   reglasObjetivo: text("reglas_objetivo"),
+  /** Seguimientos automaticos cuando el lead deja de contestar (apagados por defecto). */
+  seguimientosActivos: boolean("seguimientos_activos").notNull().default(false),
+  /** Horas desde el ultimo mensaje del lead para cada seguimiento (dentro de las 24 h de Meta). */
+  seguimientoHoras: integer("seguimiento_horas").array().notNull().default(sql`'{4,22}'`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });

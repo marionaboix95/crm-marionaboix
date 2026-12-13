@@ -15,6 +15,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/webhooks",
   "/api/agent",
   "/api/automations/process",
+  "/api/seguimientos/process",
   "/api/simulador",
   "/api/seed",
   // Web de venta: pagar, crear la cuenta tras el pago y formulario de contacto.

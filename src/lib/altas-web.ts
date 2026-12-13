@@ -27,8 +27,12 @@ export function esPlanDeWeb(plan: unknown): plan is string {
   return typeof plan === "string" && PLANES_CATALOGO.some((p) => p.id === plan);
 }
 
-export async function crearCheckoutWeb(plan: string, origen: string): Promise<{ url: string } | { error: string }> {
-  const price = await precioDePlan(plan);
+export async function crearCheckoutWeb(
+  plan: string,
+  origen: string,
+  periodo: "mensual" | "anual" = "mensual"
+): Promise<{ url: string } | { error: string }> {
+  const price = await precioDePlan(plan, periodo);
   if (!price) return { error: "Ese plan todavia no esta disponible" };
   const base = urlApp(origen);
   const web = urlWeb() || base;
@@ -42,9 +46,9 @@ export async function crearCheckoutWeb(plan: string, origen: string): Promise<{ 
     automatic_tax: { enabled: process.env.STRIPE_TAX === "true" },
     subscription_data: {
       ...(DIAS_PRUEBA > 0 ? { trial_period_days: DIAS_PRUEBA } : {}),
-      metadata: { origen: "web", plan, tipo: "plan" },
+      metadata: { origen: "web", plan, tipo: "plan", periodo },
     },
-    metadata: { origen: "web", plan, tipo: "plan" },
+    metadata: { origen: "web", plan, tipo: "plan", periodo },
     custom_text: {
       submit: { message: "Despues del pago creas tu contrasena y entras a tu panel." },
     },

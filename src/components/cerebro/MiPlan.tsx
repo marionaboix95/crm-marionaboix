@@ -57,6 +57,9 @@ const num = (n: number) => new Intl.NumberFormat("es", { useGrouping: "always" }
 const euros = (n: number) =>
   new Intl.NumberFormat("es", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(n);
 
+const eurosDec = (n: number) =>
+  new Intl.NumberFormat("es", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+
 const ESTADOS: Record<string, string> = {
   sin_suscripcion: "Sin suscripcion",
   prueba: "En prueba gratis",
@@ -69,6 +72,7 @@ const ESTADOS: Record<string, string> = {
 export function MiPlan() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [cargando, setCargando] = useState<string | null>(null);
+  const [periodo, setPeriodo] = useState<"mensual" | "anual">("mensual");
 
   const cargar = useCallback(async () => {
     const r = await fetch("/api/plan", { cache: "no-store" });
@@ -186,6 +190,24 @@ export function MiPlan() {
             ))}
           </ul>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full border bg-muted/50 p-1 text-sm">
+              {(["mensual", "anual"] as const).map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  onClick={() => setPeriodo(x)}
+                  className={cn("rounded-full px-3 py-1 cursor-pointer", periodo === x && "bg-background shadow-sm font-medium")}
+                >
+                  {x === "mensual" ? "Mensual" : "Anual"}
+                </button>
+              ))}
+            </div>
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              Anual: 2 meses gratis
+            </span>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {datos.catalogo.map((p) => {
               const actual = p.id === datos.plan.id && suscrita;
@@ -204,9 +226,14 @@ export function MiPlan() {
                       {p.destacado && <Sparkles className="h-3.5 w-3.5 text-primary" />}
                     </p>
                     <p className="text-2xl font-semibold mt-1">
-                      {euros(p.precio)}
+                      {periodo === "anual" ? eurosDec((p.precio * 10) / 12) : euros(p.precio)}
                       <span className="text-sm font-normal text-muted-foreground"> /mes</span>
                     </p>
+                    {periodo === "anual" && (
+                      <p className="text-xs text-muted-foreground">
+                        {euros(p.precio * 10)} al año · ahorras {euros(p.precio * 2)}
+                      </p>
+                    )}
                   </div>
                   <p className="text-sm">
                     <strong>{num(p.mensajesMes)}</strong> respuestas de la IA al mes
@@ -228,7 +255,7 @@ export function MiPlan() {
                     <p className="text-xs text-muted-foreground">Para cambiar de plan usa Gestionar pago.</p>
                   ) : datos.pagosActivos ? (
                     <Button
-                      onClick={() => ir("/api/billing/checkout", { plan: p.id }, p.id)}
+                      onClick={() => ir("/api/billing/checkout", { plan: p.id, periodo }, p.id)}
                       disabled={cargando !== null}
                       className="cursor-pointer"
                     >

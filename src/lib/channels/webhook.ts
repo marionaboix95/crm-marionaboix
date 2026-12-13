@@ -67,6 +67,9 @@ export async function manejarWebhook(conector: Conector, request: NextRequest): 
   const headers = new Headers(request.headers);
   after(async () => {
     await ejecutarEvento(conector, eventId, payload, headers);
+    // Seguimientos automaticos: aprovecha el movimiento de webhooks (como mucho cada 10 min).
+    const { barrerSeguimientosSiToca } = await import("@/lib/seguimientos");
+    await barrerSeguimientosSiToca();
   });
 
   return NextResponse.json({ received: true });

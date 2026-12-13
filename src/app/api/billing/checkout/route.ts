@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   if (!stripeConfigurado()) {
     return NextResponse.json({ error: "Los pagos todavia no estan activos" }, { status: 503 });
   }
-  const body = (await request.json().catch(() => null)) as { plan?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { plan?: unknown; periodo?: unknown } | null;
   const plan = typeof body?.plan === "string" ? body.plan : "";
   const uso = await usoDelPlan(auth.member.tenantId);
 
@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
     email: auth.member.email,
     plan,
     origen: request.nextUrl.origin,
+    periodo: body?.periodo === "anual" ? "anual" : "mensual",
   });
   return "error" in r ? NextResponse.json(r, { status: 400 }) : NextResponse.json(r);
 }
