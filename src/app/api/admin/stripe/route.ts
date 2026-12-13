@@ -47,8 +47,12 @@ export async function POST(request: NextRequest) {
     if (body?.accion === "webhook") {
       const url = `${urlApp(request.nextUrl.origin)}/api/webhooks/stripe`;
       const existentes = await stripe().webhookEndpoints.list({ limit: 100 });
-      if (existentes.data.some((w) => w.url === url && w.status === "enabled")) {
-        return NextResponse.json({ ok: true, yaExistia: true });
+      const ya = existentes.data.find((w) => w.url === url && w.status === "enabled");
+      if (ya) {
+        // Si se han añadido eventos nuevos (p. ej. devoluciones), se ponen al dia sin cambiar el secreto.
+        const faltan = EVENTOS_STRIPE.some((e) => !ya.enabled_events.includes(e) && !ya.enabled_events.includes("*"));
+        if (faltan) await stripe().webhookEndpoints.update(ya.id, { enabled_events: EVENTOS_STRIPE });
+        return NextResponse.json({ ok: true, yaExistia: true, actualizado: faltan });
       }
       const w = await stripe().webhookEndpoints.create({
         url,

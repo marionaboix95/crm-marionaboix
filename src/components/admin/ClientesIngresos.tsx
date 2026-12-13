@@ -15,8 +15,8 @@ export interface ClienteFila {
   cuentas: { usadas: number; total: number; extra: number; nombres: string[] };
   respuestas: { usadas: number; limite: number | null };
   cuotaMensual: number;
-  cobradoMes: number;
-  recomprasMes: { veces: number; importe: number };
+  cobradoPeriodo: number;
+  recomprasPeriodo: { veces: number; importe: number };
   totalPagado: number;
   ultimaRecompra: string | null;
 }
@@ -52,10 +52,10 @@ export function ClientesIngresos({ clientes }: { clientes: ClienteFila[] }) {
               <th className="px-4 py-2 font-medium">Cliente</th>
               <th className="px-3 py-2 font-medium">Plan</th>
               <th className="px-3 py-2 font-medium">Cuentas</th>
-              <th className="px-3 py-2 font-medium">Respuestas del mes</th>
+              <th className="px-3 py-2 font-medium">Respuestas este mes</th>
               <th className="px-3 py-2 font-medium text-right">Cuota/mes</th>
-              <th className="px-3 py-2 font-medium text-right">Cobrado este mes</th>
-              <th className="px-3 py-2 font-medium text-right">Recompras del mes</th>
+              <th className="px-3 py-2 font-medium text-right">Comprado en el periodo</th>
+              <th className="px-3 py-2 font-medium text-right">Recompras en el periodo</th>
               <th className="px-4 py-2 font-medium text-right">Total pagado</th>
             </tr>
           </thead>
@@ -96,12 +96,12 @@ export function ClientesIngresos({ clientes }: { clientes: ClienteFila[] }) {
                     ) : null}
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{c.cuotaMensual ? eur(c.cuotaMensual) : "—"}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.cobradoMes ? eur(c.cobradoMes) : "—"}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{c.cobradoPeriodo ? eur(c.cobradoPeriodo) : "—"}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
-                    {c.recomprasMes.veces ? (
+                    {c.recomprasPeriodo.veces ? (
                       <>
-                        {eur(c.recomprasMes.importe)}
-                        <span className="block text-xs text-muted-foreground">{c.recomprasMes.veces} {c.recomprasMes.veces === 1 ? "vez" : "veces"}</span>
+                        {eur(c.recomprasPeriodo.importe)}
+                        <span className="block text-xs text-muted-foreground">{c.recomprasPeriodo.veces} {c.recomprasPeriodo.veces === 1 ? "vez" : "veces"}</span>
                       </>
                     ) : (
                       "—"

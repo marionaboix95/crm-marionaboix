@@ -849,6 +849,8 @@ export const cobros = pgTable("cobros", {
   /** plan | cuenta_extra | recarga_respuestas | analisis_extra | acompanamiento | montaje | otro */
   tipo: text("tipo").notNull(),
   concepto: text("concepto").notNull().default(""),
+  /** Producto concreto: basico, pro_anual, cuenta_extra, recarga_respuestas... (src/lib/productos-venta.ts). */
+  producto: text("producto"),
   importeCentimos: integer("importe_centimos").notNull(),
   moneda: text("moneda").notNull().default("eur"),
   stripeRef: text("stripe_ref").notNull(),

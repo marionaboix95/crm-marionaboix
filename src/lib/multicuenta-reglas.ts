@@ -86,6 +86,7 @@ export type TipoCobro =
   | "analisis_extra"
   | "acompanamiento"
   | "montaje"
+  | "devolucion"
   | "otro";
 
 export const NOMBRE_COBRO: Record<TipoCobro, string> = {
@@ -95,6 +96,7 @@ export const NOMBRE_COBRO: Record<TipoCobro, string> = {
   analisis_extra: "Análisis extra",
   acompanamiento: "Acompañamiento",
   montaje: "Montaje express",
+  devolucion: "Devoluciones",
   otro: "Otros",
 };
 

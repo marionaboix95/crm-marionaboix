@@ -592,6 +592,7 @@ export async function ajustarCuentasExtra(principalId: string, cantidad: number)
  */
 export async function registrarCobrosDeFactura(factura: Stripe.Invoice): Promise<void> {
   const { clasificarLinea } = await import("@/lib/multicuenta-reglas");
+  const { productoDeLinea } = await import("@/lib/productos-venta");
   const customer = typeof factura.customer === "string" ? factura.customer : factura.customer?.id;
   const tenantId = await cuentaDeCliente(customer, factura.metadata);
   const lineas = (factura.lines?.data ?? []) as unknown as Array<{
@@ -609,9 +610,11 @@ export async function registrarCobrosDeFactura(factura: Stripe.Invoice): Promise
       const p = l.pricing?.price_details?.price;
       const metaPrecio = l.price?.metadata ?? (typeof p === "object" ? p?.metadata : undefined);
       const descuento = (l.discount_amounts ?? []).reduce((a, d) => a + (d.amount ?? 0), 0);
+      const tipo = clasificarLinea({ metaPrecio: metaPrecio ?? null }, factura.metadata ?? null);
       return {
         tenantId,
-        tipo: clasificarLinea({ metaPrecio: metaPrecio ?? null }, factura.metadata ?? null),
+        tipo,
+        producto: productoDeLinea(metaPrecio ?? null, tipo),
         concepto: (l.description ?? "").slice(0, 200),
         importeCentimos: (l.amount ?? 0) - descuento,
         moneda: l.currency ?? factura.currency ?? "eur",
@@ -621,6 +624,30 @@ export async function registrarCobrosDeFactura(factura: Stripe.Invoice): Promise
     })
     .filter((f) => f.importeCentimos !== 0);
   if (filas.length) await db.insert(cobros).values(filas).onConflictDoNothing();
+}
+
+/**
+ * Devolucion de un cobro: resta en el panel de ventas (una fila negativa por devolucion).
+ * Se apunta por cada reembolso nuevo del cargo, una sola vez (stripe_ref = id del reembolso).
+ */
+export async function registrarDevolucion(cargo: Stripe.Charge): Promise<string | null> {
+  const customer = typeof cargo.customer === "string" ? cargo.customer : cargo.customer?.id;
+  const tenantId = await cuentaDeCliente(customer, cargo.metadata);
+  const reembolsos = cargo.refunds?.data ?? (await stripe().refunds.list({ charge: cargo.id, limit: 20 })).data;
+  const filas = reembolsos
+    .filter((r) => r.status === "succeeded" || r.status === "pending")
+    .map((r) => ({
+      tenantId,
+      tipo: "devolucion",
+      producto: "devolucion",
+      concepto: (cargo.description ?? "Devolución").slice(0, 200),
+      importeCentimos: -Math.abs(r.amount),
+      moneda: r.currency ?? "eur",
+      stripeRef: `devolucion:${r.id}`,
+      cobradoAt: new Date(r.created * 1000),
+    }));
+  if (filas.length) await db.insert(cobros).values(filas).onConflictDoNothing();
+  return tenantId;
 }
 
 /** Suscripcion a la que pertenece una factura (cambia de sitio segun la version de la API). */
@@ -734,6 +761,14 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
       tenantId = await aplicarSuscripcion(evento.data.object as Stripe.Subscription);
       break;
     }
+    case "charge.refunded": {
+      try {
+        tenantId = await registrarDevolucion(evento.data.object as Stripe.Charge);
+      } catch (err) {
+        console.error("[devolucion]", err instanceof Error ? err.message : err);
+      }
+      break;
+    }
     case "invoice.payment_failed": {
       tenantId = await cuentaDeFacturaDelPlan(evento.data.object as Stripe.Invoice);
       if (tenantId) {
@@ -784,6 +819,7 @@ export const EVENTOS_STRIPE: Stripe.WebhookEndpointCreateParams.EnabledEvent[] =
   "customer.subscription.resumed",
   "invoice.payment_failed",
   "invoice.paid",
+  "charge.refunded",
 ];
 
 /** Aviso al equipo de la plataforma (cuenta principal) de que hay un montaje express por hacer. */

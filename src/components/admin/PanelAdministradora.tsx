@@ -7,7 +7,11 @@ import {
   ArrowRightLeft,
   AtSign,
   CreditCard,
+  DollarSign,
+  Flame,
   Gift,
+  Package,
+  Wallet,
   Eye,
   KeyRound,
   ShieldCheck,
@@ -25,7 +29,7 @@ import { ClaveTemporalDialog } from "./ClaveTemporalDialog";
 import { PlanCuentaDialog } from "./PlanCuentaDialog";
 import { EstadoStripe } from "./EstadoStripe";
 import { AltasPendientes } from "./AltasPendientes";
-import { IngresosAdmin } from "./IngresosAdmin";
+import { PanelVentas, type VistaVentas } from "./ventas/PanelVentas";
 import { cn } from "@/lib/utils";
 
 export interface CuentaAdmin {
@@ -114,7 +118,17 @@ function estadoDe(u: UsuarioAdmin): { texto: string; tono: "ok" | "aviso" | "mal
   return { texto: "Activo", tono: "ok" };
 }
 
+/** Pestañas del panel (como Hotmart: inicio, ventas, productos), mas clientes y usuarios. */
+const PESTANAS: Array<[VistaVentas | "usuarios", string, typeof Users]> = [
+  ["inicio", "Inicio", Flame],
+  ["ventas", "Ventas", DollarSign],
+  ["productos", "Productos", Package],
+  ["clientes", "Clientes", Wallet],
+  ["usuarios", "Usuarios", Users],
+];
+
 export function PanelAdministradora({ miId }: { miId: string }) {
+  const [pestana, setPestana] = useState<VistaVentas | "usuarios">("inicio");
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[] | null>(null);
   const [correoActivo, setCorreoActivo] = useState(false);
   const [nuevo, setNuevo] = useState(false);
@@ -193,7 +207,29 @@ export function PanelAdministradora({ miId }: { miId: string }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Panel de administradora" subtitle="Usuarios y cuentas de la plataforma" />
+      <PageHeader title="Panel de administradora" subtitle="Ventas, productos, clientes y usuarios de Settervia" />
+
+      <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Secciones del panel">
+        {PESTANAS.map(([id, nombre, Icono]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setPestana(id)}
+            aria-current={pestana === id ? "page" : undefined}
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium cursor-pointer transition-colors",
+              pestana === id ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"
+            )}
+          >
+            <Icono className="h-4 w-4" />
+            {nombre}
+          </button>
+        ))}
+      </nav>
+
+      {pestana !== "usuarios" && <PanelVentas vista={pestana} />}
+
+      <div className={cn("space-y-6", pestana !== "usuarios" && "hidden")}>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => setNuevo(true)} className="cursor-pointer">
@@ -227,8 +263,6 @@ export function PanelAdministradora({ miId }: { miId: string }) {
           <Dato icono={Users} titulo="Montajes por hacer" valor={cuentas.filter((c) => c.montaje === "pagado").length} />
         )}
       </div>
-
-      <IngresosAdmin />
 
       <AltasPendientes />
       <EstadoStripe />
@@ -377,6 +411,8 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         en una cuenta en solo lectura, para dar soporte: puedes mirarlo todo, pero no cambiar ni enviar
         nada. Las conversaciones y contactos de cada cliente son suyos: entra solo cuando haga falta.
       </p>
+
+      </div>
 
       <NuevoUsuarioDialog
         abierto={nuevo}

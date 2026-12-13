@@ -2,7 +2,9 @@ import "server-only";
 import { db } from "@/db";
 import { cobros, messages, recargasRespuestas, teamMembers, tenants } from "@/db/schema";
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { planPorId } from "@/lib/planes";
+import { inicioDeMes, planPorId } from "@/lib/planes";
+import { catalogoProductos, nombreProducto } from "@/lib/productos-venta";
+import { limitesConsulta, puntosSerie, rangoVentas, type RangoVentas } from "@/lib/ventas-periodo";
 import {
   NOMBRE_COBRO,
   RECOMPRAS,
@@ -18,18 +20,8 @@ import {
  * Solo datos de gestion: nunca conversaciones ni contactos de los clientes.
  */
 
-function rangoMes(mes: string): { desde: Date; hasta: Date } {
-  const [a, m] = mes.split("-").map(Number);
-  return { desde: new Date(Date.UTC(a, m - 1, 1)), hasta: new Date(Date.UTC(a, m, 1)) };
-}
-
 export function mesDe(fecha = new Date()): string {
   return `${fecha.getUTCFullYear()}-${String(fecha.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function mesesAtras(mes: string, n: number): string[] {
-  const [a, m] = mes.split("-").map(Number);
-  return Array.from({ length: n }, (_, i) => mesDe(new Date(Date.UTC(a, m - 1 - (n - 1 - i), 1))));
 }
 
 export interface ClienteIngresos {
@@ -45,16 +37,16 @@ export interface ClienteIngresos {
   cuentas: { usadas: number; total: number; extra: number; nombres: string[] };
   respuestas: { usadas: number; limite: number | null };
   cuotaMensual: number;
-  cobradoMes: number;
-  recomprasMes: { veces: number; importe: number };
+  cobradoPeriodo: number;
+  recomprasPeriodo: { veces: number; importe: number };
   totalPagado: number;
   ultimaRecompra: string | null;
 }
 
-export async function informeIngresos(mes = mesDe()) {
-  const { desde, hasta } = rangoMes(mes);
-  const meses = mesesAtras(mes, 6);
-  const inicioSerie = rangoMes(meses[0]).desde;
+export async function informeIngresos(rango: RangoVentas = rangoVentas("mes")) {
+  const { desde, hasta } = limitesConsulta(rango);
+  const puntos = puntosSerie(rango);
+  const formato = rango.paso === "dia" ? "YYYY-MM-DD" : "YYYY-MM";
 
   const todas = await db
     .select({
@@ -76,27 +68,37 @@ export async function informeIngresos(mes = mesDe()) {
   const grupo = (id: string) => [id, ...activas.filter((t) => t.principal === id).map((t) => t.id)];
 
   const ownerIds = [...new Set(principales.map((p) => p.owner).filter((x): x is string => Boolean(x)))];
-  const [duenas, usoMes, recargasMes, serie, porCuenta, ultimas] = await Promise.all([
+  const [duenas, usoMes, recargasMes, serie, porCuenta, ultimas, porProducto] = await Promise.all([
     ownerIds.length ? db.select({ id: teamMembers.id, email: teamMembers.email }).from(teamMembers).where(inArray(teamMembers.id, ownerIds)) : [],
     db.select({ tenantId: messages.tenantId, n: sql<number>`count(*)::int` }).from(messages)
-      .where(and(eq(messages.origin, "agent"), eq(messages.direction, "out"), gte(messages.createdAt, rangoMes(mesDe()).desde)))
+      .where(and(eq(messages.origin, "agent"), eq(messages.direction, "out"), gte(messages.createdAt, inicioDeMes())))
       .groupBy(messages.tenantId),
     db.select({ tenantId: recargasRespuestas.tenantId, n: sql<number>`coalesce(sum(${recargasRespuestas.cantidad}),0)::int` }).from(recargasRespuestas)
       .where(and(eq(recargasRespuestas.mes, `${mesDe()}-01`), eq(recargasRespuestas.estado, "pagada")))
       .groupBy(recargasRespuestas.tenantId),
-    db.select({ mes: sql<string>`to_char(${cobros.cobradoAt} at time zone 'UTC', 'YYYY-MM')`, tipo: cobros.tipo, total: sql<number>`sum(${cobros.importeCentimos})::int` })
-      .from(cobros).where(and(gte(cobros.cobradoAt, inicioSerie), lt(cobros.cobradoAt, hasta)))
+    db.select({
+      punto: sql<string>`to_char(${cobros.cobradoAt} at time zone 'UTC', ${formato})`,
+      tipo: cobros.tipo,
+      total: sql<number>`sum(${cobros.importeCentimos})::int`,
+      unidades: sql<number>`count(*) filter (where ${cobros.importeCentimos} > 0)::int`,
+    })
+      .from(cobros).where(and(gte(cobros.cobradoAt, desde), lt(cobros.cobradoAt, hasta)))
       .groupBy(sql`1`, cobros.tipo),
     db.select({
       tenantId: cobros.tenantId,
       total: sql<number>`sum(${cobros.importeCentimos})::int`,
-      mes: sql<number>`coalesce(sum(${cobros.importeCentimos}) filter (where ${cobros.cobradoAt} >= ${desde.toISOString()}::timestamptz and ${cobros.cobradoAt} < ${hasta.toISOString()}::timestamptz), 0)::int`,
+      periodo: sql<number>`coalesce(sum(${cobros.importeCentimos}) filter (where ${cobros.cobradoAt} >= ${desde.toISOString()}::timestamptz and ${cobros.cobradoAt} < ${hasta.toISOString()}::timestamptz), 0)::int`,
       recompraVeces: sql<number>`count(*) filter (where ${inArray(cobros.tipo, RECOMPRAS)} and ${cobros.importeCentimos} > 0 and ${cobros.cobradoAt} >= ${desde.toISOString()}::timestamptz and ${cobros.cobradoAt} < ${hasta.toISOString()}::timestamptz)::int`,
       recompraImporte: sql<number>`coalesce(sum(${cobros.importeCentimos}) filter (where ${inArray(cobros.tipo, RECOMPRAS)} and ${cobros.cobradoAt} >= ${desde.toISOString()}::timestamptz and ${cobros.cobradoAt} < ${hasta.toISOString()}::timestamptz), 0)::int`,
       ultimaRecompra: sql<string | null>`max(${cobros.cobradoAt}) filter (where ${inArray(cobros.tipo, RECOMPRAS)})`,
     }).from(cobros).groupBy(cobros.tenantId),
-    db.select({ fecha: cobros.cobradoAt, tenantId: cobros.tenantId, tipo: cobros.tipo, concepto: cobros.concepto, importe: cobros.importeCentimos })
-      .from(cobros).orderBy(desc(cobros.cobradoAt)).limit(60),
+    db.select({ id: cobros.id, fecha: cobros.cobradoAt, tenantId: cobros.tenantId, tipo: cobros.tipo, producto: cobros.producto, concepto: cobros.concepto, importe: cobros.importeCentimos, ref: cobros.stripeRef })
+      .from(cobros).where(and(gte(cobros.cobradoAt, desde), lt(cobros.cobradoAt, hasta))).orderBy(desc(cobros.cobradoAt)).limit(300),
+    db.select({
+      producto: sql<string>`coalesce(${cobros.producto}, ${cobros.tipo})`,
+      total: sql<number>`sum(${cobros.importeCentimos})::int`,
+      unidades: sql<number>`count(*) filter (where ${cobros.importeCentimos} > 0)::int`,
+    }).from(cobros).where(and(gte(cobros.cobradoAt, desde), lt(cobros.cobradoAt, hasta))).groupBy(sql`1`),
   ]);
 
   const n = (lista: Array<{ tenantId: string | null; n: number }>, id: string) => lista.find((x) => x.tenantId === id)?.n ?? 0;
@@ -104,12 +106,27 @@ export async function informeIngresos(mes = mesDe()) {
   // Los cobros de una cuenta adicional (no deberia haberlos) se suman a su principal.
   const principalDeId = (id: string | null) => todas.find((t) => t.id === id)?.principal ?? id;
 
+  const emailDe = (id: string | null) => {
+    const owner = todas.find((t) => t.id === id)?.owner;
+    return duenas.find((d) => d.id === owner)?.email ?? null;
+  };
+  // Clientes con el producto contratado ahora (planes, cuentas extra y acompanamiento).
+  const vigente = (t: (typeof todas)[number]) => !t.cortesia && ["activa", "prueba", "impago"].includes(t.estadoPago);
+  const activosDe = (id: string): number | null => {
+    const anual = id.endsWith("_anual");
+    const base = id.replace(/_anual$/, "");
+    if (base === "cuenta_extra") return principales.filter((t) => vigente(t) && (t.periodo === "anual") === anual).reduce((a, t) => a + t.extra, 0);
+    if (base === "acompanamiento") return principales.filter((t) => t.modalidad === "acompanado").length;
+    if (["basico", "pro", "premium"].includes(base)) return principales.filter((t) => vigente(t) && t.plan === base && (t.periodo === "anual") === anual).length;
+    return null;
+  };
+
   const clientes: ClienteIngresos[] = principales.map((p) => {
     const ids = grupo(p.id);
     const cap = capacidadCuentas(p.plan, p.extra, ids.length);
     const plan = planPorId(p.plan);
     const filas = porCuenta.filter((f) => principalDeId(f.tenantId) === p.id);
-    const suma = (k: "total" | "mes" | "recompraVeces" | "recompraImporte") => filas.reduce((a, f) => a + Number(f[k] ?? 0), 0);
+    const suma = (k: "total" | "periodo" | "recompraVeces" | "recompraImporte") => filas.reduce((a, f) => a + Number(f[k] ?? 0), 0);
     const ultima = filas.map((f) => f.ultimaRecompra).filter(Boolean).sort().pop() ?? null;
     return {
       tenantId: p.id,
@@ -127,46 +144,69 @@ export async function informeIngresos(mes = mesDe()) {
         limite: plan.mensajesMes === null ? null : plan.mensajesMes + respuestasDeExtras(p.extra) + n(recargasMes, p.id),
       },
       cuotaMensual: cuotaMensual({ plan: p.plan, periodo: p.periodo, cuentasExtra: p.extra, acompanamiento: p.modalidad === "acompanado", cortesia: p.cortesia, estadoPago: p.estadoPago }),
-      cobradoMes: suma("mes") / 100,
-      recomprasMes: { veces: suma("recompraVeces"), importe: suma("recompraImporte") / 100 },
+      cobradoPeriodo: suma("periodo") / 100,
+      recomprasPeriodo: { veces: suma("recompraVeces"), importe: suma("recompraImporte") / 100 },
       totalPagado: suma("total") / 100,
       ultimaRecompra: ultima ? new Date(ultima).toISOString() : null,
     };
   });
 
   const tipos = Object.keys(NOMBRE_COBRO) as TipoCobro[];
-  const delMes = serie.filter((s) => s.mes === mes);
   const porTipo = tipos
-    .map((t) => ({ tipo: t, nombre: NOMBRE_COBRO[t], importe: (delMes.find((s) => s.tipo === t)?.total ?? 0) / 100 }))
-    .filter((x) => x.importe !== 0);
-  const cobradoMes = porTipo.reduce((a, x) => a + x.importe, 0);
-  const recomprasMes = porTipo.filter((x) => RECOMPRAS.includes(x.tipo)).reduce((a, x) => a + x.importe, 0);
+    .map((t) => {
+      const filas = serie.filter((x) => x.tipo === t);
+      return {
+        tipo: t,
+        nombre: NOMBRE_COBRO[t],
+        importe: filas.reduce((a, x) => a + x.total, 0) / 100,
+        unidades: filas.reduce((a, x) => a + x.unidades, 0),
+      };
+    })
+    .filter((x) => x.importe !== 0 || x.unidades > 0);
+  const vendido = porTipo.reduce((a, x) => a + x.importe, 0);
+  const recompras = porTipo.filter((x) => RECOMPRAS.includes(x.tipo)).reduce((a, x) => a + x.importe, 0);
+  const ventas = porTipo.reduce((a, x) => a + x.unidades, 0);
 
   return {
-    mes,
+    rango,
     resumen: {
-      cobradoMes,
-      recomprasMes,
-      vecesRecompra: clientes.reduce((a, c) => a + c.recomprasMes.veces, 0),
+      vendido,
+      ventas,
+      ticketMedio: ventas ? Math.round((vendido / ventas) * 100) / 100 : 0,
+      recompras,
+      vecesRecompra: clientes.reduce((a, c) => a + c.recomprasPeriodo.veces, 0),
       mrr: Math.round(clientes.reduce((a, c) => a + c.cuotaMensual, 0) * 100) / 100,
       clientesPago: clientes.filter((c) => c.cuotaMensual > 0).length,
       enPrueba: clientes.filter((c) => c.estadoPago === "prueba").length,
       cuentasExtra: clientes.reduce((a, c) => a + (c.cortesia ? 0 : c.cuentas.extra), 0),
       porTipo,
     },
-    serie: meses.map((m) => ({
-      mes: m,
-      total: serie.filter((s) => s.mes === m).reduce((a, s) => a + s.total, 0) / 100,
-      porTipo: Object.fromEntries(serie.filter((s) => s.mes === m).map((s) => [s.tipo, s.total / 100])),
+    serie: puntos.map((pt) => ({
+      punto: pt,
+      total: serie.filter((x) => x.punto === pt).reduce((a, x) => a + x.total, 0) / 100,
     })),
+    productos: catalogoProductos().map((pr) => {
+      const v = porProducto.find((x) => x.producto === pr.id);
+      return {
+        ...pr,
+        vendido: (v?.total ?? 0) / 100,
+        unidades: v?.unidades ?? 0,
+        activos: activosDe(pr.id),
+      };
+    }),
     clientes: clientes.sort((a, b) => b.cuotaMensual - a.cuotaMensual || b.totalPagado - a.totalPagado),
     ultimosCobros: ultimas.map((c) => ({
+      id: c.id,
       fecha: c.fecha.toISOString(),
       cuenta: nombreDe(principalDeId(c.tenantId)),
+      email: emailDe(principalDeId(c.tenantId)),
       tipo: c.tipo,
       nombreTipo: NOMBRE_COBRO[c.tipo as TipoCobro] ?? c.tipo,
+      producto: nombreProducto(c.producto, NOMBRE_COBRO[c.tipo as TipoCobro] ?? "Otro"),
       concepto: c.concepto,
       importe: c.importe / 100,
+      // Referencia corta de la factura de Stripe (para buscarla alli).
+      ref: (c.ref.startsWith("devolucion:") ? c.ref.slice(11) : c.ref.split(":")[0]).replace(/^(in|re)_/, "").slice(-10).toUpperCase(),
     })),
   };
 }
