@@ -98,7 +98,7 @@ function construirSecciones(esAdmin: boolean): NavSection[] {
 }
 
 const footerItems: NavItem[] = [
-  { href: "/settings", label: "Configuracion", icon: Settings },
+  { href: "/settings", label: "Configuración", icon: Settings },
 ];
 
 /** Iconos del menu de administradora (la estructura esta en src/lib/vista.ts). */

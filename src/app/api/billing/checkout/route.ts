@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
   }
   if (uso.plan.id === "pausa") {
     return NextResponse.json(
-      { error: "Estas en modo pausa: pulsa «Volver ya a mi plan» en Configuracion › Plan y facturacion" },
+      { error: "Estás en modo pausa: pulsa «Volver ya a mi plan» en Configuración › Plan y facturación" },
       { status: 400 }
     );
   }

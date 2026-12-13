@@ -180,7 +180,7 @@ export function UserMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings" />}>
           <Settings className="h-4 w-4" />
-          Configuracion
+          Configuración
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings/seguridad" />}>
           <ShieldCheck className="h-4 w-4" />

@@ -168,7 +168,7 @@ const push: ActionDef = {
   description: "Push al telefono de un asesor, de los administradores o del asesor asignado.",
   params: [
     { key: "to", label: "Para", type: "select", required: true, options: recipientOptions },
-    { key: "title", label: "Titulo", type: "text", required: true, templated: true, placeholder: "Nuevo lead en {{etapa}}" },
+    { key: "title", label: "Título", type: "text", required: true, templated: true, placeholder: "Nuevo lead en {{etapa}}" },
     { key: "body", label: "Texto", type: "textarea", required: true, templated: true, placeholder: "{{contacto}} entro a {{etapa}}" },
   ],
   async run(ctx, params) {
@@ -300,7 +300,7 @@ const createActivity: ActionDef = {
   description: "Deja una nota o un seguimiento en el historial del contacto.",
   params: [
     { key: "type", label: "Tipo", type: "select", required: true, options: activityTypeOptions },
-    { key: "description", label: "Descripcion", type: "textarea", required: true, templated: true, placeholder: "Llamar a {{contacto}} por {{etapa}}" },
+    { key: "description", label: "Descripción", type: "textarea", required: true, templated: true, placeholder: "Llamar a {{contacto}} por {{etapa}}" },
   ],
   async run(ctx, params) {
     const description = (await ctx.render(params.description ?? "")).trim();

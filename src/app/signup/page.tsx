@@ -23,7 +23,7 @@ export default async function SignupPage() {
           El registro esta cerrado
         </h1>
         <p className="text-sm text-muted-foreground">
-          Las cuentas las crea un administrador desde Configuracion → Equipo.
+          Las cuentas las crea un administrador desde Configuración → Equipo.
         </p>
         <Link href="/login" className="text-sm text-primary hover:underline">
           Volver a iniciar sesión
