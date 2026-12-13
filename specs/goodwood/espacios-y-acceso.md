@@ -99,9 +99,7 @@ Canales y fuente
 - FR-054 Filtros por fuente en pipeline, contactos e informes; informe de llamadas agendadas
   por fuente y por miembro del equipo.
 
-- FR-055 YouTube como cuarto canal: igual que TikTok, solo respuesta publica a comentarios
-  (sin mensajes directos). El comentario con palabra clave crea el contacto con fuente
-  YouTube y la respuesta invita a la agenda o a seguir por Instagram.
+- FR-055 YouTube: ver FR-074 (solo fuente, sin automatizacion).
 
 Palabras clave (tipo ManyChat)
 - FR-060 Seccion "Palabras clave" por cuenta: palabra, red (Instagram, Facebook, TikTok,
@@ -121,6 +119,24 @@ Aperturas a nuevos seguidores (desde el Chrome de cada usuario)
   9:00 a 22:00 de su zona horaria. El usuario puede bajar los limites, nunca superar el maximo.
 - FR-072 Parada automatica 48 h ante cualquier aviso de Instagram, con notificacion al usuario.
 - FR-073 Textos variados, sin enlaces en el primer mensaje, y aviso de IA segun el art. 50.
+
+Aperturas a nuevos seguidores (por cuenta)
+- FR-070 Cada cuenta puede activar "Escribir a nuevos seguidores". Funciona desde la
+  pestana de Chrome de esa persona (Claude en Chrome) con su Instagram abierto.
+- FR-071 Antes de activarlo, advertencia clara: es una automatizacion fuera de la API
+  oficial, Instagram puede limitar o bloquear la cuenta, y es responsabilidad del usuario.
+  Hay que aceptarla para activarlo.
+- FR-072 Modo conservador por defecto y obligatorio las 2 primeras semanas: 10 aperturas/dia
+  la semana 1, 20 la semana 2; despues como maximo 30/dia; tandas de 8 como maximo; 2-5
+  minutos entre aperturas; solo de 9:00 a 22:00. El usuario puede bajar los limites pero no
+  superar los maximos.
+- FR-073 Si Instagram muestra cualquier aviso, se para todo 48 h y se avisa al usuario.
+- FR-074 YouTube: solo como fuente (enlace con ?fuente=youtube en descripcion y comentario
+  fijado), sin automatizacion de comentarios.
+
+Paneles
+- FR-080 Mariona (superadmin) tiene panel de administradora y panel de usuario, con un
+  boton para cambiar entre los dos. El resto de usuarios solo ve el panel de usuario.
 
 Administracion de la plataforma
 - FR-040 Rol de plataforma "superadmin" (solo Mariona), distinto de los roles dentro de una cuenta.
