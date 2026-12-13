@@ -165,6 +165,7 @@ export function KanbanBoard({ initialColumns, filters, sort }: KanbanBoardProps)
             id={column.id}
             name={column.name}
             color={column.color}
+            llamada={column.llamada}
             deals={column.deals.map((d) => ({
               id: d.id,
               title: d.title,

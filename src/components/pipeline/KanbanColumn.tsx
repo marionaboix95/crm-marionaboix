@@ -8,6 +8,7 @@ import {
 import { DealCard } from "./DealCard";
 import { formatCurrency } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { ESTILO_LLAMADA, llamadaDe } from "@/lib/llamada-etapa";
 
 interface Deal {
   id: string;
@@ -22,10 +23,14 @@ interface KanbanColumnProps {
   id: string;
   name: string;
   color: string;
+  /** ambas | setting | closing: las de solo closing van en violeta. */
+  llamada?: string | null;
   deals: Deal[];
 }
 
-export function KanbanColumn({ id, name, color, deals }: KanbanColumnProps) {
+export function KanbanColumn({ id, name, color, llamada, deals }: KanbanColumnProps) {
+  const tipo = llamadaDe(llamada);
+  const estilo = ESTILO_LLAMADA[tipo];
   const { setNodeRef, isOver } = useDroppable({ id });
 
   const totalValue = deals.reduce((sum, d) => sum + d.value, 0);
@@ -35,6 +40,7 @@ export function KanbanColumn({ id, name, color, deals }: KanbanColumnProps) {
       ref={setNodeRef}
       className={cn(
         "flex flex-col w-65 shrink-0 rounded-xl border border-border/60 bg-card transition-colors",
+        tipo === "closing" && "border-violet-500/40 border-t-4 border-t-violet-500",
         isOver && "border-primary/50 bg-primary/5",
       )}
     >
@@ -46,6 +52,11 @@ export function KanbanColumn({ id, name, color, deals }: KanbanColumnProps) {
         <h3 className="text-[13px] font-semibold tracking-tight flex-1 truncate">
           {name}
         </h3>
+        {estilo.etiqueta && (
+          <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide", estilo.clases)}>
+            {estilo.etiqueta}
+          </span>
+        )}
         <span className="text-[10.5px] font-semibold tabular-nums text-muted-foreground bg-muted rounded-full px-1.5 py-0.5">
           {deals.length}
         </span>

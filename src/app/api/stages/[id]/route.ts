@@ -18,7 +18,10 @@ export async function PUT(
     return NextResponse.json({ error: "JSON invalido" }, { status: 400 });
   }
 
-  const updates: { name?: string; color?: string; instruccion?: string | null } = {};
+  const updates: { name?: string; color?: string; instruccion?: string | null; llamada?: string } = {};
+  if (body.llamada === "ambas" || body.llamada === "setting" || body.llamada === "closing") {
+    updates.llamada = body.llamada;
+  }
   if (typeof body.instruccion === "string") {
     updates.instruccion = body.instruccion.trim().slice(0, 500) || null;
   }

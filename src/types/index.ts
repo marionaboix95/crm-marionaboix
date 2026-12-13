@@ -65,6 +65,8 @@ export interface PipelineStage {
   isLost: boolean;
   /** Cuando pasa un contacto a esta etapa (lo lee la IA). */
   instruccion?: string | null;
+  /** ambas | setting | closing (con el objetivo «las dos»). */
+  llamada?: string | null;
 }
 
 export interface Pipeline {

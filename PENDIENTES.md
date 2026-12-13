@@ -3,6 +3,11 @@
 Lista viva. Claude la sigue y guia a Mariona paso a paso (movil u ordenador).
 Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 
+## Hecho la noche del 14 dic 2026
+- Documento de closing metido como estrategia base de closing para todas las cuentas (y en «las dos» la IA tiene los dos métodos).
+- Etapas del pipeline marcadas por llamada (las dos / solo setting / solo closing); las de closing salen en violeta.
+- Mariona: revisar en el simulador una conversación que vaya a closing y otra a setting.
+
 ## Para mañana (estado del 13 dic 2026 por la noche)
 
 Hecho hoy:

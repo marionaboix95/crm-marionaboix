@@ -192,7 +192,7 @@ export async function renderContexto(contactId: string, tenantId: string): Promi
       .where(eq(pipelineStages.pipelineId, pipeline.id))
       .orderBy(pipelineStages.order);
     etapasTxt = stages
-      .map((s) => `- ${s.key ?? s.name}: ${s.name}${s.isWon ? " (ganada)" : s.isLost ? " (perdida)" : ""}${s.instruccion ? ` — pasa aqui cuando: ${s.instruccion}` : ""}`)
+      .map((s) => `- ${s.key ?? s.name}: ${s.name}${s.isWon ? " (ganada)" : s.isLost ? " (perdida)" : ""}${s.llamada === "closing" ? " [solo camino de closing]" : s.llamada === "setting" ? " [solo camino de call setting]" : ""}${s.instruccion ? ` — pasa aqui cuando: ${s.instruccion}` : ""}`)
       .join("\n");
     const [abierta] = await db
       .select({ name: pipelineStages.name })

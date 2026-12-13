@@ -128,6 +128,8 @@ export const pipelineStages = pgTable(
     isLost: boolean("is_lost").notNull().default(false),
     /** Cuando pasa un contacto a esta etapa: se lo dice al agente de IA en el contexto. */
     instruccion: text("instruccion"),
+    /** A que llamada pertenece la etapa: ambas | setting | closing (closing se pinta aparte). */
+    llamada: text("llamada").notNull().default("ambas"),
   },
   (t) => [unique("pipeline_stages_pipeline_key").on(t.pipelineId, t.key)]
 );

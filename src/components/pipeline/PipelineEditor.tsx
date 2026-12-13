@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { LLAMADAS_ETAPA, llamadaDe, type LlamadaEtapa } from "@/lib/llamada-etapa";
 import type { Pipeline, PipelineStage } from "@/types";
 
 interface PipelineEditorProps {
@@ -172,6 +173,17 @@ export function PipelineEditor({
     });
     if (!res.ok) return toast.error("No se pudo guardar la instruccion");
     toast.success("Instruccion guardada");
+    router.refresh();
+  };
+
+  const handleStageLlamada = async (stage: PipelineStage, llamada: LlamadaEtapa) => {
+    if (llamadaDe(stage.llamada) === llamada) return;
+    const res = await fetch(`/api/stages/${stage.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ llamada }),
+    });
+    if (!res.ok) return toast.error("No se pudo guardar");
     router.refresh();
   };
 
@@ -318,6 +330,7 @@ export function PipelineEditor({
                         dealCount={dealsByStage[stage.id] ?? 0}
                         onRename={(name) => handleStageRename(stage, name)}
                         onInstruccion={(t) => handleStageInstruccion(stage, t)}
+                        onLlamada={(l) => handleStageLlamada(stage, l)}
                         onDelete={() => handleDeleteStage(stage)}
                       />
                     ))}
@@ -404,6 +417,7 @@ interface SortableStageRowProps {
   dealCount: number;
   onRename: (name: string) => void;
   onInstruccion: (texto: string) => void;
+  onLlamada: (llamada: LlamadaEtapa) => void;
   onDelete: () => void;
 }
 
@@ -412,8 +426,10 @@ function SortableStageRow({
   dealCount,
   onRename,
   onInstruccion,
+  onLlamada,
   onDelete,
 }: SortableStageRowProps) {
+  const llamada = llamadaDe(stage.llamada);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: stage.id });
 
@@ -481,6 +497,27 @@ function SortableStageRow({
         }}
         className="h-8 text-xs ml-6 w-[calc(100%-1.5rem)]"
       />
+      <div className="ml-6 flex flex-wrap items-center gap-1">
+        <span className="text-[11px] text-muted-foreground mr-1">Llamada:</span>
+        {LLAMADAS_ETAPA.map((l) => (
+          <button
+            type="button"
+            key={l.id}
+            title={l.ayuda}
+            onClick={() => onLlamada(l.id)}
+            className={cn(
+              "rounded-md border px-1.5 py-0.5 text-[11px] cursor-pointer",
+              llamada === l.id
+                ? l.id === "closing"
+                  ? "border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                  : "border-primary bg-primary/10 text-primary"
+                : "text-muted-foreground"
+            )}
+          >
+            {l.nombre}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
   const color = typeof body.color === "string" ? body.color : "#64748b";
   const instruccion = typeof body.instruccion === "string" ? body.instruccion.trim().slice(0, 500) : "";
   const tipo = body.tipo === "ganada" || body.tipo === "perdida" ? body.tipo : "normal";
+  const llamada = body.llamada === "setting" || body.llamada === "closing" ? body.llamada : "ambas";
 
   if (!pipelineId || !name) {
     return NextResponse.json(
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
       color,
       order: nextOrder,
       instruccion: instruccion || null,
+      llamada,
       isWon: tipo === "ganada",
       isLost: tipo === "perdida",
     })

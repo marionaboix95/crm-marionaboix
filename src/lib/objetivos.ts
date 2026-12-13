@@ -29,6 +29,7 @@ export async function asegurarEtapaVenta(tenantId: string): Promise<void> {
     color: "#14b8a6",
     order: orden,
     isWon: true,
+    llamada: "closing",
     instruccion: "Ha reservado la llamada de venta (closing).",
   });
   await db.update(pipelineStages)

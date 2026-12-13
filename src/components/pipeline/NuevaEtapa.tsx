@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { LLAMADAS_ETAPA, type LlamadaEtapa } from "@/lib/llamada-etapa";
 
 const COLORES = ["#6366f1", "#0ea5e9", "#8b5cf6", "#f59e0b", "#f97316", "#10b981", "#14b8a6", "#64748b", "#ef4444"];
 
@@ -21,6 +22,7 @@ export function NuevaEtapa({ pipelineId }: { pipelineId: string | null }) {
   const [instruccion, setInstruccion] = useState("");
   const [color, setColor] = useState(COLORES[0]);
   const [tipo, setTipo] = useState<"normal" | "ganada" | "perdida">("normal");
+  const [llamada, setLlamada] = useState<LlamadaEtapa>("ambas");
   const [guardando, setGuardando] = useState(false);
 
   async function crear(e: React.FormEvent) {
@@ -30,7 +32,7 @@ export function NuevaEtapa({ pipelineId }: { pipelineId: string | null }) {
     const r = await fetch("/api/stages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pipelineId, name: nombre, color, instruccion, tipo }),
+      body: JSON.stringify({ pipelineId, name: nombre, color, instruccion, tipo, llamada }),
     });
     const b = await r.json().catch(() => ({}));
     setGuardando(false);
@@ -39,6 +41,7 @@ export function NuevaEtapa({ pipelineId }: { pipelineId: string | null }) {
     setNombre("");
     setInstruccion("");
     setTipo("normal");
+    setLlamada("ambas");
     setAbierta(false);
     router.refresh();
   }
@@ -84,6 +87,32 @@ export function NuevaEtapa({ pipelineId }: { pipelineId: string | null }) {
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>¿Para qué llamada es?</Label>
+              <div className="flex flex-wrap gap-2">
+                {LLAMADAS_ETAPA.map((l) => (
+                  <button
+                    type="button"
+                    key={l.id}
+                    title={l.ayuda}
+                    onClick={() => setLlamada(l.id)}
+                    className={cn(
+                      "rounded-lg border px-2.5 py-1 text-xs cursor-pointer",
+                      llamada === l.id
+                        ? l.id === "closing"
+                          ? "border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                          : "border-primary bg-primary/10 text-primary"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {l.nombre}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Si tu setter lleva a las dos llamadas, las etapas de solo closing salen en violeta en el pipeline.
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label>Color</Label>
