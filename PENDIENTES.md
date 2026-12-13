@@ -93,3 +93,11 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - Modo claro/oscuro y colores GoodWood (turquesa del logo + azul noche) en todo el panel.
 - Cobros con Stripe listos a falta de las claves: alta con prueba de 7 dias, portal de pago, aviso si falla el
   cobro, IA pausada a los 3 dias, reactivacion sola, estado de pago e ingresos en el panel, planes regalados.
+
+## 13 dic 2026 · Pago anual, seguimientos y dos pasos
+- Pago anual: al conectar Stripe, «Sincronizar precios» crea también los precios anuales (10 meses). Para cambiar de
+  mensual a anual desde el portal de Stripe hay que permitirlo en la configuración del portal.
+- Seguimientos automáticos: apagados en todas las cuentas. En Vercel se lanzan al entrar webhooks (como mucho cada
+  10 min por instancia) y con el barrido diario. Para que salgan puntuales aunque no entren mensajes, activar el cron
+  de .github/workflows/sweepers.yml (secretos APP_BASE_URL y AGENT_WORKER_SECRET en GitHub, los pega Mariona).
+- Verificación en dos pasos: obligatoria para administradoras (Mariona la activa en Seguridad la primera vez que abra /admin).
