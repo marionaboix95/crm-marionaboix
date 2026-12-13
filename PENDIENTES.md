@@ -13,6 +13,12 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - [ ] (Mariona) Decidir el aviso de IA (A: una linea en el primer mensaje / B: en la bio / C: como esta).
       El setter ya reconoce que se ayuda de un asistente si se lo preguntan.
 
+## Palabras clave con lead magnet (14 dic 2026)
+- [ ] Aplicar en la base de produccion la migracion 20261214140000_campanas_lead_magnet.sql.
+- [ ] Bucket de archivos (S3/R2) para subir documentos; mientras, las campanas usan enlace (Drive, Canva...).
+- [ ] Con el dominio propio: APP_BASE_URL para que el enlace salga como settervia.com/d/...
+- [ ] Probar con un post real de Instagram y de Facebook (comentario, datos, entrega, apertura).
+
 ## Cuentas y seguridad
 - [ ] Verificacion en dos pasos obligatoria para administradoras (app de autenticacion).
 - [ ] Registro de auditoria (quien cambia que).

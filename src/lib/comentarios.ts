@@ -39,6 +39,29 @@ export async function procesarComentario(payload: ZernioWebhookPayload): Promise
   const cuenta = await getAccountByZernioId(zernioAccountId);
   if (!cuenta) return ignorar("cuenta no registrada");
 
+  const post = c.platformPostId ?? c.postId;
+
+  // 1) Campanas de lead magnet: si el comentario lleva la palabra de una, va primero.
+  const { prepararEntrega, marcarErrorEntrega } = await import("@/lib/lead-magnet");
+  const entrega = await prepararEntrega({ tenantId: cuenta.tenantId, commentId: c.id, platform: plataforma, texto: c.text ?? "", autor: c.author });
+  if (entrega && "yaRespondido" in entrega) return ignorar("ya respondido");
+  if (entrega) {
+    if (!post || !zernioAccountId) {
+      await marcarErrorEntrega(entrega.entregaId, "sin post o cuenta");
+      return ignorar("sin post");
+    }
+    const r = await zernioFetch<{ status?: string }>(
+      `/inbox/comments/${encodeURIComponent(post)}/${encodeURIComponent(c.id)}/private-reply`,
+      { method: "POST", body: { accountId: zernioAccountId, message: entrega.mensaje }, noRetry: true }
+    );
+    if (!r.success) {
+      await marcarErrorEntrega(entrega.entregaId, r.error.message);
+      return ignorar(`no se pudo responder: ${r.error.message}`);
+    }
+    return { status: "processed" };
+  }
+
+  // 2) Regla general de comentario a mensaje privado.
   const [cfg] = await db
     .select({ activos: cerebros.comentariosActivos, palabras: cerebros.comentariosPalabras, mensaje: cerebros.comentariosMensaje })
     .from(cerebros)
@@ -55,7 +78,6 @@ export async function procesarComentario(payload: ZernioWebhookPayload): Promise
     .returning({ id: comentariosRespondidos.id });
   if (!reservado.length) return ignorar("ya respondido");
 
-  const post = c.platformPostId ?? c.postId;
   if (!post || !zernioAccountId) {
     await db.update(comentariosRespondidos).set({ estado: "error", error: "sin post o cuenta" }).where(eq(comentariosRespondidos.id, reservado[0].id));
     return ignorar("sin post");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Eye, Loader2, MessageCircleReply } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -121,6 +122,13 @@ export function Automatico({ editable }: { editable: boolean }) {
           </Button>
         )}
         <p className="text-xs text-muted-foreground">Últimos 30 días: {c.enviados30} mensajes privados enviados.</p>
+        <p className="text-xs text-muted-foreground">
+          ¿Quieres regalar una guía o un documento a quien comente una palabra? Créalo en{" "}
+          <Link href="/campanas" className="font-medium text-primary underline underline-offset-2">
+            Palabras clave
+          </Link>
+          : esas palabras van antes que esta regla.
+        </p>
       </section>
     </div>
   );

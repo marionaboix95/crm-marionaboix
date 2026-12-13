@@ -864,3 +864,53 @@ export const cobros = pgTable("cobros", {
   stripeRef: text("stripe_ref").notNull(),
   cobradoAt: timestamp("cobrado_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Campanas de palabra clave con lead magnet: quien comenta la palabra recibe por privado el
+ * documento prometido (antes se le pueden pedir datos) y despues sigue el setter de IA.
+ * Ver specs/goodwood/lead-magnets.md.
+ */
+export const campanasLead = pgTable("campanas_lead", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  nombre: text("nombre").notNull(),
+  activa: boolean("activa").notNull().default(true),
+  palabras: text("palabras").notNull(),
+  descripcion: text("descripcion"),
+  /** archivo | enlace */
+  recursoTipo: text("recurso_tipo").notNull().default("enlace"),
+  recursoUrl: text("recurso_url"),
+  archivoKey: text("archivo_key"),
+  archivoNombre: text("archivo_nombre"),
+  archivoMime: text("archivo_mime"),
+  /** nombre | email | telefono */
+  pedirDatos: text("pedir_datos").array().notNull().default(sql`'{}'::text[]`),
+  preguntaExtra: text("pregunta_extra"),
+  mensaje: text("mensaje").notNull(),
+  /** setting | solo_entregar */
+  despues: text("despues").notNull().default("setting"),
+  etapaId: text("etapa_id").references(() => pipelineStages.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const entregasLead = pgTable("entregas_lead", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  campanaId: uuid("campana_id").notNull().references(() => campanasLead.id, { onDelete: "cascade" }),
+  codigo: text("codigo").notNull().unique(),
+  commentId: text("comment_id").notNull().unique(),
+  platform: text("platform").notNull(),
+  autorId: text("autor_id"),
+  autorHandle: text("autor_handle"),
+  autorNombre: text("autor_nombre"),
+  comentario: text("comentario"),
+  contactId: text("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  /** enviado | error | datos_pedidos | entregado */
+  estado: text("estado").notNull().default("enviado"),
+  error: text("error"),
+  entregadoAt: timestamp("entregado_at", { withTimezone: true }),
+  abiertoAt: timestamp("abierto_at", { withTimezone: true }),
+  aperturas: integer("aperturas").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

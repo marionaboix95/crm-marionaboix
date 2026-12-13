@@ -10,7 +10,7 @@ import { getAgentConfig } from "./config";
 import { usoParaResponder } from "@/lib/planes";
 import { bloqueConocimiento } from "@/lib/cerebro";
 import { bloqueIdiomaDeCuenta, renderContexto, renderSystemPrompt } from "./prompt";
-import { executeTool, getEnabledToolDefinitions, type ToolContext } from "./tools";
+import { executeTool, getEnabledToolDefinitions, type ToolContext, type ToolResult } from "./tools";
 import { getOpenRouterClient, getAgentModel, hasOpenRouterKey } from "./openrouter";
 
 const MAX_TOOL_ROUNDS = 6;
@@ -32,6 +32,17 @@ export interface RunAgentResult {
  * 4. Responde por `deliverMessage`, el unico camino de salida: el conector de la
  *    conversacion decide si eso es Zernio, Meta o el simulador.
  */
+const TOOL_ENTREGAR_LEAD_MAGNET: OpenAI.Chat.Completions.ChatCompletionFunctionTool = {
+  type: "function",
+  function: {
+    name: "entregar_lead_magnet",
+    description:
+      "Entrega el documento de la campaña de lead magnet de la que viene esta persona. Comprueba que ya tienes los datos " +
+      "que pide la campaña y devuelve el enlace que tienes que mandar tal cual. Si faltan datos, te dice cuáles.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+};
+
 export async function runAgentForConversation(conversationId: string): Promise<RunAgentResult> {
   const conversation = await getConversationRow(conversationId);
   if (!conversation) return { ok: false, reason: "conversation_not_found" };
@@ -92,17 +103,22 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   const tools = await getEnabledToolDefinitions(tenantId, config.enabledTools);
   const puedeAsignar = tools.some((t) => t.type === "function" && t.function.name === "asignar_asesor");
 
-  const [contexto, equipo, conocimiento, idioma] = await Promise.all([
+  const { bloqueLeadMagnet, entregarLeadMagnet } = await import("@/lib/lead-magnet");
+  const [contexto, equipo, conocimiento, idioma, leadMagnet] = await Promise.all([
     renderContexto(contact.id, tenantId),
     puedeAsignar ? renderTeamBlock(tenantId, contact.ownerId) : Promise.resolve(""),
     bloqueConocimiento(tenantId),
     bloqueIdiomaDeCuenta(tenantId),
+    bloqueLeadMagnet(tenantId, contact.id),
   ]);
+  // Si viene de una campana de lead magnet, la IA tiene siempre la herramienta de entrega
+  // (aunque la cuenta haya apagado herramientas en Ajustes).
+  if (leadMagnet.activa) tools.push(TOOL_ENTREGAR_LEAD_MAGNET);
 
   const llmMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: "system",
-      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + idioma + conocimiento + contexto + equipo,
+      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + idioma + conocimiento + contexto + leadMagnet.bloque + equipo,
     },
     ...collapsed,
   ];
@@ -144,7 +160,10 @@ export async function runAgentForConversation(conversationId: string): Promise<R
           // si no parsea, la tool recibe {} y responde su propio error
         }
 
-        const result = await executeTool(tc.function.name, args, ctx);
+        const result: ToolResult =
+          tc.function.name === "entregar_lead_magnet"
+            ? await entregarLeadMagnet(tenantId, contact.id)
+            : await executeTool(tc.function.name, args, ctx);
         if (result.ok && result.stop) detenido = true;
 
         llmMessages.push({ role: "tool", tool_call_id: tc.id, content: JSON.stringify(result) });

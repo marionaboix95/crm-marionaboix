@@ -54,6 +54,8 @@ export interface CuentaAdmin {
   mensajesIaMes: number;
   limiteMes: number | null;
   costeEstimadoMes: number;
+  campanas: number;
+  entregas30: number;
 }
 
 export interface UsuarioAdmin {
@@ -349,6 +351,9 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                         IA {c.iaActiva ? "activa" : "apagada"}
                       </span>
                       <span className="text-muted-foreground">{c.contactos} contactos</span>
+                      <span className="text-muted-foreground">
+                        {c.campanas} {c.campanas === 1 ? "palabra clave" : "palabras clave"} · {c.entregas30} {c.entregas30 === 1 ? "documento entregado" : "documentos entregados"} (30 d)
+                      </span>
                       <span className="text-muted-foreground">
                         IA este mes: {c.mensajesIaMes.toLocaleString("es")}
                         {c.limiteMes === null ? "" : ` / ${c.limiteMes.toLocaleString("es")}`} · ~{c.costeEstimadoMes.toLocaleString("es", { style: "currency", currency: "EUR" })}

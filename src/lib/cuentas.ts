@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "@/db";
 import {
   agentConfigs,
+  campanasLead,
+  entregasLead,
   channelAccounts,
   contacts,
   messages,
@@ -127,6 +129,9 @@ export interface FilaUsuarioAdmin {
     mensajesIaMes: number;
     limiteMes: number | null;
     costeEstimadoMes: number;
+    /** Campanas de palabra clave activas y documentos entregados en 30 dias. */
+    campanas: number;
+    entregas30: number;
   }>;
 }
 
@@ -194,6 +199,24 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
         .groupBy(messages.tenantId)
     : [];
 
+  // Campanas de lead magnet (si la tabla aun no existe, cero).
+  const [campanas, entregas] = ids.length
+    ? await Promise.all([
+        db
+          .select({ tenantId: campanasLead.tenantId, n: sql<number>`count(*)::int` })
+          .from(campanasLead)
+          .where(and(inArray(campanasLead.tenantId, ids), eq(campanasLead.activa, true)))
+          .groupBy(campanasLead.tenantId)
+          .catch(() => []),
+        db
+          .select({ tenantId: entregasLead.tenantId, n: sql<number>`count(${entregasLead.entregadoAt})::int` })
+          .from(entregasLead)
+          .where(and(inArray(entregasLead.tenantId, ids), gte(entregasLead.createdAt, new Date(Date.now() - 30 * 86_400_000))))
+          .groupBy(entregasLead.tenantId)
+          .catch(() => []),
+      ])
+    : [[], []];
+
   return usuarios.map((u) => ({
     id: u.id,
     email: u.email,
@@ -230,6 +253,8 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
         mensajesIaMes: usoMes.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
         limiteMes: planPorId(m.plan).mensajesMes,
         costeEstimadoMes: costeEstimadoMes(usoMes.find((c) => c.tenantId === m.tenantId)?.n ?? 0),
+        campanas: campanas.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
+        entregas30: entregas.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
       })),
   }));
 }

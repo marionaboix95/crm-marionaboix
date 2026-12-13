@@ -248,3 +248,16 @@ export const RETENCION = {
  * los cobros se conservan por obligacion contable.
  */
 export const DIAS_CONSERVAR_CANCELADAS = 90;
+
+/**
+ * Campanas de palabra clave con lead magnet (13-14 dic 2026). Analisis de la competencia
+ * (14 dic 2026): ManyChat da 4 disparadores en el plan gratis y automatizaciones ilimitadas
+ * desde Essential (14-17 $/mes); SetSmart dice que todos sus planes incluyen todas las
+ * funciones y solo se paga por volumen. Por eso aqui van SIN LIMITE en todos los planes: lo
+ * que se paga son las respuestas de la IA. `maximoPorCuenta` es solo un tope tecnico.
+ */
+export const LEAD_MAGNETS = {
+  maximoPorCuenta: 50,
+  /** Tamano maximo del documento subido (el bucket ya limita a 20 MB). */
+  maximoMb: 20,
+};
