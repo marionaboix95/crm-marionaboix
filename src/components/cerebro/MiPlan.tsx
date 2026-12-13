@@ -258,7 +258,7 @@ function ServicioAcompanamiento({
       </ul>
       <p className="text-sm">
         <strong>{euros(sv.alta)}</strong> de puesta en marcha + <strong>{euros(sv.mensual)}</strong>/mes
-        <span className="text-muted-foreground"> · minimo {sv.mesesMinimos} meses</span>
+        <span className="text-muted-foreground"> · minimo {sv.mesesMinimos} meses · sin IVA añadido</span>
       </p>
       {datos.acompanamiento ? (
         <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
