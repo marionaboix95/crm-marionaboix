@@ -67,6 +67,12 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - [ ] Marca blanca (logo y dominio de la agencia) cuando haya demanda.
 - [ ] Decidir precios del plan agencia con datos de las primeras agencias interesadas.
 
+## Calendario y GoHighLevel (hecho 13 dic 2026)
+- [x] Calendario de citas dentro del CRM (/calendario): semana, citas a mano, estados (se hizo, no se presentó, cancelada).
+- [x] Webhook de GoHighLevel por cuenta (/api/webhooks/ghl/<secreto>): crea la cita, reconoce al contacto (email, teléfono, Instagram o id de GHL) y lo pasa a «Agendado». Reprogramar y cancelar actualizan la misma cita.
+- [ ] Mariona: entrar al CRM → Calendario → «Generar la URL» → Copiar, y en Cliento crear un workflow «Cita de cliente (reservada)» con la acción «Webhook» (POST) pegando esa URL. La URL lleva una clave: la pega ella.
+- [ ] Más adelante: que el setter de IA ofrezca huecos libres del calendario sin salir del chat.
+
 ## Producto
 - [ ] Aperturas a seguidores nuevos (tarea de Chrome) con aviso y modo conservador por defecto
       (10/dia semana 1, 20/dia semana 2, max 30/dia, tandas de 8, 2-5 min, 9-22 h, parar 48 h si hay aviso).
