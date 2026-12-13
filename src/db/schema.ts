@@ -260,6 +260,8 @@ export const tenants = pgTable("tenants", {
   zernioProfileId: text("zernio_profile_id"),
   /** autonomo | acompanado = tiene contratado el servicio de acompanamiento (aparte del plan). */
   modalidad: text("modalidad").notNull().default("autonomo"),
+  /** Secreto de la URL del webhook de GoHighLevel para las citas (null = sin conectar). */
+  ghlWebhookSecreto: text("ghl_webhook_secreto"),
   /** Suscripcion de Stripe del servicio de acompanamiento (distinta de la del plan). */
   stripeAcompanamientoId: text("stripe_acompanamiento_id"),
   /** Cuando pidio desde la app una llamada para el acompanamiento (null = no lo ha pedido). */
@@ -719,4 +721,23 @@ export const altasWeb = pgTable("altas_web", {
   tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "set null" }),
   creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
   usadaEn: timestamp("usada_en", { withTimezone: true }),
+});
+
+/** Citas del calendario de cada cuenta (manuales o llegadas de GoHighLevel). */
+export const citas = pgTable("citas", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  contactId: text("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  titulo: text("titulo").notNull(),
+  inicio: timestamp("inicio", { withTimezone: true }).notNull(),
+  fin: timestamp("fin", { withTimezone: true }),
+  /** manual | ghl */
+  origen: text("origen").notNull().default("manual"),
+  externalId: text("external_id"),
+  /** confirmada | cancelada | realizada | no_asistio */
+  estado: text("estado").notNull().default("confirmada"),
+  calendario: text("calendario"),
+  notas: text("notas"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
