@@ -4,6 +4,11 @@ import { guardarCerebro, historialCerebro, leerCerebro, listarDocumentos, MAX_CA
 import { getDefaultTemplateFor } from "@/lib/agent/prompt";
 import { resolveDefaultTenantId } from "@/lib/tenants";
 import { esObjetivo, OBJETIVOS } from "@/lib/estrategia";
+import { db } from "@/db";
+import { tenants } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { limitesDePlan } from "@/lib/limites";
+import { asegurarEtapaVenta } from "@/lib/objetivos";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +17,13 @@ export async function GET() {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
   const tenantId = auth.member.tenantId;
-  const [cerebro, documentos, historial, base, original] = await Promise.all([
+  const [cerebro, documentos, historial, base, original, [cuenta]] = await Promise.all([
     leerCerebro(tenantId),
     listarDocumentos(tenantId),
     historialCerebro(tenantId),
     getDefaultTemplateFor(tenantId),
     resolveDefaultTenantId(),
+    db.select({ plan: tenants.plan }).from(tenants).where(eq(tenants.id, tenantId)).limit(1),
   ]);
   const esOriginal = tenantId === original;
   return NextResponse.json({
@@ -28,6 +34,7 @@ export async function GET() {
     instruccionesActuales: esOriginal ? cerebro.instrucciones || base : cerebro.instrucciones,
     esOriginal,
     objetivos: OBJETIVOS,
+    objetivosPermitidos: limitesDePlan(cuenta?.plan).objetivos,
     documentos,
     historial: historial.map((h) => ({ id: h.id, fecha: h.createdAt })),
     puedeEditar: auth.member.role === "admin",
@@ -43,6 +50,9 @@ export async function PUT(request: NextRequest) {
     instrucciones?: unknown;
     negocio?: unknown;
     objetivo?: unknown;
+    enlaceSetting?: unknown;
+    enlaceClosing?: unknown;
+    reglasObjetivo?: unknown;
     restaurar?: unknown;
   } | null;
 
@@ -64,6 +74,31 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "El texto es demasiado largo" }, { status: 400 });
   }
   const objetivo = esObjetivo(body?.objetivo) ? body.objetivo : undefined;
-  await guardarCerebro(auth.member.tenantId, { instrucciones, negocio, objetivo }, auth.member.id);
+  if (objetivo === "ambos") {
+    const [cuenta] = await db.select({ plan: tenants.plan }).from(tenants).where(eq(tenants.id, auth.member.tenantId)).limit(1);
+    if (limitesDePlan(cuenta?.plan).objetivos < 2) {
+      return NextResponse.json(
+        { error: "Usar las dos llamadas a la vez es de los planes Pro y Premium. Mejora tu plan en «Mi plan».", limite: true },
+        { status: 403 }
+      );
+    }
+  }
+  const texto = (v: unknown) => (typeof v === "string" ? v.trim() : undefined);
+  const enlace = (v: unknown) => {
+    const t = texto(v);
+    if (t === undefined || t === "") return t;
+    return /^https?:\/\/\S+$/i.test(t) ? t : null;
+  };
+  const enlaceSetting = enlace(body?.enlaceSetting);
+  const enlaceClosing = enlace(body?.enlaceClosing);
+  if (enlaceSetting === null || enlaceClosing === null) {
+    return NextResponse.json({ error: "El enlace de reserva tiene que empezar por https://" }, { status: 400 });
+  }
+  await guardarCerebro(
+    auth.member.tenantId,
+    { instrucciones, negocio, objetivo, enlaceSetting, enlaceClosing, reglasObjetivo: texto(body?.reglasObjetivo) },
+    auth.member.id
+  );
+  if (objetivo === "ambos") await asegurarEtapaVenta(auth.member.tenantId);
   return NextResponse.json({ ok: true });
 }

@@ -23,6 +23,10 @@ export interface LimitesPlan {
   etapas: number | null;
   /** Documentos en el cerebro de la IA. */
   documentos: number | null;
+  /** Analisis de conversaciones al mes (aprende como habla el negocio). */
+  analisisMes: number;
+  /** Objetivos de llamada a la vez: 1 = elige call setting o closing; 2 = los dos, con reglas. */
+  objetivos: 1 | 2;
 }
 
 export interface PlanCatalogo {
@@ -53,7 +57,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     mensajesMes: 1000,
     precio: 97,
     descripcion: "Para empezar: unas 100 conversaciones al mes.",
-    limites: { equipo: 3, pipelines: 1, etapas: 5, documentos: 5 },
+    limites: { equipo: 3, pipelines: 1, etapas: 5, documentos: 5, analisisMes: 1, objetivos: 1 },
   },
   {
     id: "pro",
@@ -62,7 +66,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     precio: 247,
     descripcion: "Para cuentas con movimiento: unas 400 conversaciones al mes.",
     destacado: true,
-    limites: { equipo: 10, pipelines: 3, etapas: 10, documentos: 20 },
+    limites: { equipo: 10, pipelines: 3, etapas: 10, documentos: 20, analisisMes: 3, objetivos: 2 },
   },
   {
     id: "premium",
@@ -70,7 +74,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     mensajesMes: 12000,
     precio: 597,
     descripcion: "Para mucho volumen: unas 1.200 conversaciones al mes.",
-    limites: { equipo: null, pipelines: null, etapas: null, documentos: 50 },
+    limites: { equipo: null, pipelines: null, etapas: null, documentos: 50, analisisMes: 10, objetivos: 2 },
   },
 ];
 
@@ -110,3 +114,10 @@ export const ETAPAS_BASE = [
   { clave: "agendado", nombre: "Agendado", color: "#10b981", ganada: true, instruccion: "Ha reservado la llamada." },
   { clave: "no_encaja", nombre: "No encaja", color: "#ef4444", perdida: true, instruccion: "No encaja con lo que ofrece el negocio o ha dicho claramente que no le interesa." },
 ];
+
+/** Recarga de analisis de conversaciones (pago unico, se suma a los del plan). */
+export const RECARGA_ANALISIS = {
+  /** Euros por cada analisis extra (sin IVA). */
+  precio: 10,
+  nombre: "Analisis de conversaciones extra",
+};

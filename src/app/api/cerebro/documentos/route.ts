@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const r = await guardarDocumento(tenantId, { nombre: archivo.name, tipo: archivo.type || "texto", texto }, auth.member.id);
+  const uso = form?.get("uso") === "estilo" ? "estilo" : "negocio";
+  const r = await guardarDocumento(tenantId, { nombre: archivo.name, tipo: archivo.type || "texto", texto, uso }, auth.member.id);
   return NextResponse.json({ ok: true, ...r }, { status: 201 });
 }

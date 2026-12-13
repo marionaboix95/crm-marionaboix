@@ -8,7 +8,7 @@
  * Lo que la cuenta escribe en su Cerebro se agrega encima y manda si contradice algo.
  */
 
-export type Objetivo = "call_setting" | "closing";
+export type Objetivo = "call_setting" | "closing" | "ambos";
 
 export const OBJETIVOS: Record<Objetivo, { titulo: string; nota: string }> = {
   call_setting: {
@@ -19,10 +19,14 @@ export const OBJETIVOS: Record<Objetivo, { titulo: string; nota: string }> = {
     titulo: "Agendar closing",
     nota: "Videollamada directamente con el closer para cerrar la venta.",
   },
+  ambos: {
+    titulo: "Los dos, con reglas",
+    nota: "La IA decide en cada conversacion a que llamada lleva, segun tus reglas (planes Pro y Premium).",
+  },
 };
 
 export function esObjetivo(valor: unknown): valor is Objetivo {
-  return valor === "call_setting" || valor === "closing";
+  return valor === "call_setting" || valor === "closing" || valor === "ambos";
 }
 
 const COMUN = `# QUIEN ERES
@@ -95,6 +99,32 @@ Tu objetivo es agendar una videollamada directamente con el closer para cerrar l
 - Objeciones en el chat solo "cuanto cuesta" y "lo hablo con mi pareja"; el resto, para la llamada.
 - Propon la llamada con ilusion: un plan paso a paso a su medida, con la persona del equipo que mejor la puede ayudar, a quien le pasas todo lo que te ha contado.`;
 
-export function estrategiaBase(objetivo: Objetivo): string {
-  return `${COMUN}\n\n${objetivo === "closing" ? CLOSING : CALL_SETTING}`;
+export interface OpcionesObjetivo {
+  enlaceSetting?: string | null;
+  enlaceClosing?: string | null;
+  reglas?: string | null;
+}
+
+const AMBOS = (reglas: string) => `# OBJETIVO: DOS LLAMADAS POSIBLES
+Este negocio tiene dos llamadas y tu decides en cada conversacion a cual llevas a la persona:
+- LLAMADA DE CONOCIMIENTO (call setting): videollamada corta con alguien del equipo que termina de filtrar. Para quien encaja pero aun no esta claro si esta preparado.
+- LLAMADA DE VENTA (closing): videollamada directamente con quien cierra. Solo para quien ya esta claramente cualificado (situacion, objetivo con cifra y plazo, importancia, y dispuesto a invertir en si mismo).
+Reglas del negocio para elegir:
+${reglas || "Si cumple todo lo de la llamada de venta, llevala a la llamada de venta; si no, a la de conocimiento."}
+Cuando decidas, sigue la forma de cualificar de esa llamada (abajo) y usa SU enlace. Cuando agende, mueve la operacion a la etapa que corresponda a esa llamada si existe en PIPELINE.
+
+${CALL_SETTING}
+
+${CLOSING}`;
+
+function bloqueEnlaces(objetivo: Objetivo, o: OpcionesObjetivo): string {
+  const lineas: string[] = [];
+  if ((objetivo === "call_setting" || objetivo === "ambos") && o.enlaceSetting) lineas.push(`- Llamada de conocimiento (call setting): ${o.enlaceSetting}`);
+  if ((objetivo === "closing" || objetivo === "ambos") && o.enlaceClosing) lineas.push(`- Llamada de venta (closing): ${o.enlaceClosing}`);
+  return lineas.length ? `\n\n# ENLACES DE AGENDA (usa estos y no otros)\n${lineas.join("\n")}` : "";
+}
+
+export function estrategiaBase(objetivo: Objetivo, opciones: OpcionesObjetivo = {}): string {
+  const bloque = objetivo === "ambos" ? AMBOS(opciones.reglas?.trim() ?? "") : objetivo === "closing" ? CLOSING : CALL_SETTING;
+  return `${COMUN}\n\n${bloque}${bloqueEnlaces(objetivo, opciones)}`;
 }

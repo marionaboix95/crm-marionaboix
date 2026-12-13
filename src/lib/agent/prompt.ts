@@ -1,7 +1,8 @@
 import { db } from "@/db";
 import { resolveDefaultTenantId } from "@/lib/tenants";
-import { esObjetivo, estrategiaBase, type Objetivo } from "@/lib/estrategia";
-import { cerebros, contacts, crmSettings, deals, pipelineStages, pipelines } from "@/db/schema";
+import { esObjetivo, estrategiaBase, type Objetivo, type OpcionesObjetivo } from "@/lib/estrategia";
+import { limitesDePlan } from "@/lib/limites";
+import { cerebros, contacts, crmSettings, deals, pipelineStages, pipelines, tenants } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { camposContacto, getConfig } from "@/lib/config";
 import { resumirCampos } from "@/lib/config/campos";
@@ -66,14 +67,26 @@ export function getDefaultSystemPromptTemplate(): string {
 export async function getSystemPromptTemplate(tenantId: string): Promise<string> {
   let propias = "";
   let objetivo: Objetivo = "call_setting";
+  let opciones: OpcionesObjetivo = {};
   try {
     const [cerebro] = await db
-      .select({ instrucciones: cerebros.instrucciones, objetivo: cerebros.objetivo })
+      .select({
+        instrucciones: cerebros.instrucciones,
+        objetivo: cerebros.objetivo,
+        enlaceSetting: cerebros.enlaceSetting,
+        enlaceClosing: cerebros.enlaceClosing,
+        reglas: cerebros.reglasObjetivo,
+        plan: tenants.plan,
+      })
       .from(cerebros)
+      .innerJoin(tenants, eq(tenants.id, cerebros.tenantId))
       .where(eq(cerebros.tenantId, tenantId))
       .limit(1);
     propias = cerebro?.instrucciones?.trim() ?? "";
     if (esObjetivo(cerebro?.objetivo)) objetivo = cerebro.objetivo;
+    // Si bajo de plan, "los dos" vuelve a una sola llamada (la de conocimiento).
+    if (objetivo === "ambos" && limitesDePlan(cerebro?.plan).objetivos < 2) objetivo = "call_setting";
+    opciones = { enlaceSetting: cerebro?.enlaceSetting, enlaceClosing: cerebro?.enlaceClosing, reglas: cerebro?.reglas };
   } catch (err) {
     console.error("[prompt] error leyendo el cerebro, sigo con el resto", err);
   }
@@ -81,7 +94,7 @@ export async function getSystemPromptTemplate(tenantId: string): Promise<string>
   // Cuentas de clientes: la estrategia GoodWood segun su objetivo, y encima lo que ellas
   // escriban (que manda si contradice algo).
   if (tenantId !== (await resolveDefaultTenantId())) {
-    const base = estrategiaBase(objetivo);
+    const base = estrategiaBase(objetivo, opciones);
     return propias
       ? `${base}\n\n# INSTRUCCIONES PROPIAS DEL NEGOCIO (mandan si contradicen lo anterior)\n${propias}`
       : base;

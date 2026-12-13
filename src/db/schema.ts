@@ -262,6 +262,8 @@ export const tenants = pgTable("tenants", {
   zernioProfileId: text("zernio_profile_id"),
   /** autonomo | acompanado = tiene contratado el servicio de acompanamiento (aparte del plan). */
   modalidad: text("modalidad").notNull().default("autonomo"),
+  /** Analisis de conversaciones comprados (recargas) y aun sin usar. */
+  analisisExtra: integer("analisis_extra").notNull().default(0),
   /** Guia de inicio: pasos omitidos o confirmados a mano ({ equipo, etapas, completada }). */
   onboarding: jsonb("onboarding").notNull().default(sql`'{}'::jsonb`),
   /** Secreto de la URL del webhook de GoHighLevel para las citas (null = sin conectar). */
@@ -659,6 +661,11 @@ export const cerebros = pgTable("cerebros", {
   negocio: text("negocio").notNull().default(""),
   /** call_setting | closing: a que llamada lleva la IA la conversacion. */
   objetivo: text("objetivo").notNull().default("call_setting"),
+  /** Enlaces de reserva de cada llamada (call setting / closing). */
+  enlaceSetting: text("enlace_setting"),
+  enlaceClosing: text("enlace_closing"),
+  /** Con objetivo "ambos": cuando lleva a cada llamada (lo escribe el negocio). */
+  reglasObjetivo: text("reglas_objetivo"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });
@@ -684,6 +691,8 @@ export const cerebroDocumentos = pgTable("cerebro_documentos", {
   tipo: text("tipo").notNull(),
   caracteres: integer("caracteres").notNull(),
   texto: text("texto").notNull(),
+  /** negocio (entra en el prompt) | estilo (transcripciones: solo para el analisis de como habla). */
+  uso: text("uso").notNull().default("negocio"),
   activo: boolean("activo").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   createdBy: uuid("created_by").references(() => teamMembers.id, { onDelete: "set null" }),
@@ -744,4 +753,18 @@ export const citas = pgTable("citas", {
   notas: text("notas"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Analisis de conversaciones: propuesta de como habla el negocio y sus preguntas frecuentes. */
+export const analisisEstilo = pgTable("analisis_estilo", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  conversaciones: integer("conversaciones").notNull().default(0),
+  mensajes: integer("mensajes").notNull().default(0),
+  /** { comoHablas, expresiones[], preguntas[], objeciones[] } */
+  resultado: jsonb("resultado").notNull(),
+  /** plan | extra: de donde salio el credito. */
+  credito: text("credito").notNull().default("plan"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid("created_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });

@@ -2,8 +2,8 @@ import "server-only";
 import Stripe from "stripe";
 import { db } from "@/db";
 import { billingEventos, billingPrecios, tenants } from "@/db/schema";
-import { and, eq } from "drizzle-orm";
-import { ACOMPANAMIENTO, DIAS_PRUEBA, PLANES_CATALOGO } from "../../config/planes";
+import { and, eq, sql } from "drizzle-orm";
+import { ACOMPANAMIENTO, DIAS_PRUEBA, PLANES_CATALOGO, RECARGA_ANALISIS } from "../../config/planes";
 
 /**
  * Cobros con Stripe Billing (como SetSmart, ManyChat o CloseBot):
@@ -231,6 +231,44 @@ export async function crearCheckout(input: {
   return { url: sesion.url };
 }
 
+/** Recarga de analisis de conversaciones: pago unico (no toca la suscripcion). */
+export async function crearCheckoutRecarga(input: {
+  tenantId: string;
+  email: string;
+  origen: string;
+  cantidad: number;
+}): Promise<{ url: string } | { error: string }> {
+  const cantidad = Math.min(Math.max(Math.round(input.cantidad), 1), 10);
+  const customer = await clienteStripeDe(input.tenantId, input.email);
+  const base = urlApp(input.origen);
+  const meta = { tenantId: input.tenantId, tipo: "recarga_analisis", cantidad: String(cantidad) };
+  const sesion = await stripe().checkout.sessions.create({
+    mode: "payment",
+    customer,
+    line_items: [
+      {
+        quantity: cantidad,
+        price_data: {
+          currency: "eur",
+          unit_amount: RECARGA_ANALISIS.precio * 100,
+          product_data: { name: RECARGA_ANALISIS.nombre },
+        },
+      },
+    ],
+    client_reference_id: input.tenantId,
+    billing_address_collection: "required",
+    tax_id_collection: { enabled: true, required: "if_supported" },
+    customer_update: { name: "auto", address: "auto" },
+    automatic_tax: { enabled: process.env.STRIPE_TAX === "true" },
+    invoice_creation: { enabled: true, invoice_data: { footer: PIE_FACTURA, metadata: meta } },
+    metadata: meta,
+    success_url: `${base}/cerebro?recarga=ok#estilo`,
+    cancel_url: `${base}/cerebro#estilo`,
+  });
+  if (!sesion.url) return { error: "Stripe no devolvio la pagina de pago" };
+  return { url: sesion.url };
+}
+
 /**
  * Contratar el acompanamiento: pago de puesta en marcha + cuota mensual, en una
  * suscripcion propia (aparte de la del plan, para que cancelar uno no toque el otro).
@@ -436,6 +474,15 @@ export async function procesarEventoStripe(evento: Stripe.Event): Promise<boolea
   switch (evento.type) {
     case "checkout.session.completed": {
       const sesion = evento.data.object as Stripe.Checkout.Session;
+      if (sesion.metadata?.tipo === "recarga_analisis" && sesion.payment_status === "paid") {
+        const t = sesion.metadata.tenantId;
+        const n = Math.min(Math.max(Number(sesion.metadata.cantidad) || 1, 1), 10);
+        if (t) {
+          await db.update(tenants).set({ analisisExtra: sql`${tenants.analisisExtra} + ${n}`, updatedAt: new Date() }).where(eq(tenants.id, t));
+          tenantId = t;
+        }
+        break;
+      }
       if (sesion.metadata?.origen === "web") {
         // Pago desde la web: la cuenta se crea cuando la persona pone su contrasena.
         const { registrarAltaDesdeSesion } = await import("./altas-web");

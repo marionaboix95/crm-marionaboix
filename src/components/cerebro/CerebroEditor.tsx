@@ -20,20 +20,27 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
+import { AnalisisEstilo } from "./AnalisisEstilo";
+import { Input } from "@/components/ui/input";
 
 interface Documento {
   id: string;
   nombre: string;
   caracteres: number;
   activo: boolean;
+  uso?: string;
   createdAt: string;
 }
 
-type Objetivo = "call_setting" | "closing";
+type Objetivo = "call_setting" | "closing" | "ambos";
 
 interface Datos {
   objetivo: Objetivo;
   objetivos: Record<Objetivo, { titulo: string; nota: string }>;
+  objetivosPermitidos: 1 | 2;
+  enlaceSetting: string;
+  enlaceClosing: string;
+  reglasObjetivo: string;
   esOriginal: boolean;
   instrucciones: string;
   instruccionesActuales: string;
@@ -97,6 +104,9 @@ export function CerebroEditor() {
   const [instrucciones, setInstrucciones] = useState("");
   const [negocio, setNegocio] = useState("");
   const [objetivo, setObjetivo] = useState<Objetivo>("call_setting");
+  const [enlaceSetting, setEnlaceSetting] = useState("");
+  const [enlaceClosing, setEnlaceClosing] = useState("");
+  const [reglas, setReglas] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const [verHistorial, setVerHistorial] = useState(false);
@@ -113,6 +123,9 @@ export function CerebroEditor() {
     setInstrucciones(d.instrucciones || d.instruccionesActuales);
     setNegocio(d.negocio);
     setObjetivo(d.objetivo);
+    setEnlaceSetting(d.enlaceSetting);
+    setEnlaceClosing(d.enlaceClosing);
+    setReglas(d.reglasObjetivo);
   }, []);
 
   useEffect(() => {
@@ -123,14 +136,17 @@ export function CerebroEditor() {
     datos !== null &&
     (instrucciones !== (datos.instrucciones || datos.instruccionesActuales) ||
       negocio !== datos.negocio ||
-      objetivo !== datos.objetivo);
+      objetivo !== datos.objetivo ||
+      enlaceSetting !== datos.enlaceSetting ||
+      enlaceClosing !== datos.enlaceClosing ||
+      reglas !== datos.reglasObjetivo);
 
   async function guardar() {
     setGuardando(true);
     const r = await fetch("/api/cerebro", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ instrucciones, negocio, objetivo }),
+      body: JSON.stringify({ instrucciones, negocio, objetivo, enlaceSetting, enlaceClosing, reglasObjetivo: reglas }),
     });
     setGuardando(false);
     const body = await r.json().catch(() => ({}));
@@ -185,7 +201,8 @@ export function CerebroEditor() {
   }
 
   const editable = datos.puedeEditar;
-  const docsActivos = datos.documentos.filter((d) => d.activo).length;
+  const docsNegocio = datos.documentos.filter((d) => d.uso !== "estilo");
+  const docsActivos = docsNegocio.filter((d) => d.activo).length;
 
   return (
     <div className="space-y-6 pb-24">
@@ -217,16 +234,23 @@ export function CerebroEditor() {
               : "Tu IA usa la estrategia de setting GoodWood de base; lo que escribas abajo la completa."}
           </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {(Object.keys(datos.objetivos) as Objetivo[]).map((clave) => {
             const o = datos.objetivos[clave];
             const elegido = objetivo === clave;
+            const bloqueado = clave === "ambos" && datos.objetivosPermitidos < 2;
             return (
               <button
                 key={clave}
                 type="button"
                 disabled={!editable}
-                onClick={() => setObjetivo(clave)}
+                onClick={() =>
+                  bloqueado
+                    ? toast.message("Usar las dos llamadas a la vez es de los planes Pro y Premium.", {
+                        action: { label: "Ver planes", onClick: () => window.location.assign("/plan") },
+                      })
+                    : setObjetivo(clave)
+                }
                 className={cn(
                   "rounded-xl border p-3 text-left transition-colors cursor-pointer disabled:cursor-default",
                   elegido ? "border-primary bg-primary/10 ring-1 ring-primary" : "hover:bg-muted/60"
@@ -235,16 +259,44 @@ export function CerebroEditor() {
                 <p className="flex items-center gap-2 font-medium text-sm">
                   {elegido ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
                   {o.titulo}
+                  {bloqueado && <span className="ml-auto rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">Pro</span>}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">{o.nota}</p>
               </button>
             );
           })}
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {objetivo !== "closing" && (
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Enlace para reservar la llamada de conocimiento</span>
+              <Input value={enlaceSetting} onChange={(e) => setEnlaceSetting(e.target.value)} readOnly={!editable} placeholder="https://..." />
+            </label>
+          )}
+          {objetivo !== "call_setting" && (
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Enlace para reservar la llamada de venta</span>
+              <Input value={enlaceClosing} onChange={(e) => setEnlaceClosing(e.target.value)} readOnly={!editable} placeholder="https://..." />
+            </label>
+          )}
+        </div>
+        {objetivo === "ambos" && (
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">¿Cuándo lleva a cada llamada?</span>
+            <Textarea
+              value={reglas}
+              onChange={(e) => setReglas(e.target.value)}
+              readOnly={!editable}
+              rows={3}
+              maxLength={2000}
+              placeholder="Ej: si ya factura más de 3.000 € al mes o ha invertido antes en formación, a la llamada de venta. Si no, a la de conocimiento."
+            />
+          </label>
+        )}
       </section>
 
       {/* 1. Instrucciones */}
-      <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3">
+      <section id="estilo" className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3 scroll-mt-20">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary shrink-0">
             <MessageCircleHeart className="h-4 w-4" />
@@ -281,6 +333,14 @@ export function CerebroEditor() {
           placeholder="Ejemplo: Eres Laura, del equipo de... Tu objetivo es agendar una llamada..."
           className="min-h-[260px] font-mono text-[13px] leading-relaxed"
         />
+        {editable && (
+          <AnalisisEstilo
+            documentos={datos.documentos.filter((d) => d.uso === "estilo")}
+            onCambioDocs={() => void cargar()}
+            onUsarEstilo={(texto) => setInstrucciones((t) => (t.trim() ? `${t.trim()}\n\n# COMO HABLO (analisis de mis conversaciones)\n${texto}` : texto))}
+            onUsarPreguntas={(texto) => setNegocio((t) => (t.trim() ? `${t.trim()}\n\n${texto}` : texto))}
+          />
+        )}
       </section>
 
       {/* 2. Negocio */}
@@ -353,11 +413,11 @@ export function CerebroEditor() {
             />
           </label>
         )}
-        {datos.documentos.length === 0 ? (
+        {docsNegocio.length === 0 ? (
           <p className="text-sm text-muted-foreground">Todavia no hay documentos.</p>
         ) : (
           <div className="divide-y rounded-xl border">
-            {datos.documentos.map((d) => (
+            {docsNegocio.map((d) => (
               <div key={d.id} className={cn("flex items-center gap-3 px-3 py-2.5", !d.activo && "opacity-55")}>
                 <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
                 <div className="min-w-0 flex-1">

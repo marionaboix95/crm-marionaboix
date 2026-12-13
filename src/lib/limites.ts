@@ -9,9 +9,9 @@ import { PLANES_CATALOGO, type LimitesPlan } from "../../config/planes";
  * cuenta ya esta en el limite, no se crea y se devuelve un mensaje para mejorar de plan.
  * Bajar de plan nunca borra nada: solo impide crear mas hasta quedar por debajo.
  */
-export type Recurso = keyof LimitesPlan;
+export type Recurso = "equipo" | "pipelines" | "etapas" | "documentos";
 
-const SIN_LIMITE: LimitesPlan = { equipo: null, pipelines: null, etapas: null, documentos: 50 };
+const SIN_LIMITE: LimitesPlan = { equipo: null, pipelines: null, etapas: null, documentos: 50, analisisMes: 10, objetivos: 2 };
 
 export function limitesDePlan(planId: string | null | undefined): LimitesPlan {
   if (planId === "interno") return SIN_LIMITE;

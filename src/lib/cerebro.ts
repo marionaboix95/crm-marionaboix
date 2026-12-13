@@ -24,6 +24,9 @@ export interface Cerebro {
   instrucciones: string;
   negocio: string;
   objetivo: Objetivo;
+  enlaceSetting: string;
+  enlaceClosing: string;
+  reglasObjetivo: string;
   actualizado: string | null;
 }
 
@@ -33,19 +36,34 @@ export async function leerCerebro(tenantId: string): Promise<Cerebro> {
     instrucciones: fila?.instrucciones ?? "",
     negocio: fila?.negocio ?? "",
     objetivo: esObjetivo(fila?.objetivo) ? fila.objetivo : "call_setting",
+    enlaceSetting: fila?.enlaceSetting ?? "",
+    enlaceClosing: fila?.enlaceClosing ?? "",
+    reglasObjetivo: fila?.reglasObjetivo ?? "",
     actualizado: fila?.updatedAt?.toISOString() ?? null,
   };
 }
 
 export async function guardarCerebro(
   tenantId: string,
-  datos: { instrucciones: string; negocio: string; objetivo?: Objetivo },
+  datos: {
+    instrucciones: string;
+    negocio: string;
+    objetivo?: Objetivo;
+    enlaceSetting?: string;
+    enlaceClosing?: string;
+    reglasObjetivo?: string;
+  },
   por: string
 ): Promise<void> {
   const instrucciones = datos.instrucciones.slice(0, MAX_CARACTERES_CAMPO);
   const negocio = datos.negocio.slice(0, MAX_CARACTERES_CAMPO);
   const ahora = new Date();
-  const objetivo = datos.objetivo ? { objetivo: datos.objetivo } : {};
+  const objetivo = {
+    ...(datos.objetivo ? { objetivo: datos.objetivo } : {}),
+    ...(datos.enlaceSetting !== undefined ? { enlaceSetting: datos.enlaceSetting.slice(0, 500) || null } : {}),
+    ...(datos.enlaceClosing !== undefined ? { enlaceClosing: datos.enlaceClosing.slice(0, 500) || null } : {}),
+    ...(datos.reglasObjetivo !== undefined ? { reglasObjetivo: datos.reglasObjetivo.slice(0, 2000) || null } : {}),
+  };
   await db
     .insert(cerebros)
     .values({ tenantId, instrucciones, negocio, ...objetivo, updatedAt: ahora, updatedBy: por })
@@ -78,6 +96,7 @@ export async function listarDocumentos(tenantId: string) {
       tipo: cerebroDocumentos.tipo,
       caracteres: cerebroDocumentos.caracteres,
       activo: cerebroDocumentos.activo,
+      uso: cerebroDocumentos.uso,
       createdAt: cerebroDocumentos.createdAt,
     })
     .from(cerebroDocumentos)
@@ -137,7 +156,7 @@ export async function extraerTexto(nombre: string, tipo: string, datos: ArrayBuf
 
 export async function guardarDocumento(
   tenantId: string,
-  doc: { nombre: string; tipo: string; texto: string },
+  doc: { nombre: string; tipo: string; texto: string; uso?: "negocio" | "estilo" },
   por: string
 ): Promise<{ id: string; caracteres: number; recortado: boolean }> {
   const recortado = doc.texto.length > MAX_CARACTERES_DOCUMENTO;
@@ -150,6 +169,7 @@ export async function guardarDocumento(
       tipo: doc.tipo.slice(0, 120),
       caracteres: texto.length,
       texto,
+      uso: doc.uso ?? "negocio",
       createdBy: por,
     })
     .returning({ id: cerebroDocumentos.id });
@@ -167,7 +187,7 @@ export async function bloqueConocimiento(tenantId: string): Promise<string> {
     db
       .select({ nombre: cerebroDocumentos.nombre, texto: cerebroDocumentos.texto })
       .from(cerebroDocumentos)
-      .where(and(eq(cerebroDocumentos.tenantId, tenantId), eq(cerebroDocumentos.activo, true)))
+      .where(and(eq(cerebroDocumentos.tenantId, tenantId), eq(cerebroDocumentos.activo, true), eq(cerebroDocumentos.uso, "negocio")))
       .orderBy(desc(cerebroDocumentos.createdAt)),
   ]);
 
