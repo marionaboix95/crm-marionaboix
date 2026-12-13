@@ -2,27 +2,36 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Check, Gauge } from "lucide-react";
+import { Check, CreditCard, Gauge, Gift, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 
-interface Plan {
+type Modalidad = "autonomo" | "acompanado";
+
+interface PlanCatalogo {
   id: string;
   nombre: string;
-  precio: number;
-  mensajesMes: number | null;
+  mensajesMes: number;
+  precio: Record<Modalidad, number>;
   descripcion: string;
+  destacado?: boolean;
 }
 
 interface Datos {
-  plan: Plan;
+  plan: { id: string; nombre: string };
+  modalidad: Modalidad;
   usados: number;
   limite: number | null;
-  restantes: number | null;
-  agotado: boolean;
-  planes: Plan[];
-  puedeCambiar: boolean;
+  facturacion: { estado: string; cortesia: boolean; diasParaPausa: number | null; bloqueadaPorPago: boolean };
+  motivoBloqueo: string | null;
+  catalogo: PlanCatalogo[];
+  modalidades: Record<Modalidad, { nombre: string; incluye: string[] }>;
+  diasPrueba: number;
+  pagosActivos: boolean;
+  tieneCliente: boolean;
+  notaCortesia: string | null;
+  puedeGestionar: boolean;
 }
 
 // "es" no agrupa los miles de 4 cifras por defecto (2000): se fuerza 2.000.
@@ -30,35 +39,53 @@ const num = (n: number) => new Intl.NumberFormat("es", { useGrouping: "always" }
 const euros = (n: number) =>
   new Intl.NumberFormat("es", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(n);
 
+const ESTADOS: Record<string, string> = {
+  sin_suscripcion: "Sin suscripcion",
+  prueba: "En prueba gratis",
+  activa: "Al dia",
+  impago: "Pago pendiente",
+  pausada: "Pausada por falta de pago",
+  cancelada: "Cancelada",
+};
+
 export function MiPlan() {
   const [datos, setDatos] = useState<Datos | null>(null);
-  const [eligiendo, setEligiendo] = useState<string | null>(null);
+  const [modalidad, setModalidad] = useState<Modalidad>("autonomo");
+  const [cargando, setCargando] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     const r = await fetch("/api/plan", { cache: "no-store" });
-    if (r.ok) setDatos(await r.json());
+    if (!r.ok) return;
+    const d: Datos = await r.json();
+    setDatos(d);
+    setModalidad(d.modalidad);
   }, []);
 
   useEffect(() => {
     void cargar();
+    const q = new URLSearchParams(window.location.search).get("pago");
+    if (q === "ok") toast.success("Listo! Tu plan se activa en unos segundos.");
+    if (q === "cancelado") toast.message("Pago cancelado: no se te ha cobrado nada.");
   }, [cargar]);
 
-  async function elegir(id: string) {
-    setEligiendo(id);
-    const r = await fetch("/api/plan", {
-      method: "PUT",
+  async function ir(ruta: string, cuerpo?: object, clave = ruta) {
+    setCargando(clave);
+    const r = await fetch(ruta, {
+      method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan: id }),
+      body: JSON.stringify(cuerpo ?? {}),
     });
-    setEligiendo(null);
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) return toast.error(body.error ?? "No se pudo cambiar el plan");
-    toast.success("Plan actualizado");
-    void cargar();
+    setCargando(null);
+    if (!r.ok || !body.url) return toast.error(body.error ?? "No se pudo abrir el pago");
+    window.location.assign(body.url);
   }
 
   if (!datos) return <p className="text-sm text-muted-foreground">Cargando...</p>;
 
+  const f = datos.facturacion;
+  const interno = datos.plan.id === "interno";
+  const suscrita = ["prueba", "activa", "impago", "pausada"].includes(f.estado);
   const pct = datos.limite ? Math.min(100, Math.round((datos.usados / datos.limite) * 100)) : 0;
 
   return (
@@ -84,54 +111,115 @@ export function MiPlan() {
             />
           </div>
         )}
-        <p className="text-sm">
-          Plan actual: <strong>{datos.plan.nombre}</strong>
-          {datos.agotado && (
-            <span className="ml-2 text-red-600">
-              {datos.limite === 0
-                ? "· Elige un plan para que la IA empiece a responder."
-                : "· Has llegado al limite: la IA no responde hasta el mes que viene o hasta subir de plan."}
-            </span>
-          )}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <span>
+            Plan: <strong>{datos.plan.nombre}</strong>
+            {!interno && datos.plan.id !== "sin_plan" && ` · ${datos.modalidades[datos.modalidad].nombre}`}
+          </span>
+          {!interno && <span className="text-muted-foreground">Pago: {f.cortesia ? "regalado" : ESTADOS[f.estado] ?? f.estado}</span>}
+        </div>
+        {f.cortesia && (
+          <p className="flex items-center gap-1.5 text-sm text-emerald-700">
+            <Gift className="h-4 w-4" />
+            Este plan te lo regala GoodWood{datos.notaCortesia ? `: ${datos.notaCortesia}` : "."}
+          </p>
+        )}
+        {datos.motivoBloqueo && <p className="text-sm text-red-600">{datos.motivoBloqueo}.</p>}
+        {datos.pagosActivos && datos.tieneCliente && datos.puedeGestionar && !f.cortesia && (
+          <Button
+            variant="outline"
+            className="cursor-pointer"
+            disabled={cargando !== null}
+            onClick={() => ir("/api/billing/portal")}
+          >
+            <CreditCard className="h-4 w-4 mr-1.5" />
+            {cargando === "/api/billing/portal" ? "Abriendo..." : "Gestionar pago y facturas"}
+          </Button>
+        )}
       </div>
 
-      {datos.plan.id !== "interno" && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {datos.planes.map((p) => {
-            const actual = p.id === datos.plan.id;
-            return (
-              <div
-                key={p.id}
-                className={cn("rounded-2xl border bg-card p-5 shadow-sm flex flex-col gap-3", actual && "border-primary ring-1 ring-primary")}
-              >
-                <div>
-                  <p className="font-semibold">{p.nombre}</p>
-                  <p className="text-2xl font-semibold mt-1">
-                    {euros(p.precio)}
-                    <span className="text-sm font-normal text-muted-foreground"> /mes</span>
-                  </p>
-                  <p className="text-xs text-emerald-700 font-medium">Gratis durante el lanzamiento</p>
-                </div>
-                <p className="text-sm">
-                  <strong>{num(p.mensajesMes ?? 0)}</strong> respuestas de la IA al mes
-                </p>
-                <p className="text-sm text-muted-foreground flex-1">{p.descripcion}</p>
-                {actual ? (
-                  <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
-                    <Check className="h-4 w-4" /> Tu plan
-                  </p>
-                ) : (
-                  datos.puedeCambiar && (
-                    <Button onClick={() => elegir(p.id)} disabled={eligiendo !== null} className="cursor-pointer">
-                      {eligiendo === p.id ? "Cambiando..." : "Elegir este plan"}
-                    </Button>
-                  )
+      {!interno && !f.cortesia && (
+        <>
+          <div className="inline-flex rounded-xl border bg-card p-1">
+            {(Object.keys(datos.modalidades) as Modalidad[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setModalidad(m)}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-sm cursor-pointer",
+                  modalidad === m ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground"
                 )}
-              </div>
-            );
-          })}
-        </div>
+              >
+                {datos.modalidades[m].nombre}
+              </button>
+            ))}
+          </div>
+
+          <ul className="grid gap-1 text-sm text-muted-foreground">
+            {datos.modalidades[modalidad].incluye.map((x) => (
+              <li key={x} className="flex items-start gap-1.5">
+                <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                {x}
+              </li>
+            ))}
+          </ul>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {datos.catalogo.map((p) => {
+              const actual = p.id === datos.plan.id && modalidad === datos.modalidad && suscrita;
+              return (
+                <div
+                  key={p.id}
+                  className={cn(
+                    "rounded-2xl border bg-card p-5 shadow-sm flex flex-col gap-3",
+                    (actual || p.destacado) && "border-primary",
+                    actual && "ring-1 ring-primary"
+                  )}
+                >
+                  <div>
+                    <p className="font-semibold flex items-center gap-1.5">
+                      {p.nombre}
+                      {p.destacado && <Sparkles className="h-3.5 w-3.5 text-primary" />}
+                    </p>
+                    <p className="text-2xl font-semibold mt-1">
+                      {euros(p.precio[modalidad])}
+                      <span className="text-sm font-normal text-muted-foreground"> /mes</span>
+                    </p>
+                  </div>
+                  <p className="text-sm">
+                    <strong>{num(p.mensajesMes)}</strong> respuestas de la IA al mes
+                  </p>
+                  <p className="text-sm text-muted-foreground flex-1">{p.descripcion}</p>
+                  {actual ? (
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
+                      <Check className="h-4 w-4" /> Tu plan
+                    </p>
+                  ) : !datos.puedeGestionar ? null : suscrita ? (
+                    <p className="text-xs text-muted-foreground">Para cambiar de plan usa Gestionar pago.</p>
+                  ) : datos.pagosActivos ? (
+                    <Button
+                      onClick={() => ir("/api/billing/checkout", { plan: p.id, modalidad }, p.id)}
+                      disabled={cargando !== null}
+                      className="cursor-pointer"
+                    >
+                      {cargando === p.id
+                        ? "Abriendo pago..."
+                        : datos.diasPrueba > 0
+                          ? `Probar ${datos.diasPrueba} dias gratis`
+                          : "Contratar"}
+                    </Button>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Muy pronto podras contratarlo desde aqui.</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Precios sin impuestos. Puedes cancelar cuando quieras desde Gestionar pago.
+          </p>
+        </>
       )}
     </div>
   );

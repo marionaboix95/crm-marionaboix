@@ -10,7 +10,7 @@ import {
   tenants,
 } from "@/db/schema";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
-import { costeEstimadoMes, inicioDeMes, planPorId } from "@/lib/planes";
+import { costeEstimadoMes, esModalidad, inicioDeMes, planPorId } from "@/lib/planes";
 import { CHANNELS } from "@/lib/channels/types";
 import { sincronizarPipeline } from "@/lib/pipeline/sincronizar";
 
@@ -38,6 +38,8 @@ export async function crearCuenta(input: {
   nombre: string;
   propietariaId: string;
   plan?: string;
+  modalidad?: "autonomo" | "acompanado";
+  cortesia?: boolean;
 }): Promise<{ tenantId: string }> {
   const [cuenta] = await db
     .insert(tenants)
@@ -46,6 +48,8 @@ export async function crearCuenta(input: {
       slug: slugAleatorio(input.nombre),
       ownerId: input.propietariaId,
       plan: input.plan ?? "sin_plan",
+      modalidad: input.modalidad ?? "autonomo",
+      cortesia: input.cortesia ?? false,
       status: "activa",
     })
     .returning({ id: tenants.id });
@@ -81,6 +85,10 @@ export interface FilaUsuarioAdmin {
     nombre: string;
     rol: string;
     plan: string;
+    modalidad: string;
+    cortesia: boolean;
+    estadoPago: string;
+    precioMes: number;
     estado: string;
     instagram: boolean;
     facebook: boolean;
@@ -106,6 +114,9 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
       rol: tenantMembers.role,
       nombre: tenants.name,
       plan: tenants.plan,
+      modalidad: tenants.modalidad,
+      cortesia: tenants.cortesia,
+      estadoPago: tenants.estadoPago,
       estado: tenants.status,
     })
     .from(tenantMembers)
@@ -165,13 +176,17 @@ export async function listarUsuariosAdmin(): Promise<FilaUsuarioAdmin[]> {
         nombre: m.nombre,
         rol: m.rol,
         plan: m.plan,
+        modalidad: m.modalidad,
+        cortesia: m.cortesia,
+        estadoPago: m.estadoPago,
+        precioMes: planPorId(m.plan, esModalidad(m.modalidad) ? m.modalidad : "autonomo").precio,
         estado: m.estado,
         instagram: canales.some((c) => c.tenantId === m.tenantId && c.platform === "instagram"),
         facebook: canales.some((c) => c.tenantId === m.tenantId && c.platform === "facebook"),
         iaActiva: ia.some((c) => c.tenantId === m.tenantId),
         contactos: conteos.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
         mensajesIaMes: usoMes.find((c) => c.tenantId === m.tenantId)?.n ?? 0,
-        limiteMes: planPorId(m.plan).mensajesMes,
+        limiteMes: planPorId(m.plan, esModalidad(m.modalidad) ? m.modalidad : "autonomo").mensajesMes,
         costeEstimadoMes: costeEstimadoMes(usoMes.find((c) => c.tenantId === m.tenantId)?.n ?? 0),
       })),
   }));

@@ -258,6 +258,17 @@ export const tenants = pgTable("tenants", {
   status: text("status").notNull().default("activa"),
   /** Perfil de Zernio de la cuenta (las redes de cada cuenta viven en su perfil). */
   zernioProfileId: text("zernio_profile_id"),
+  /** autonomo (por su cuenta) | acompanado (con acompanamiento personalizado). */
+  modalidad: text("modalidad").notNull().default("autonomo"),
+  /** true = plan regalado por la plataforma: no se le cobra ni se le bloquea por pago. */
+  cortesia: boolean("cortesia").notNull().default(false),
+  cortesiaNota: text("cortesia_nota"),
+  /** sin_suscripcion | prueba | activa | impago | pausada | cancelada */
+  estadoPago: text("estado_pago").notNull().default("sin_suscripcion"),
+  pagoFallidoDesde: timestamp("pago_fallido_desde", { withTimezone: true }),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  suscripcionHasta: timestamp("suscripcion_hasta", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -666,4 +677,29 @@ export const cerebroDocumentos = pgTable("cerebro_documentos", {
   activo: boolean("activo").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   createdBy: uuid("created_by").references(() => teamMembers.id, { onDelete: "set null" }),
+});
+
+// ============================================================
+// Cobros (Stripe)
+// ============================================================
+
+export const billingPrecios = pgTable(
+  "billing_precios",
+  {
+    plan: text("plan").notNull(),
+    modalidad: text("modalidad").notNull(),
+    importeCentimos: integer("importe_centimos").notNull(),
+    moneda: text("moneda").notNull().default("eur"),
+    stripeProductId: text("stripe_product_id").notNull(),
+    stripePriceId: text("stripe_price_id").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.plan, t.modalidad, t.importeCentimos] })]
+);
+
+export const billingEventos = pgTable("billing_eventos", {
+  id: text("id").primaryKey(),
+  tipo: text("tipo").notNull(),
+  tenantId: uuid("tenant_id").references(() => tenants.id, { onDelete: "set null" }),
+  procesadoEn: timestamp("procesado_en", { withTimezone: true }).notNull().defaultNow(),
 });

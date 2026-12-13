@@ -68,7 +68,7 @@ export async function runAgentForConversation(conversationId: string): Promise<R
       .update(conversations)
       .set({
         needsHuman: true,
-        needsHumanReason: uso.limite === 0 ? "La cuenta no tiene plan" : "Limite de mensajes del plan alcanzado",
+        needsHumanReason: uso.motivoBloqueo,
         needsHumanAt: new Date(),
         updatedAt: new Date(),
       })

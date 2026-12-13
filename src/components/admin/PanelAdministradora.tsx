@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import {
   ArrowRightLeft,
   AtSign,
+  CreditCard,
+  Gift,
   KeyRound,
   Sparkles,
   UserCheck,
@@ -18,6 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NuevoUsuarioDialog } from "./NuevoUsuarioDialog";
 import { ClaveTemporalDialog } from "./ClaveTemporalDialog";
+import { PlanCuentaDialog } from "./PlanCuentaDialog";
+import { EstadoStripe } from "./EstadoStripe";
 import { cn } from "@/lib/utils";
 
 export interface CuentaAdmin {
@@ -25,6 +29,10 @@ export interface CuentaAdmin {
   nombre: string;
   rol: string;
   plan: string;
+  modalidad: string;
+  cortesia: boolean;
+  estadoPago: string;
+  precioMes: number;
   estado: string;
   instagram: boolean;
   facebook: boolean;
@@ -50,11 +58,23 @@ export interface UsuarioAdmin {
 
 const PLAN_NOMBRE: Record<string, string> = {
   sin_plan: "sin plan",
-  basico: "Basico (500 €)",
-  pro: "Pro (1.000 €)",
-  premium: "Premium (2.000 €)",
+  basico: "Basico",
+  pro: "Pro",
+  premium: "Premium",
   interno: "Interno",
 };
+
+const PAGO: Record<string, { texto: string; tono: string }> = {
+  sin_suscripcion: { texto: "sin pago", tono: "text-muted-foreground" },
+  prueba: { texto: "en prueba", tono: "text-sky-700" },
+  activa: { texto: "pagando", tono: "text-emerald-700" },
+  impago: { texto: "pago fallido", tono: "text-red-700 font-medium" },
+  pausada: { texto: "pausada por impago", tono: "text-red-700 font-medium" },
+  cancelada: { texto: "cancelada", tono: "text-muted-foreground" },
+};
+
+const eur = (n: number) =>
+  new Intl.NumberFormat("es", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(n);
 
 const ROLES: Record<string, string> = {
   propietaria: "Propietaria",
@@ -90,6 +110,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
   const [correoActivo, setCorreoActivo] = useState(false);
   const [nuevo, setNuevo] = useState(false);
   const [claveDe, setClaveDe] = useState<UsuarioAdmin | null>(null);
+  const [planDe, setPlanDe] = useState<CuentaAdmin | null>(null);
 
   const cargar = useCallback(async () => {
     const r = await fetch("/api/admin/usuarios", { cache: "no-store" });
@@ -123,6 +144,10 @@ export function PanelAdministradora({ miId }: { miId: string }) {
   const cuentasUnicas = new Map<string, CuentaAdmin>();
   for (const u of lista) for (const c of u.cuentas) cuentasUnicas.set(c.tenantId, c);
   const cuentas = [...cuentasUnicas.values()];
+  const ingresosMes = cuentas
+    .filter((c) => !c.cortesia && (c.estadoPago === "activa" || c.estadoPago === "impago"))
+    .reduce((t, c) => t + c.precioMes, 0);
+  const impagos = cuentas.filter((c) => !c.cortesia && (c.estadoPago === "impago" || c.estadoPago === "pausada")).length;
 
   return (
     <div className="space-y-6">
@@ -144,7 +169,12 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         <Dato icono={Users} titulo="Cuentas" valor={cuentas.length} />
         <Dato icono={AtSign} titulo="Con Instagram" valor={cuentas.filter((c) => c.instagram).length} />
         <Dato icono={Sparkles} titulo="Con IA activa" valor={cuentas.filter((c) => c.iaActiva).length} />
+        <Dato icono={CreditCard} titulo="Ingresos al mes" valor={eur(ingresosMes)} />
+        <Dato icono={CreditCard} titulo="Pagos fallidos" valor={impagos} />
+        <Dato icono={Gift} titulo="Cuentas regaladas" valor={cuentas.filter((c) => c.cortesia).length} />
       </div>
+
+      <EstadoStripe />
 
       {usuarios === null ? (
         <p className="text-sm text-muted-foreground">Cargando usuarios...</p>
@@ -191,7 +221,14 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                       <span className="text-muted-foreground">{ROLES[c.rol] ?? c.rol}</span>
                       <span className="text-muted-foreground">
                         Plan: {PLAN_NOMBRE[c.plan] ?? c.plan}
+                        {c.plan !== "interno" && c.plan !== "sin_plan" && ` · ${c.modalidad === "acompanado" ? "acompanado" : "por su cuenta"} · ${eur(c.precioMes)}`}
                       </span>
+                      {c.plan !== "interno" &&
+                        (c.cortesia ? (
+                          <span className="text-emerald-700 font-medium">regalado</span>
+                        ) : (
+                          <span className={PAGO[c.estadoPago]?.tono}>{PAGO[c.estadoPago]?.texto ?? c.estadoPago}</span>
+                        ))}
                       <span className={c.instagram ? "text-emerald-700" : "text-muted-foreground"}>
                         Instagram {c.instagram ? "conectado" : "no"}
                       </span>
@@ -203,6 +240,15 @@ export function PanelAdministradora({ miId }: { miId: string }) {
                         IA este mes: {c.mensajesIaMes.toLocaleString("es")}
                         {c.limiteMes === null ? "" : ` / ${c.limiteMes.toLocaleString("es")}`} · ~{c.costeEstimadoMes.toLocaleString("es", { style: "currency", currency: "EUR" })}
                       </span>
+                      {c.plan !== "interno" && (
+                        <button
+                          type="button"
+                          onClick={() => setPlanDe(c)}
+                          className="ml-auto rounded-md border bg-background px-2 py-0.5 font-medium cursor-pointer hover:bg-muted"
+                        >
+                          Cambiar plan
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -251,6 +297,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
           void cargar();
         }}
       />
+      <PlanCuentaDialog cuenta={planDe} onCerrar={() => setPlanDe(null)} onHecho={() => void cargar()} />
       <ClaveTemporalDialog usuario={claveDe} onCerrar={() => setClaveDe(null)} onHecho={() => void cargar()} />
     </div>
   );
@@ -263,7 +310,7 @@ function Dato({
 }: {
   icono: React.ComponentType<{ className?: string }>;
   titulo: string;
-  valor: number;
+  valor: number | string;
 }) {
   return (
     <div className="rounded-xl border bg-card p-4 shadow-sm">

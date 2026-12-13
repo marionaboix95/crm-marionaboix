@@ -7,6 +7,7 @@ import { crearCuenta, listarUsuariosAdmin } from "@/lib/cuentas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { correoDeAccesoActivo, invitarPorCorreo } from "@/lib/auth-correo";
 import { validarClave } from "@/lib/clave";
+import { esModalidad, PLANES } from "@/lib/planes";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,8 @@ export async function POST(request: NextRequest) {
     clave?: unknown;
     nombreCuenta?: unknown;
     plan?: unknown;
+    modalidad?: unknown;
+    cortesia?: unknown;
     invitar?: unknown;
   } | null;
 
@@ -49,7 +52,9 @@ export async function POST(request: NextRequest) {
     typeof body?.nombreCuenta === "string" && body.nombreCuenta.trim()
       ? body.nombreCuenta.trim()
       : nombre || email.split("@")[0];
-  const plan = typeof body?.plan === "string" && body.plan.trim() ? body.plan.trim().slice(0, 40) : "sin_plan";
+  const plan = typeof body?.plan === "string" && PLANES.some((p) => p.id === body.plan) ? body.plan : "sin_plan";
+  const modalidad = esModalidad(body?.modalidad) ? body.modalidad : "autonomo";
+  const cortesia = body?.cortesia === true;
   const invitar = body?.invitar === true && correoDeAccesoActivo();
 
   if (!nombre) return NextResponse.json({ error: "Falta el nombre" }, { status: 400 });
@@ -106,7 +111,7 @@ export async function POST(request: NextRequest) {
     })
     .onConflictDoNothing({ target: teamMembers.id });
 
-  const { tenantId } = await crearCuenta({ nombre: nombreCuenta, propietariaId: userId, plan });
+  const { tenantId } = await crearCuenta({ nombre: nombreCuenta, propietariaId: userId, plan, modalidad, cortesia });
 
   return NextResponse.json(
     {

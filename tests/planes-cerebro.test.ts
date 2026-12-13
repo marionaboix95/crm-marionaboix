@@ -9,11 +9,11 @@ describe("planes", () => {
   });
   it("los tres planes elegibles tienen limite y son rentables", () => {
     const elegibles = PLANES.filter((p) => p.elegible);
-    expect(elegibles.map((p) => p.precio)).toEqual([500, 1000, 2000]);
+    expect(elegibles.map((p) => p.id)).toEqual(["basico", "pro", "premium"]);
     for (const p of elegibles) {
       expect(p.mensajesMes).toBeGreaterThan(0);
-      // El coste estimado de IA a tope del plan no pasa del 20% del precio.
-      expect(costeEstimadoMes(p.mensajesMes!)).toBeLessThan(p.precio * 0.2);
+      // El coste estimado de IA a tope del plan no pasa del 25% del precio (modalidad mas barata).
+      expect(costeEstimadoMes(p.mensajesMes!)).toBeLessThan(p.precio * 0.25);
     }
   });
   it("solo el plan interno no tiene limite y no se puede elegir", () => {

@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/api-auth";
+import { crearCheckout, stripeConfigurado } from "@/lib/stripe";
+import { esModalidad, usoDelPlan } from "@/lib/planes";
+
+export const dynamic = "force-dynamic";
+
+/** Contratar un plan: devuelve la pagina de pago de Stripe. Solo admin de la cuenta. */
+export async function POST(request: NextRequest) {
+  const auth = await requireAdmin();
+  if ("response" in auth) return auth.response;
+  if (!stripeConfigurado()) {
+    return NextResponse.json({ error: "Los pagos todavia no estan activos" }, { status: 503 });
+  }
+  const body = (await request.json().catch(() => null)) as { plan?: unknown; modalidad?: unknown } | null;
+  const plan = typeof body?.plan === "string" ? body.plan : "";
+  const modalidad = esModalidad(body?.modalidad) ? body.modalidad : "autonomo";
+  const uso = await usoDelPlan(auth.member.tenantId);
+  if (uso.plan.id === "interno" || uso.facturacion.cortesia) {
+    return NextResponse.json({ error: "Esta cuenta no necesita pagar" }, { status: 400 });
+  }
+  if (["prueba", "activa", "impago"].includes(uso.facturacion.estado)) {
+    return NextResponse.json(
+      { error: "Ya tienes una suscripcion. Cambia de plan desde Gestionar pago." },
+      { status: 400 }
+    );
+  }
+  const r = await crearCheckout({
+    tenantId: auth.member.tenantId,
+    email: auth.member.email,
+    plan,
+    modalidad,
+    origen: request.nextUrl.origin,
+  });
+  return "error" in r ? NextResponse.json(r, { status: 400 }) : NextResponse.json(r);
+}
