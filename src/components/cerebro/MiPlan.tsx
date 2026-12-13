@@ -211,22 +211,12 @@ export function MiPlan() {
         </>
       )}
 
-      {!interno && <ServicioAcompanamiento datos={datos} cargando={cargando} onContratar={() => ir("/api/billing/checkout", { plan: "acompanamiento" }, "acompanamiento")} onPedido={cargar} />}
+      {!interno && <ServicioAcompanamiento datos={datos} onPedido={cargar} />}
     </div>
   );
 }
 
-function ServicioAcompanamiento({
-  datos,
-  cargando,
-  onContratar,
-  onPedido,
-}: {
-  datos: Datos;
-  cargando: string | null;
-  onContratar: () => void;
-  onPedido: () => void;
-}) {
+function ServicioAcompanamiento({ datos, onPedido }: { datos: Datos; onPedido: () => void }) {
   const sv = datos.servicio;
   const [enviando, setEnviando] = useState(false);
 
@@ -256,9 +246,8 @@ function ServicioAcompanamiento({
           </li>
         ))}
       </ul>
-      <p className="text-sm">
-        <strong>{euros(sv.alta)}</strong> de puesta en marcha + <strong>{euros(sv.mensual)}</strong>/mes
-        <span className="text-muted-foreground"> · minimo {sv.mesesMinimos} meses · sin IVA añadido</span>
+      <p className="text-sm text-muted-foreground">
+        Precio a medida: depende de tu negocio y de lo que necesites. Lo vemos juntos en una llamada.
       </p>
       {datos.acompanamiento ? (
         <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
@@ -269,13 +258,8 @@ function ServicioAcompanamiento({
           {datos.acompanamientoSolicitado ? (
             <p className="text-sm text-muted-foreground">Nos has pedido una llamada: te contactamos muy pronto.</p>
           ) : (
-            <Button variant="outline" className="cursor-pointer" disabled={enviando} onClick={pedirLlamada}>
+            <Button className="cursor-pointer" disabled={enviando} onClick={pedirLlamada}>
               {enviando ? "Enviando..." : "Quiero una llamada para verlo"}
-            </Button>
-          )}
-          {datos.pagosActivos && (
-            <Button className="cursor-pointer" disabled={cargando !== null} onClick={onContratar}>
-              {cargando === "acompanamiento" ? "Abriendo pago..." : "Contratar ahora"}
             </Button>
           )}
         </div>
