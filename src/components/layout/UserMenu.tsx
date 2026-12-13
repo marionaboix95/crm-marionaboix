@@ -95,7 +95,6 @@ export function UserMenu() {
   }
 
   const displayName = user.fullName || user.email?.split("@")[0] || "Usuario";
-  const nombreCuenta = cuentas.find((c) => c.tenantId === activa)?.nombre ?? null;
 
   async function cambiarCuenta(tenantId: string) {
     if (tenantId === activa) return;
@@ -131,7 +130,7 @@ export function UserMenu() {
             {displayName}
           </p>
           <p className="text-[11px] text-sidebar-foreground/60 truncate">
-            {nombreCuenta ?? user.email}
+            {user.email}
           </p>
         </div>
         <ChevronsUpDown className="h-3.5 w-3.5 text-sidebar-foreground/50 shrink-0" />
