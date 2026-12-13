@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { resolveDefaultTenantId } from "@/lib/tenants";
 import { esObjetivo, estrategiaBase, type Objetivo, type OpcionesObjetivo } from "@/lib/estrategia";
 import { limitesDePlan } from "@/lib/limites";
+import { bloqueIdioma } from "@/lib/idiomas";
 import { cerebros, contacts, crmSettings, deals, pipelineStages, pipelines, tenants } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { camposContacto, getConfig } from "@/lib/config";
@@ -220,4 +221,23 @@ export async function renderContexto(contactId: string, tenantId: string): Promi
 export async function buildSystemPrompt(tenantId: string, now: Date, channel = "whatsapp"): Promise<string> {
   const template = await getSystemPromptTemplate(tenantId);
   return renderSystemPrompt(template, { now, channel });
+}
+
+/**
+ * Seccion IDIOMA de la cuenta (idioma principal y si cambia al idioma de la persona). Se
+ * agrega al renderizar, como CONTEXTO, para que valga en TODAS las cuentas y aunque el
+ * canal tenga un prompt propio o el de Ajustes este editado.
+ */
+export async function bloqueIdiomaDeCuenta(tenantId: string): Promise<string> {
+  try {
+    const [fila] = await db
+      .select({ idioma: cerebros.idioma, adaptar: cerebros.adaptarIdioma })
+      .from(cerebros)
+      .where(eq(cerebros.tenantId, tenantId))
+      .limit(1);
+    return "\n\n" + bloqueIdioma(fila?.idioma, fila?.adaptar ?? true);
+  } catch (err) {
+    console.error("[prompt] error leyendo el idioma, sigo en espanol", err);
+    return "\n\n" + bloqueIdioma(null, true);
+  }
 }

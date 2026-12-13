@@ -11,7 +11,7 @@ import { PROVEEDOR_SIMULADOR } from "@/lib/simulador";
 export const PRUEBAS_NECESARIAS = 3;
 
 export interface Paso {
-  id: "instagram" | "facebook" | "negocio" | "voz" | "objetivo" | "equipo" | "etapas" | "pruebas" | "activar";
+  id: "instagram" | "facebook" | "idioma" | "negocio" | "voz" | "objetivo" | "equipo" | "etapas" | "pruebas" | "activar";
   titulo: string;
   texto: string;
   enlace: string;
@@ -52,7 +52,7 @@ export async function estadoInicio(tenantId: string): Promise<EstadoInicio> {
   const [canales, [cerebro], [docs], [equipo], [pruebas], agentes] = await Promise.all([
     db.select({ platform: channelAccounts.platform }).from(channelAccounts)
       .where(and(eq(channelAccounts.tenantId, tenantId), eq(channelAccounts.status, "active"))),
-    db.select({ negocio: cerebros.negocio, instrucciones: cerebros.instrucciones, objetivo: cerebros.objetivo, enlaceSetting: cerebros.enlaceSetting, enlaceClosing: cerebros.enlaceClosing }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1),
+    db.select({ idioma: cerebros.idioma, negocio: cerebros.negocio, instrucciones: cerebros.instrucciones, objetivo: cerebros.objetivo, enlaceSetting: cerebros.enlaceSetting, enlaceClosing: cerebros.enlaceClosing }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1),
     db.select({ n: sql<number>`count(*)::int` }).from(cerebroDocumentos).where(eq(cerebroDocumentos.tenantId, tenantId)),
     db.select({ n: sql<number>`count(*)::int` }).from(tenantMembers).where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.active, true))),
     db.select({ n: sql<number>`count(distinct ${conversations.id})::int` })
@@ -65,6 +65,7 @@ export async function estadoInicio(tenantId: string): Promise<EstadoInicio> {
   const plataformas = new Set(canales.map((c) => c.platform));
   const ig = plataformas.has("instagram");
   const fb = plataformas.has("facebook");
+  const idioma = Boolean(cerebro?.idioma);
   const negocio = (cerebro?.negocio ?? "").trim().length >= 80 || (docs?.n ?? 0) > 0;
   const voz = (cerebro?.instrucciones ?? "").trim().length >= 80;
   const objetivoElegido = cerebro?.objetivo ?? "call_setting";
@@ -78,6 +79,7 @@ export async function estadoInicio(tenantId: string): Promise<EstadoInicio> {
   const pasos: Paso[] = [
     { id: "instagram", titulo: "Conecta tu Instagram", texto: "La cuenta profesional donde te escriben tus clientes.", enlace: "/settings#canales", boton: "Conectar", hecho: ig, omitido: false, omitible: false, minutos: 3 },
     { id: "facebook", titulo: "Conecta tu Facebook", texto: "Tu página de Facebook, para contestar también por Messenger.", enlace: "/settings#canales", boton: "Conectar", hecho: fb, omitido: flags.facebook === "omitido", omitible: true, minutos: 2 },
+    { id: "idioma", titulo: "Elige el idioma de tu setter", texto: "En qué idioma escribe tu IA a tus clientes (español, catalán, inglés, francés o alemán) y si cambia al idioma de quien le escribe. El panel sigue en español.", enlace: "/cerebro#idioma", boton: "Elegir idioma", hecho: idioma, omitido: false, omitible: false, minutos: 1 },
     { id: "negocio", titulo: "Sube la información de tu negocio", texto: "Qué vendes, a quién, precios orientativos y preguntas frecuentes. Puedes pegar texto o subir PDF y Word.", enlace: "/cerebro", boton: "Ir al cerebro", hecho: negocio, omitido: false, omitible: false, minutos: 15 },
     { id: "voz", titulo: "Enséñale cómo hablas tú", texto: "La IA analiza tus conversaciones reales de Instagram y Facebook y te propone cómo hablas. Si quieres, sube también transcripciones de tus llamadas.", enlace: "/cerebro#estilo", boton: "Analizar mis conversaciones", hecho: voz, omitido: false, omitible: false, minutos: 7 },
     { id: "objetivo", titulo: "Elige a qué llamada lleva tu setter", texto: "Llamada de conocimiento (call setting) o llamada de venta (closing), con tu enlace para reservar.", enlace: "/cerebro", boton: "Elegir objetivo", hecho: objetivo, omitido: false, omitible: false, minutos: 3 },
@@ -89,6 +91,7 @@ export async function estadoInicio(tenantId: string): Promise<EstadoInicio> {
 
   const faltaParaActivar: string[] = [];
   if (!ig && !fb) faltaParaActivar.push("conectar Instagram o Facebook");
+  if (!idioma) faltaParaActivar.push("el idioma de tu setter");
   if (!negocio) faltaParaActivar.push("la información del negocio");
   if (!voz) faltaParaActivar.push("cómo hablas");
   if (!objetivo) faltaParaActivar.push("el objetivo de la llamada con su enlace");

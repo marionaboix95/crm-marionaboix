@@ -697,6 +697,10 @@ export const cerebros = pgTable("cerebros", {
   comentariosPalabras: text("comentarios_palabras"),
   comentariosMensaje: text("comentarios_mensaje"),
   comentariosRespuestaPublica: text("comentarios_respuesta_publica"),
+  /** Idioma principal de la IA (es, ca, en, fr, de). Nulo = aun no elegido en la guia de inicio. */
+  idioma: text("idioma"),
+  /** Si la persona escribe en otro idioma, la IA sigue en el suyo. */
+  adaptarIdioma: boolean("adaptar_idioma").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });

@@ -22,6 +22,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
 import { AnalisisEstilo } from "./AnalisisEstilo";
 import { Seguimientos } from "./Seguimientos";
+import { IdiomaIA } from "./IdiomaIA";
 import { Automatico } from "./Automatico";
 import { Input } from "@/components/ui/input";
 
@@ -224,6 +225,8 @@ export function CerebroEditor() {
           Solo la administradora de la cuenta puede cambiar el cerebro.
         </p>
       )}
+
+      <IdiomaIA editable={editable} />
 
       {/* Objetivo */}
       <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3">

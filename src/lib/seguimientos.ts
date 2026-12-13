@@ -4,7 +4,7 @@ import { cerebros, contacts, conversations, deals, pipelineStages } from "@/db/s
 import { and, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { isChannel } from "@/lib/channels/types";
 import { getAgentConfig } from "@/lib/agent/config";
-import { renderContexto, renderSystemPrompt } from "@/lib/agent/prompt";
+import { bloqueIdiomaDeCuenta, renderContexto, renderSystemPrompt } from "@/lib/agent/prompt";
 import { bloqueConocimiento } from "@/lib/cerebro";
 import { usoParaResponder } from "@/lib/planes";
 import { HORA_LIMITE, instruccionSeguimiento, normalizarHoras, seguimientoQueToca } from "@/lib/seguimientos-reglas";
@@ -120,13 +120,13 @@ async function enviarSeguimiento(hilo: typeof conversations.$inferSelect, n: num
   if (!reservado.length) return "ya_reservado";
 
   const historial = await cargarHistorial(hilo.id, tenantId);
-  const [conocimiento, contexto] = await Promise.all([bloqueConocimiento(tenantId), renderContexto(contacto.id, tenantId)]);
+  const [conocimiento, contexto, idioma] = await Promise.all([bloqueConocimiento(tenantId), renderContexto(contacto.id, tenantId), bloqueIdiomaDeCuenta(tenantId)]);
   const { getOpenRouterClient } = await import("@/lib/agent/openrouter");
   const r = await getOpenRouterClient().chat.completions.create({
     model: config.model,
     max_completion_tokens: 300,
     messages: [
-      { role: "system", content: renderSystemPrompt(config.systemPrompt, { channel: canal }) + conocimiento + contexto + instruccionSeguimiento(n, total) },
+      { role: "system", content: renderSystemPrompt(config.systemPrompt, { channel: canal }) + idioma + conocimiento + contexto + instruccionSeguimiento(n, total) },
       ...historial,
     ],
   });

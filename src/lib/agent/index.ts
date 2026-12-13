@@ -9,7 +9,7 @@ import { getConfig } from "@/lib/config";
 import { getAgentConfig } from "./config";
 import { usoParaResponder } from "@/lib/planes";
 import { bloqueConocimiento } from "@/lib/cerebro";
-import { renderContexto, renderSystemPrompt } from "./prompt";
+import { bloqueIdiomaDeCuenta, renderContexto, renderSystemPrompt } from "./prompt";
 import { executeTool, getEnabledToolDefinitions, type ToolContext } from "./tools";
 import { getOpenRouterClient, getAgentModel, hasOpenRouterKey } from "./openrouter";
 
@@ -92,16 +92,17 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   const tools = await getEnabledToolDefinitions(tenantId, config.enabledTools);
   const puedeAsignar = tools.some((t) => t.type === "function" && t.function.name === "asignar_asesor");
 
-  const [contexto, equipo, conocimiento] = await Promise.all([
+  const [contexto, equipo, conocimiento, idioma] = await Promise.all([
     renderContexto(contact.id, tenantId),
     puedeAsignar ? renderTeamBlock(tenantId, contact.ownerId) : Promise.resolve(""),
     bloqueConocimiento(tenantId),
+    bloqueIdiomaDeCuenta(tenantId),
   ]);
 
   const llmMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: "system",
-      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + conocimiento + contexto + equipo,
+      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + idioma + conocimiento + contexto + equipo,
     },
     ...collapsed,
   ];
