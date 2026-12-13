@@ -112,6 +112,16 @@ Palabras clave (tipo ManyChat)
 - FR-062 Cada disparo crea o actualiza el contacto con su fuente y la palabra clave que uso,
   y suma en el informe por palabra clave (cuantos entran, contestan y agendan).
 
+Aperturas a nuevos seguidores (desde el Chrome de cada usuario)
+- FR-070 Disponible para todas las cuentas, desactivado por defecto. Para activarlo, el
+  usuario conecta su Instagram en su navegador y acepta una advertencia clara: es una
+  automatizacion no oficial y puede provocar avisos o bloqueos de Instagram.
+- FR-071 Modo conservador por defecto y obligatorio las 2 primeras semanas: 10 aperturas al
+  dia la 1.a semana, 20 la 2.a; maximo 30/dia, 8 por tanda, 2-5 min entre aperturas, solo de
+  9:00 a 22:00 de su zona horaria. El usuario puede bajar los limites, nunca superar el maximo.
+- FR-072 Parada automatica 48 h ante cualquier aviso de Instagram, con notificacion al usuario.
+- FR-073 Textos variados, sin enlaces en el primer mensaje, y aviso de IA segun el art. 50.
+
 Administracion de la plataforma
 - FR-040 Rol de plataforma "superadmin" (solo Mariona), distinto de los roles dentro de una cuenta.
 - FR-041 Pantalla Administracion > Usuarios y cuentas: listado, alta, desactivar, plan.
@@ -119,6 +129,8 @@ Administracion de la plataforma
   hasta cambiarla, la app solo muestra la pantalla de nueva contrasena. La temporal caduca a
   los 7 dias si no se usa.
 - FR-043 Envio de correos con un proveedor (p. ej. Resend) desde el dominio de la marca.
+- FR-045 La superadmin tiene un interruptor "Vista administradora / Vista usuario": en vista
+  usuario ve su propio panel como cualquier usuario. Un usuario normal solo tiene vista usuario.
 - FR-044 El superadmin no lee conversaciones de cuentas ajenas por defecto; ve datos de
   gestion (estado, plan, uso). Acceso al contenido solo si el cliente lo autoriza (soporte).
 
