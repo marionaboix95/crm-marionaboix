@@ -49,7 +49,7 @@ export async function crearCheckoutWeb(plan: string, origen: string): Promise<{ 
       submit: { message: "Despues del pago creas tu contrasena y entras a tu panel." },
     },
     success_url: `${base}/bienvenida?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${web}/#planes`,
+    cancel_url: `${web}/precios`,
   });
   if (!sesion.url) return { error: "Stripe no devolvio la pagina de pago" };
   return { url: sesion.url };

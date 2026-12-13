@@ -58,6 +58,15 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - [ ] Revisar los textos legales con un abogado antes de vender (terminos, privacidad, aviso legal).
 - [ ] Cuando haya clientes reales y permiso: testimonios y casos (nunca inventados).
 
+## Modelo agencia (idea de Mariona, 13 dic 2026: «rollo GHL»)
+- Hoy: página /agencias con formulario (plan a medida). Ya funciona: una cuenta por cliente, un usuario en varias cuentas.
+- [ ] Panel de agencia: la agencia crea sus propias cuentas de cliente (hoy solo las crea la administradora).
+- [ ] Precio por cuenta de cliente o paquete de cuentas + respuestas, y que la agencia ponga su precio a sus clientes
+      (reventa): cobro a la agencia por Stripe, la agencia cobra a sus clientes por su cuenta (lo más simple) o
+      refacturación automática más adelante.
+- [ ] Marca blanca (logo y dominio de la agencia) cuando haya demanda.
+- [ ] Decidir precios del plan agencia con datos de las primeras agencias interesadas.
+
 ## Producto
 - [ ] Aperturas a seguidores nuevos (tarea de Chrome) con aviso y modo conservador por defecto
       (10/dia semana 1, 20/dia semana 2, max 30/dia, tandas de 8, 2-5 min, 9-22 h, parar 48 h si hay aviso).

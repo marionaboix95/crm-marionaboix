@@ -11,14 +11,14 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const plan = request.nextUrl.searchParams.get("plan");
   const web = urlWeb() || request.nextUrl.origin;
-  if (!esPlanDeWeb(plan)) return NextResponse.redirect(`${web}/#planes`, 303);
-  if (!stripeConfigurado()) return NextResponse.redirect(`${web}/?pronto=1#planes`, 303);
+  if (!esPlanDeWeb(plan)) return NextResponse.redirect(`${web}/precios`, 303);
+  if (!stripeConfigurado()) return NextResponse.redirect(`${web}/contacto?pronto=1`, 303);
   try {
     const r = await crearCheckoutWeb(plan, request.nextUrl.origin);
-    if ("error" in r) return NextResponse.redirect(`${web}/?pronto=1#planes`, 303);
+    if ("error" in r) return NextResponse.redirect(`${web}/contacto?pronto=1`, 303);
     return NextResponse.redirect(r.url, 303);
   } catch (err) {
     console.error("[contratar]", err instanceof Error ? err.message : err);
-    return NextResponse.redirect(`${web}/?error=1#planes`, 303);
+    return NextResponse.redirect(`${web}/contacto?error=1`, 303);
   }
 }
