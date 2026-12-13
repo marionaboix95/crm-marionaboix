@@ -8,7 +8,7 @@ import { CalendarCheck, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NuevaCita } from "./NuevaCita";
-import { ConexionGhl } from "./ConexionGhl";
+import { ConectarCalendarios } from "./ConectarCalendarios";
 import { cn } from "@/lib/utils";
 
 export interface Cita {
@@ -176,7 +176,7 @@ export function Calendario({ esAdmin }: { esAdmin: boolean }) {
         </div>
       )}
 
-      {esAdmin && <ConexionGhl />}
+      <ConectarCalendarios esAdmin={esAdmin} onCitasNuevas={() => void cargar()} />
       <NuevaCita abierta={nueva} onCerrar={() => setNueva(false)} onCreada={() => void cargar()} />
     </div>
   );

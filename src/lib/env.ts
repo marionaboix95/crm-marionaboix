@@ -51,6 +51,16 @@ export const esquemaEnv = z.object({
   RESEND_API_KEY: opcional,
   CORREO_REMITENTE: opcional,
   CORREO_RESPONDER_A: opcional,
+  // Calendarios con un clic (specs/goodwood/calendarios.md). Sin las dos de un proveedor,
+  // su boton sale como «Muy pronto». CIFRADO_CLAVE es opcional: si falta, los tokens se
+  // cifran con una clave derivada de AGENT_WORKER_SECRET.
+  GOOGLE_CLIENT_ID: opcional,
+  GOOGLE_CLIENT_SECRET: opcional,
+  GHL_CLIENT_ID: opcional,
+  GHL_CLIENT_SECRET: opcional,
+  CALENDLY_CLIENT_ID: opcional,
+  CALENDLY_CLIENT_SECRET: opcional,
+  CIFRADO_CLAVE: opcional,
   SWEEP_INTERVAL_MIN: z.preprocess(vacioComoAusente, z.coerce.number().int().min(1).optional()),
 
   // --- Agente IA (OpenRouter) ---

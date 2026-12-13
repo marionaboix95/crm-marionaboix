@@ -785,7 +785,7 @@ export const citas = pgTable("citas", {
   titulo: text("titulo").notNull(),
   inicio: timestamp("inicio", { withTimezone: true }).notNull(),
   fin: timestamp("fin", { withTimezone: true }),
-  /** manual | ghl */
+  /** manual | ghl | calendly | google */
   origen: text("origen").notNull().default("manual"),
   externalId: text("external_id"),
   /** confirmada | cancelada | realizada | no_asistio */
@@ -795,6 +795,34 @@ export const citas = pgTable("citas", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Calendario conectado con un clic (Google, GoHighLevel o Calendly). Ver
+ * specs/goodwood/calendarios.md. Tokens cifrados con src/lib/cifrado.ts; RLS sin politicas.
+ */
+export const conexionesCalendario = pgTable(
+  "conexiones_calendario",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    /** google | ghl | calendly */
+    proveedor: text("proveedor").notNull(),
+    cuentaExterna: text("cuenta_externa").notNull(),
+    nombre: text("nombre"),
+    accessToken: text("access_token").notNull(),
+    refreshToken: text("refresh_token"),
+    caducaEn: timestamp("caduca_en", { withTimezone: true }),
+    datos: jsonb("datos").notNull().default({}),
+    /** activa | error */
+    estado: text("estado").notNull().default("activa"),
+    ultimoError: text("ultimo_error"),
+    ultimaSincronizacion: timestamp("ultima_sincronizacion", { withTimezone: true }),
+    conectadaPor: uuid("conectada_por").references(() => teamMembers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("conexiones_calendario_tenant_id_proveedor_key").on(t.tenantId, t.proveedor)]
+);
 
 /** Analisis de conversaciones: propuesta de como habla el negocio y sus preguntas frecuentes. */
 export const analisisEstilo = pgTable("analisis_estilo", {

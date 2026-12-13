@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cuentaDeSecretoGhl, leerCitaGhl, registrarCitaGhl } from "@/lib/citas";
+import { cuentaDeSecretoGhl, leerCitaGhl, registrarCita } from "@/lib/citas";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +15,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const cita = leerCitaGhl(cuerpo);
   if (!cita) return NextResponse.json({ error: "No es una cita (falta la fecha de inicio)" }, { status: 400 });
   try {
-    const r = await registrarCitaGhl(tenantId, cita);
-    return NextResponse.json({ ok: true, ...r });
+    const r = await registrarCita(tenantId, cita, "ghl");
+    return NextResponse.json({ ok: true, ...(r ?? { ignorada: true }) });
   } catch (err) {
     console.error("[ghl] error guardando cita", err instanceof Error ? err.message : err);
     return NextResponse.json({ error: "Error guardando la cita" }, { status: 500 });

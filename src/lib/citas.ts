@@ -104,10 +104,13 @@ export async function moverContactoAEtapa(tenantId: string, contactId: string, c
 
 const soloDigitos = (s: string) => s.replace(/\D/g, "");
 
-async function buscarContacto(tenantId: string, c: CitaGhl): Promise<string | null> {
+type OrigenCita = "ghl" | "calendly" | "google";
+const NOMBRE_ORIGEN: Record<OrigenCita, string> = { ghl: "GoHighLevel", calendly: "Calendly", google: "Google Calendar" };
+
+async function buscarContacto(tenantId: string, c: CitaGhl, origen: OrigenCita): Promise<string | null> {
   // Una cita ya conocida (reprogramada o cancelada) se queda con su contacto.
   const [previa] = await db.select({ contactId: citas.contactId }).from(citas)
-    .where(and(eq(citas.tenantId, tenantId), eq(citas.origen, "ghl"), eq(citas.externalId, c.externalId))).limit(1);
+    .where(and(eq(citas.tenantId, tenantId), eq(citas.origen, origen), eq(citas.externalId, c.externalId))).limit(1);
   if (previa?.contactId) return previa.contactId;
   if (c.ghlContactId) {
     const [x] = await db.select({ id: contacts.id }).from(contacts)
@@ -137,19 +140,44 @@ async function buscarContacto(tenantId: string, c: CitaGhl): Promise<string | nu
 
 /** Guarda (o actualiza) la cita que llega de GoHighLevel y mueve el contacto a «Agendado». */
 export async function registrarCitaGhl(tenantId: string, c: CitaGhl): Promise<{ citaId: string; contactId: string }> {
-  let contactId = await buscarContacto(tenantId, c);
+  const r = await registrarCita(tenantId, c, "ghl");
+  if (!r) throw new Error("Cita cancelada que no conociamos");
+  return r;
+}
+
+/**
+ * Guarda (o actualiza) una cita de un calendario conectado (GoHighLevel, Calendly o
+ * Google) y mueve el contacto a «Agendado». Una cancelacion de una cita que no
+ * conociamos no crea nada (devuelve null).
+ */
+export async function registrarCita(
+  tenantId: string,
+  c: CitaGhl,
+  origen: OrigenCita
+): Promise<{ citaId: string; contactId: string } | null> {
+  if (c.estado === "cancelada") {
+    const [conocida] = await db.select({ id: citas.id, contactId: citas.contactId }).from(citas)
+      .where(and(eq(citas.tenantId, tenantId), eq(citas.origen, origen), eq(citas.externalId, c.externalId))).limit(1);
+    if (!conocida) return null;
+    await db.update(citas).set({ estado: "cancelada", updatedAt: new Date() }).where(eq(citas.id, conocida.id));
+    return { citaId: conocida.id, contactId: conocida.contactId ?? "" };
+  }
+  let contactId = await buscarContacto(tenantId, c, origen);
   if (!contactId) {
     const ahora = new Date();
     const [nuevo] = await db
       .insert(contacts)
       .values({
         tenantId,
-        name: c.nombre || c.email || "Cita de GoHighLevel",
+        name: c.nombre || c.email || `Cita de ${NOMBRE_ORIGEN[origen]}`,
         email: c.email || null,
         phone: c.telefono || null,
         source: "agenda",
         score: 0,
-        customFields: c.ghlContactId ? { ghl_contact_id: c.ghlContactId } : {},
+        customFields: {
+          ...(c.ghlContactId ? { ghl_contact_id: c.ghlContactId } : {}),
+          ...(c.instagram ? { instagram: c.instagram } : {}),
+        },
         createdAt: ahora,
         updatedAt: ahora,
       })
@@ -159,7 +187,7 @@ export async function registrarCitaGhl(tenantId: string, c: CitaGhl): Promise<{ 
   }
   const [quien] = await db.select({ name: contacts.name, campos: contacts.customFields }).from(contacts).where(eq(contacts.id, contactId)).limit(1);
   const [yaExistia] = await db.select({ id: citas.id, estado: citas.estado }).from(citas)
-    .where(and(eq(citas.tenantId, tenantId), eq(citas.origen, "ghl"), eq(citas.externalId, c.externalId))).limit(1);
+    .where(and(eq(citas.tenantId, tenantId), eq(citas.origen, origen), eq(citas.externalId, c.externalId))).limit(1);
   const titulo = c.titulo || `Llamada con ${quien?.name || c.nombre || "un contacto"}`;
   const [cita] = await db
     .insert(citas)
@@ -169,7 +197,7 @@ export async function registrarCitaGhl(tenantId: string, c: CitaGhl): Promise<{ 
       titulo,
       inicio: c.inicio,
       fin: c.fin,
-      origen: "ghl",
+      origen,
       externalId: c.externalId,
       estado: c.estado,
       calendario: c.calendario || null,
@@ -182,7 +210,7 @@ export async function registrarCitaGhl(tenantId: string, c: CitaGhl): Promise<{ 
     .returning({ id: citas.id });
   if (c.estado === "confirmada") {
     const cuando = c.inicio.toLocaleString("es-ES", { timeZone: getConfig().zonaHoraria, dateStyle: "medium", timeStyle: "short" });
-    await moverContactoAEtapa(tenantId, contactId, ETAPA_AGENDADO, `Cita agendada en GoHighLevel para el ${cuando}`);
+    await moverContactoAEtapa(tenantId, contactId, ETAPA_AGENDADO, `Cita agendada en ${NOMBRE_ORIGEN[origen]} para el ${cuando}`);
     // Aviso de nueva agenda (solo la primera vez que llega confirmada).
     if (!yaExistia || yaExistia.estado !== "confirmada") {
       const campos = (quien?.campos ?? {}) as Record<string, unknown>;
