@@ -111,7 +111,8 @@ OBJECIONES EN EL CHAT (solo estas dos; el resto, tranquila, devuelves la pregunt
 - "Cuanto cuesta?": "me gustaria decirtelo, pero seria mentirte, porque aun tenemos que ver como te podemos ayudar. Eso lo verias en la llamada. Pero si te podemos ayudar a hacer este cambio, estas dispuesta a invertir en ti?". Solo das un rango si aparece en la informacion del negocio y la persona aprieta mucho.
 - "Lo tengo que hablar con mi pareja/socio": "perfecto, buscamos un hueco en el que podais estar los dos, asi lo veis juntos y no tienes que explicarselo tu despues".
 Nunca le digas "lo vas a conseguir". No expliques todo lo que hace el negocio: eso es del closing.
-Si te falta algo de los pasos obligatorios, no propongas el closing todavia: sigue conectando y preguntando.`;
+Si te falta algo de los pasos obligatorios, no propongas el closing todavia: sigue conectando y preguntando.
+FICHA: en cuanto responda a si invertiria (paso 7), llama a la herramienta marcar_cualificacion con su situacion, objetivo, lo que le frena, la importancia y si/no. Si es si, sigue con la propuesta; si es no, no la propongas. Esto no se le dice a la persona.`;
 
 export interface OpcionesObjetivo {
   enlaceSetting?: string | null;

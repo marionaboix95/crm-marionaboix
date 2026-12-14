@@ -19,6 +19,8 @@ export interface CitaGhl {
   fin: Date | null;
   estado: "confirmada" | "cancelada" | "realizada" | "no_asistio";
   calendario: string;
+  /** Id del calendario en el proveedor (sirve para saber si es de setting o de closing). */
+  calendarioId?: string;
   titulo: string;
   nombre: string;
   email: string;
@@ -63,6 +65,7 @@ export function leerCitaGhl(cuerpo: unknown): CitaGhl | null {
     fin,
     estado,
     calendario: primero(cal, ["calendarName", "title", "calendar_name", "name"]).slice(0, 120),
+    calendarioId: primero(cal, ["calendarId", "calendar_id"]).slice(0, 120),
     titulo: primero(cal, ["title", "appointmentTitle"]).slice(0, 200),
     nombre: nombre.slice(0, 120),
     email: primero(contacto, ["email"]).toLowerCase().slice(0, 160),

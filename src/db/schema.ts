@@ -12,6 +12,16 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+/** Respuestas de cualificacion que guarda la IA (objetivo closing). */
+export interface Cualificacion {
+  situacion?: string;
+  objetivo?: string;
+  obstaculo?: string;
+  importancia?: string;
+  invertir?: "si" | "no";
+  motivo?: string;
+}
+
 export const contacts = pgTable("contacts", {
   id: text("id")
     .primaryKey()
@@ -37,6 +47,11 @@ export const contacts = pgTable("contacts", {
   aiSummaryAt: timestamp("ai_summary_at", { withTimezone: true }),
   /** Codigo corto para el enlace de agenda (utm_content=sv_<ref>): une la reserva con el chat. */
   ref: text("ref"),
+  /** Cualificacion por chat (objetivo closing), la marca la IA: situacion, objetivo, obstaculo, importancia, invertir. */
+  cualificacion: jsonb("cualificacion").$type<Cualificacion | null>(),
+  cualificadoAt: timestamp("cualificado_at", { withTimezone: true }),
+  /** La IA lo descarto (no quiere invertir o no encaja): no ocupa agenda del closer. */
+  descartadoAt: timestamp("descartado_at", { withTimezone: true }),
   aiEnabled: boolean("ai_enabled").notNull().default(true),
   needsHuman: boolean("needs_human").notNull().default(false),
   needsHumanReason: text("needs_human_reason"),
@@ -802,9 +817,27 @@ export const citas = pgTable("citas", {
   estado: text("estado").notNull().default("confirmada"),
   calendario: text("calendario"),
   notas: text("notas"),
+  /** Id del calendario en el proveedor (el nombre puede faltar o repetirse). */
+  calendarioId: text("calendario_id"),
+  /** Resultado del call setting marcado por el equipo: pasa_closer | no_cualifica | volver_llamar. */
+  resultado: text("resultado"),
+  resultadoNota: text("resultado_nota"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Que es cada calendario de la cuenta (por id o nombre): setting | closing | ignorar. */
+export const calendariosTipo = pgTable(
+  "calendarios_tipo",
+  {
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    clave: text("clave").notNull(),
+    nombre: text("nombre").notNull().default(""),
+    llamada: text("llamada").notNull().default("setting"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.clave] })]
+);
 
 /**
  * Calendario conectado con un clic (Google, GoHighLevel o Calendly). Ver

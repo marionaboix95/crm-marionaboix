@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NuevaCita } from "./NuevaCita";
 import { ConectarCalendarios } from "./ConectarCalendarios";
+import { TiposCalendario } from "./TiposCalendario";
 import { cn } from "@/lib/utils";
 
 export interface Cita {
@@ -177,6 +178,7 @@ export function Calendario({ esAdmin }: { esAdmin: boolean }) {
       )}
 
       <ConectarCalendarios esAdmin={esAdmin} onCitasNuevas={() => void cargar()} />
+      <TiposCalendario esAdmin={esAdmin} />
       <NuevaCita abierta={nueva} onCerrar={() => setNueva(false)} onCreada={() => void cargar()} />
     </div>
   );

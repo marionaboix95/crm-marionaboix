@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { DIAS_RESULTADOS, type Resultados } from "@/lib/metricas-setting";
+import { DIAS_RESULTADOS, VISTAS_LLAMADA, type Resultados } from "@/lib/metricas-setting";
+import { EmbudoObjetivo } from "./EmbudoObjetivo";
+import { SettingsSinResultado } from "./SettingsSinResultado";
 import { TIPOS_EMBUDO, diagnosticar, pct } from "@/lib/metricas-reglas";
 import { EmbudoFinal } from "./EmbudoFinal";
 import { EmbudoBienvenidas } from "./EmbudoBienvenidas";
@@ -26,8 +28,8 @@ function Pestana({ href, activa, children }: { href: string; activa: boolean; ch
 
 /** Panel de resultados del setter (dashboard). Los filtros van en la URL (?dias=&tipo=). */
 export function PanelResultados({ r, base = "/", nombresVariantes }: { r: Resultados; base?: string; nombresVariantes: Record<string, string> }) {
-  const url = (cambios: { dias?: number; tipo?: string }) => {
-    const p = new URLSearchParams({ dias: String(cambios.dias ?? r.dias), tipo: cambios.tipo ?? r.tipo });
+  const url = (cambios: { dias?: number; tipo?: string; vista?: string }) => {
+    const p = new URLSearchParams({ dias: String(cambios.dias ?? r.dias), tipo: cambios.tipo ?? r.tipo, vista: cambios.vista ?? r.llamadas.vista });
     return `${base}?${p.toString()}#resultados`;
   };
   return (
@@ -56,10 +58,35 @@ export function PanelResultados({ r, base = "/", nombresVariantes }: { r: Result
       <Tarjetas r={r} />
       <TuNegocio r={r} />
       <div className="rounded-xl border p-3">
-        <p className="text-sm font-medium">Embudo final</p>
-        <p className="mb-2 text-xs text-muted-foreground">Cuántos entraron y respondieron en el periodo, y cuántos llegaron a propuesta, agendaron y pagaron.</p>
-        <EmbudoFinal e={r.actual} />
+        <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-sm font-medium">
+              Embudo final{r.llamadas.vista === "setting" ? " · call setting" : r.llamadas.vista === "closing" ? " · closing" : ""}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {r.llamadas.vista === "setting"
+                ? "Del primer mensaje a la venta, pasando por la llamada de call setting y el closer."
+                : r.llamadas.vista === "closing"
+                  ? "Del primer mensaje a la venta: la IA cualifica por chat y agenda directo con el closer."
+                  : "Cuántos entraron y respondieron en el periodo, y cuántos llegaron a propuesta, agendaron y pagaron."}
+            </p>
+          </div>
+          {r.llamadas.objetivo === "ambos" && (
+            <div className="flex flex-wrap gap-1.5">
+              {VISTAS_LLAMADA.map((v) => (
+                <Pestana key={v.id} href={url({ vista: v.id })} activa={r.llamadas.vista === v.id}>{v.nombre}</Pestana>
+              ))}
+            </div>
+          )}
+        </div>
+        {r.llamadas.vista === "todo" ? <EmbudoFinal e={r.actual} /> : <EmbudoObjetivo r={r} />}
+        {r.llamadas.calendariosSinMarcar && (
+          <Link href="/calendario" className="mt-2 block text-xs text-amber-700 underline dark:text-amber-400">
+            Hay citas en calendarios sin marcar como call setting o closing: márcalos en Calendario para que cuenten aquí →
+          </Link>
+        )}
       </div>
+      {r.llamadas.vista !== "closing" && <SettingsSinResultado lista={r.llamadas.sinResultado} />}
 
       {r.ventas.sinAsignar > 0 && (
         <Link href="/ventas" className="block rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">

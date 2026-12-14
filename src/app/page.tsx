@@ -17,7 +17,7 @@ import { veLasDosLlamadas } from "@/lib/limites";
 import { filtroLlamadaDe, llamadaDe, etapaEnFiltro } from "@/lib/llamada-etapa";
 import { FiltroLlamadaPanel } from "@/components/dashboard/FiltroLlamadaPanel";
 import { PanelResultados } from "@/components/resultados/PanelResultados";
-import { calcularResultados, DIAS_RESULTADOS, type DiasResultados } from "@/lib/metricas-setting";
+import { calcularResultados, DIAS_RESULTADOS, VISTAS_LLAMADA, type DiasResultados, type VistaLlamada } from "@/lib/metricas-setting";
 import { TIPOS_EMBUDO, type TipoEmbudo } from "@/lib/metricas-reglas";
 import { listarVariantes } from "@/lib/variantes";
 
@@ -34,7 +34,7 @@ function fechasDashboard() {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ llamada?: string; dias?: string; tipo?: string }>;
+  searchParams: Promise<{ llamada?: string; dias?: string; tipo?: string; vista?: string }>;
 }) {
   const member = await getCurrentMember();
   if (!member) redirect("/sin-acceso");
@@ -140,7 +140,7 @@ export default async function DashboardPage({
 
   const [informe, resultados, variantes] = await Promise.all([
     informeSemanal(member.tenantId),
-    calcularResultados(member, diasRes, tipoRes),
+    calcularResultados(member, diasRes, tipoRes, VISTAS_LLAMADA.some((v) => v.id === sp.vista) ? (sp.vista as VistaLlamada) : "todo"),
     listarVariantes(member.tenantId),
   ]);
   const nombresVariantes = Object.fromEntries(variantes.map((v) => [v.id, v.nombre]));

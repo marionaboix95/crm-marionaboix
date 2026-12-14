@@ -9,6 +9,7 @@ import {
   deals,
   pipelineStages,
   pipelines,
+  type Cualificacion,
 } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { assignContact } from "@/lib/contacts/assign";
@@ -313,6 +314,70 @@ async function asignarAsesor(args: { asesor?: string; motivo?: string }, ctx: To
   };
 }
 
+/** Respuestas cortas: una linea por campo en la ficha. */
+const corto = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 300) : "");
+
+/**
+ * Objetivo closing: la IA guarda las respuestas de cualificacion y si esta dispuesta a
+ * invertir. «si» = cualificado (cuenta en el panel); «no» = descartado (no ocupa agenda
+ * del closer). Se puede llamar varias veces: completa lo que falte.
+ */
+async function marcarCualificacion(
+  args: { situacion?: unknown; objetivo?: unknown; obstaculo?: unknown; importancia?: unknown; invertir?: unknown; motivo?: unknown },
+  ctx: ToolContext
+): Promise<ToolResult> {
+  const invertir = args.invertir === "si" || args.invertir === "no" ? args.invertir : undefined;
+  const [actual] = await db
+    .select({ c: contacts.cualificacion, cualificadoAt: contacts.cualificadoAt, descartadoAt: contacts.descartadoAt })
+    .from(contacts)
+    .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.tenantId)))
+    .limit(1);
+  if (!actual) return { ok: false, error: "Contacto no encontrado" };
+  const previo = (actual.c ?? {}) as Cualificacion;
+  const nuevo: Cualificacion = { ...previo };
+  for (const k of ["situacion", "objetivo", "obstaculo", "importancia", "motivo"] as const) {
+    const v = corto(args[k]);
+    if (v) nuevo[k] = v;
+  }
+  if (invertir) nuevo.invertir = invertir;
+  const completo = Boolean(nuevo.situacion && nuevo.objetivo && nuevo.obstaculo && nuevo.importancia);
+  const ahora = new Date();
+  const cualificado = completo && nuevo.invertir === "si";
+  const descartado = nuevo.invertir === "no";
+  await db
+    .update(contacts)
+    .set({
+      cualificacion: nuevo,
+      cualificadoAt: cualificado ? (actual.cualificadoAt ?? ahora) : null,
+      descartadoAt: descartado ? (actual.descartadoAt ?? ahora) : null,
+      updatedAt: ahora,
+    })
+    .where(and(eq(contacts.id, ctx.contactId), eq(contacts.tenantId, ctx.tenantId)));
+  if ((cualificado && !actual.cualificadoAt) || (descartado && !actual.descartadoAt)) {
+    await db.insert(activities).values({
+      type: "note",
+      description: cualificado
+        ? `Agente IA: cualificado para el closing. Situación: ${nuevo.situacion}. Objetivo: ${nuevo.objetivo}. Le frena: ${nuevo.obstaculo}. Importancia: ${nuevo.importancia}. Dispuesto a invertir: sí.`
+        : `Agente IA: descartado (no está dispuesto a invertir)${nuevo.motivo ? `: ${nuevo.motivo}` : ""}.`,
+      contactId: ctx.contactId,
+      tenantId: ctx.tenantId,
+    });
+  }
+  const faltan = (["situacion", "objetivo", "obstaculo", "importancia", "invertir"] as const).filter((k) => !nuevo[k]);
+  return {
+    ok: true,
+    data: {
+      estado: cualificado ? "cualificado" : descartado ? "descartado" : "en curso",
+      faltan,
+      message: cualificado
+        ? "Guardado: cualificado. Ya puedes proponer la llamada de cierre."
+        : descartado
+          ? "Guardado: descartado. No propongas la llamada."
+          : `Guardado. Aún falta: ${faltan.join(", ")}.`,
+    },
+  };
+}
+
 function toolsGenericas(): ToolAgente[] {
   const campos = camposContacto();
   const etiquetaAsesor = getConfig().roles.etiquetaAsesor.toLowerCase();
@@ -325,6 +390,28 @@ function toolsGenericas(): ToolAgente[] {
       : "No hay campos personalizados configurados.";
 
   return [
+    {
+      definicion: definir(
+        "marcar_cualificacion",
+        "Solo cuando el objetivo es la llamada de cierre (closing): guarda en la ficha las respuestas de cualificacion en una frase corta cada una " +
+          "(situacion actual, objetivo con cifra y plazo, que le frena, que importancia le da) y si esta dispuesta a invertir en si misma (si/no). " +
+          "Llamala en cuanto tengas su respuesta a si invertiria, con todo lo que sepas. Nunca preguntes cuanto puede invertir.",
+        {
+          type: "object",
+          properties: {
+            situacion: { type: "string", description: "A que se dedica y en que punto esta, en una frase." },
+            objetivo: { type: "string", description: "Que quiere conseguir, con cifra y plazo si los dijo." },
+            obstaculo: { type: "string", description: "Que le frena o por que no lo ha conseguido aun." },
+            importancia: { type: "string", description: "Que importancia le da y por que, en sus palabras." },
+            invertir: { type: "string", enum: ["si", "no"], description: "Si esta dispuesta a invertir en si misma." },
+            motivo: { type: "string", description: "Si es no: por que, en pocas palabras." },
+          },
+          additionalProperties: false,
+        }
+      ),
+      descripcionUI: "Marca al contacto como cualificado o descartado para el closing y guarda sus respuestas en la ficha (panel de resultados).",
+      ejecutar: (a, ctx) => marcarCualificacion(a as Parameters<typeof marcarCualificacion>[0], ctx),
+    },
     {
       definicion: definir(
         "mover_etapa",
@@ -497,6 +584,8 @@ export async function getEnabledToolNames(tenantId: string): Promise<string[]> {
 /** Definiciones para el LLM, filtradas a las habilitadas. */
 export async function getEnabledToolDefinitions(tenantId: string, names?: string[]): Promise<OpenAI.Chat.Completions.ChatCompletionTool[]> {
   const enabled = new Set(names ?? (await getEnabledToolNames(tenantId)));
+  // La cualificacion alimenta el panel de resultados: siempre disponible.
+  enabled.add("marcar_cualificacion");
   return listarTools()
     .filter((t) => enabled.has(t.definicion.function.name))
     .map((t) => t.definicion);

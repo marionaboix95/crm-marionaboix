@@ -211,11 +211,20 @@ export async function registrarCita(
       externalId: c.externalId,
       estado: c.estado,
       calendario: c.calendario || null,
+      calendarioId: c.calendarioId || null,
     })
     .onConflictDoUpdate({
       target: [citas.tenantId, citas.origen, citas.externalId],
       targetWhere: sql`external_id is not null`,
-      set: { inicio: c.inicio, fin: c.fin, estado: c.estado, contactId, updatedAt: new Date() },
+      set: {
+        inicio: c.inicio,
+        fin: c.fin,
+        estado: c.estado,
+        contactId,
+        ...(c.calendario ? { calendario: c.calendario } : {}),
+        ...(c.calendarioId ? { calendarioId: c.calendarioId } : {}),
+        updatedAt: new Date(),
+      },
     })
     .returning({ id: citas.id });
   if (c.estado === "confirmada") {

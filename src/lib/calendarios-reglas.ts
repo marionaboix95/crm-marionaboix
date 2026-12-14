@@ -158,6 +158,7 @@ export function leerAvisoCalendly(cuerpo: unknown): CitaExterna | null {
     fin,
     estado: cancelada ? "cancelada" : "confirmada",
     calendario: nombreEvento.slice(0, 120),
+    calendarioId: ultimoTramo(txt(ev.event_type)).slice(0, 120),
     titulo: nombreEvento.slice(0, 200),
     nombre: (txt(p.name) || [txt(p.first_name), txt(p.last_name)].filter(Boolean).join(" ")).slice(0, 120),
     email: txt(p.email).toLowerCase().slice(0, 160),

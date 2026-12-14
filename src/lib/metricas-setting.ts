@@ -7,6 +7,8 @@ import { EMBUDO_VACIO, type Embudo, type TipoEmbudo } from "@/lib/metricas-regla
 import { tenants } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { PLANES_CATALOGO, MESES_PAGADOS_ANUAL, precioTrimestral } from "../../config/planes";
+import { mapaCalendarios, objetivoDeCuenta } from "@/lib/tipo-llamada";
+import { clavesDe, type ObjetivoCuenta } from "@/lib/tipo-llamada-reglas";
 
 /**
  * Panel de resultados del usuario: embudo por conversaciones (todos / outbound / inbound),
@@ -29,6 +31,18 @@ export interface Resultados {
   ventas: { cantidad: number; importe: number; anterior: number; cantidadAnterior: number; moneda: string; sinAsignar: number };
   /** Bienvenidas (outbound) enviadas y respondidas cada dia del periodo. */
   bienvenidasPorDia: Array<{ dia: string; enviadas: number; respondidas: number }>;
+  /** Objetivo de la cuenta y embudo de llamadas (call setting / closing). */
+  llamadas: {
+    objetivo: ObjetivoCuenta;
+    vista: VistaLlamada;
+    actual: EmbudoLlamadas;
+    anterior: EmbudoLlamadas;
+    /** Asistencia por tipo de llamada (citas con fecha en el periodo que ya pasaron). */
+    asistencia: { setting: Llamadas; closing: Llamadas };
+    sinResultado: SettingSinResultado[];
+    /** Hay citas en calendarios sin marcar (solo cuentas con los dos objetivos). */
+    calendariosSinMarcar: boolean;
+  };
   /** Tu negocio: llamadas, velocidad y lo que cuesta el plan (para el retorno). */
   negocio: {
     llamadas: { actual: Llamadas; anterior: Llamadas };
@@ -41,6 +55,40 @@ export interface Resultados {
   };
   /** Agendas creadas en el periodo (aunque la conversacion empezara antes). */
   agendasPeriodo: { actual: number; anterior: number };
+}
+
+/** Vista del panel segun la llamada: todo, solo call setting o solo closing. */
+export type VistaLlamada = "todo" | "setting" | "closing";
+export const VISTAS_LLAMADA: Array<{ id: VistaLlamada; nombre: string }> = [
+  { id: "todo", nombre: "Todo" },
+  { id: "setting", nombre: "Call setting" },
+  { id: "closing", nombre: "Closing" },
+];
+
+/** Embudo de llamadas de las conversaciones del periodo (por objetivo). */
+export interface EmbudoLlamadas {
+  settingAgendado: number;
+  settingHecho: number;
+  /** Tras el setting, reservo en un calendario de closing (o el equipo marco «pasa al closer»). */
+  pasoCloser: number;
+  /** La IA lo marco cualificado por chat (objetivo closing). */
+  cualificados: number;
+  /** La IA lo descarto: no ocupo agenda del closer. */
+  descartados: number;
+  cierreAgendado: number;
+  cierreHecho: number;
+  pagaron: number;
+}
+export const EMBUDO_LLAMADAS_VACIO: EmbudoLlamadas = {
+  settingAgendado: 0, settingHecho: 0, pasoCloser: 0, cualificados: 0, descartados: 0, cierreAgendado: 0, cierreHecho: 0, pagaron: 0,
+};
+
+/** Cita de call setting que ya paso y nadie marco como acabo. */
+export interface SettingSinResultado {
+  citaId: string;
+  contactId: string;
+  nombre: string;
+  inicio: string;
 }
 
 /** Llamadas con fecha dentro del periodo que ya han pasado, por como acabaron. */
@@ -77,6 +125,21 @@ function aLlamadas(f: Fila | undefined): Llamadas {
   return { realizadas: n(f?.realizadas), noAsistio: n(f?.no_asistio), canceladas: n(f?.canceladas), sinMarcar: n(f?.sin_marcar) };
 }
 
+/** Pasa la fila de SQL al embudo de la vista elegida. */
+function aEmbudoLlamadas(f: Fila | undefined, vista: VistaLlamada): EmbudoLlamadas {
+  if (!f) return { ...EMBUDO_LLAMADAS_VACIO };
+  const base = {
+    settingAgendado: n(f.s_ag),
+    settingHecho: n(f.s_hecho),
+    pasoCloser: n(f.s_closer),
+    cualificados: n(f.c_cual),
+    descartados: n(f.c_desc),
+  };
+  if (vista === "setting") return { ...base, cierreAgendado: n(f.s_closer), cierreHecho: n(f.s_cierre_hecho), pagaron: n(f.s_pago) };
+  if (vista === "closing") return { ...base, cierreAgendado: n(f.c_ag), cierreHecho: n(f.c_hecho), pagaron: n(f.c_pago) };
+  return { ...base, cierreAgendado: n(f.s_closer) + n(f.c_ag), cierreHecho: n(f.s_cierre_hecho) + n(f.c_hecho), pagaron: n(f.pagaron) };
+}
+
 /** Lo que paga al mes por su plan, segun el periodo. null si no paga (sin plan, cortesia, cancelada). */
 function precioPlanMes(c: { plan: string; periodo: string; cortesia: boolean; estado: string } | undefined): number | null {
   if (!c || c.cortesia || !["activa", "impago", "pausada"].includes(c.estado)) return null;
@@ -87,7 +150,20 @@ function precioPlanMes(c: { plan: string; periodo: string; cortesia: boolean; es
   return p.precio;
 }
 
-export async function calcularResultados(member: TeamMember, dias: DiasResultados, tipo: TipoEmbudo): Promise<Resultados> {
+export async function calcularResultados(member: TeamMember, dias: DiasResultados, tipo: TipoEmbudo, vistaPedida: VistaLlamada = "todo"): Promise<Resultados> {
+  const [mapa, objetivo] = await Promise.all([mapaCalendarios(member.tenantId), objetivoDeCuenta(member.tenantId)]);
+  // Con un solo objetivo no hay pestañas: la vista es la de su objetivo.
+  const vista: VistaLlamada = objetivo === "ambos" ? vistaPedida : objetivo === "closing" ? "closing" : "setting";
+  const clavesSetting = clavesDe(mapa, "setting");
+  const clavesClosing = clavesDe(mapa, "closing");
+  const clavesIgnorar = clavesDe(mapa, "ignorar");
+  const porDefecto = objetivo === "call_setting" ? "setting" : objetivo === "closing" ? "closing" : null;
+  // Tipo de cada cita: lo marcado para su calendario (id o nombre) o el objetivo unico.
+  const enLista = (claves: string[]) =>
+    claves.length
+      ? sql`(coalesce(ci.calendario_id, '') in (${sql.join(claves.map((k) => sql`${k}`), sql`, `)}) or coalesce(ci.calendario, '') in (${sql.join(claves.map((k) => sql`${k}`), sql`, `)}))`
+      : sql`false`;
+  const tipoCita = sql`(case when ${enLista(clavesIgnorar)} then null when ${enLista(clavesSetting)} then 'setting' when ${enLista(clavesClosing)} then 'closing' else ${porDefecto}::text end)`;
   const ahora = new Date();
   const desde = new Date(ahora.getTime() - dias * 86_400_000);
   const desdePrev = new Date(desde.getTime() - dias * 86_400_000);
@@ -134,7 +210,18 @@ export async function calcularResultados(member: TeamMember, dias: DiasResultado
     count(*) filter (where respondio and entrantes <= 2 and enlace_enviado_at is null and not agendo) as se_quedan,
     count(*) filter (where entrantes > 2) as continuadas`;
 
-  const [periodos, bienvenidas, dia, canal, variantes, ventasR, sinAsignar, agendas, bienDia, llamadasR, respuestaR, hastaAgendaR, cuenta] = await Promise.all([
+  const tid = sql`${member.tenantId}::uuid`;
+  const citSql = sql`cit as (
+      select ci.id, ci.contact_id, ci.created_at, ci.inicio, ci.estado, ci.resultado, ${tipoCita} as tipo
+      from citas ci where ci.tenant_id = ${tid} and ci.contact_id is not null
+    )`;
+  const hayCita = (cond: ReturnType<typeof sql>) =>
+    sql`exists (select 1 from cit where cit.contact_id = sel.contact_id and cit.created_at >= sel.created_at and ${cond})`;
+  // Cierre directo: cita de closing sin ninguna de setting antes.
+  const directo = sql`cit.tipo = 'closing' and not exists (select 1 from cit s where s.contact_id = cit.contact_id and s.tipo = 'setting' and s.created_at < cit.created_at)`;
+  const trasSetting = sql`cit.tipo = 'closing' and exists (select 1 from cit s where s.contact_id = cit.contact_id and s.tipo = 'setting' and s.created_at < cit.created_at)`;
+
+  const [periodos, bienvenidas, dia, canal, variantes, ventasR, sinAsignar, agendas, bienDia, llamadasR, respuestaR, hastaAgendaR, cuenta, embLlamadasR, asistTipoR, sinResultadoR, sinMarcarR] = await Promise.all([
     db.execute(sql`${base} select actual, ${embudoSql} from sel group by actual`),
     db.execute(sql`${base} select ${embudoSql} from conv where primera = 'out' and created_at >= ${desdeIso}::timestamptz`),
     db.execute(sql`${base}
@@ -198,6 +285,41 @@ export async function calcularResultados(member: TeamMember, dias: DiasResultado
       group by actual`),
     db.select({ plan: tenants.plan, periodo: tenants.periodo, cortesia: tenants.cortesia, estado: tenants.estadoPago })
       .from(tenants).where(eq(tenants.id, member.tenantId)).limit(1),
+    db.execute(sql`${base}, ${citSql}
+      select sel.actual,
+        count(*) filter (where ${hayCita(sql`cit.tipo = 'setting' and cit.estado <> 'cancelada'`)}) as s_ag,
+        count(*) filter (where ${hayCita(sql`cit.tipo = 'setting' and (cit.estado = 'realizada' or cit.resultado in ('pasa_closer', 'no_cualifica'))`)}) as s_hecho,
+        count(*) filter (where ${hayCita(sql`cit.tipo = 'setting' and (cit.resultado = 'pasa_closer' or exists (
+          select 1 from cit c2 where c2.contact_id = cit.contact_id and c2.tipo = 'closing' and c2.estado <> 'cancelada' and c2.created_at > cit.created_at))`)}) as s_closer,
+        count(*) filter (where ${hayCita(sql`${trasSetting} and cit.estado = 'realizada'`)}) as s_cierre_hecho,
+        count(*) filter (where sel.pago and ${hayCita(sql`cit.tipo = 'setting' and cit.estado <> 'cancelada'`)}) as s_pago,
+        count(*) filter (where ct2.cualificado_at is not null and ct2.cualificado_at >= sel.created_at) as c_cual,
+        count(*) filter (where ct2.descartado_at is not null and ct2.descartado_at >= sel.created_at) as c_desc,
+        count(*) filter (where ${hayCita(sql`${directo} and cit.estado <> 'cancelada'`)}) as c_ag,
+        count(*) filter (where ${hayCita(sql`${directo} and cit.estado = 'realizada'`)}) as c_hecho,
+        count(*) filter (where sel.pago and ${hayCita(sql`${directo} and cit.estado <> 'cancelada'`)}) as c_pago,
+        count(*) filter (where sel.pago and sel.agendo) as pagaron
+      from sel join contacts ct2 on ct2.id = sel.contact_id
+      group by sel.actual`),
+    db.execute(sql`with ${citSql}
+      select cit.tipo,
+        count(*) filter (where cit.estado = 'realizada') as realizadas,
+        count(*) filter (where cit.estado = 'no_asistio') as no_asistio,
+        count(*) filter (where cit.estado = 'cancelada') as canceladas,
+        count(*) filter (where cit.estado = 'confirmada' and cit.resultado is null) as sin_marcar
+      from cit join contacts ct on ct.id = cit.contact_id
+      where cit.inicio >= ${desdeIso}::timestamptz and cit.inicio < ${hastaIso}::timestamptz and cit.tipo is not null ${owner}
+      group by cit.tipo`),
+    db.execute(sql`with ${citSql}
+      select cit.id, cit.contact_id, ct.name, cit.inicio
+      from cit join contacts ct on ct.id = cit.contact_id
+      where cit.tipo = 'setting' and cit.estado = 'confirmada' and cit.resultado is null
+        and cit.inicio < now() - interval '1 hour' and cit.inicio >= now() - interval '30 days' ${owner}
+        and not exists (select 1 from cit c2 where c2.contact_id = cit.contact_id and c2.tipo = 'closing' and c2.created_at > cit.created_at)
+      order by cit.inicio desc limit 20`),
+    objetivo === "ambos"
+      ? db.execute(sql`with ${citSql} select count(*) as n from cit where cit.tipo is null and cit.created_at >= ${desdeIso}::timestamptz`)
+      : Promise.resolve([{ n: 0 }]),
   ]);
 
   const p = filas(periodos);
@@ -215,6 +337,23 @@ export async function calcularResultados(member: TeamMember, dias: DiasResultado
     ventas: { cantidad: n(v.cantidad), importe: n(v.importe), anterior: n(v.anterior), cantidadAnterior: n(v.cantidad_anterior), moneda: String(v.moneda ?? "EUR"), sinAsignar: n(filas(sinAsignar)[0]?.n) },
     agendasPeriodo: { actual: n(ag.actual), anterior: n(ag.anterior) },
     bienvenidasPorDia: filas(bienDia).map((f) => ({ dia: String(f.dia), enviadas: n(f.enviadas), respondidas: n(f.respondidas) })),
+    llamadas: {
+      objetivo,
+      vista,
+      actual: aEmbudoLlamadas(porPeriodo(filas(embLlamadasR), true), vista),
+      anterior: aEmbudoLlamadas(porPeriodo(filas(embLlamadasR), false), vista),
+      asistencia: {
+        setting: aLlamadas(filas(asistTipoR).find((f) => f.tipo === "setting")),
+        closing: aLlamadas(filas(asistTipoR).find((f) => f.tipo === "closing")),
+      },
+      sinResultado: filas(sinResultadoR).map((f) => ({
+        citaId: String(f.id),
+        contactId: String(f.contact_id),
+        nombre: String(f.name ?? ""),
+        inicio: new Date(String(f.inicio)).toISOString(),
+      })),
+      calendariosSinMarcar: n(filas(sinMarcarR)[0]?.n) > 0,
+    },
     negocio: {
       llamadas: { actual: aLlamadas(porPeriodo(filas(llamadasR), true)), anterior: aLlamadas(porPeriodo(filas(llamadasR), false)) },
       primeraRespuestaMin: { actual: decimal(porPeriodo(filas(respuestaR), true)?.minutos), anterior: decimal(porPeriodo(filas(respuestaR), false)?.minutos) },
