@@ -54,3 +54,13 @@ export async function conReintento<T>(fn: () => Promise<T>, intentos = 3): Promi
   }
   throw ultimo;
 }
+
+/** Modelo que usa la IA de la cuenta (el de su canal de Instagram, o el general). */
+export async function modeloDeCuenta(tenantId: string): Promise<string> {
+  try {
+    const { getAgentConfig } = await import("./config");
+    return (await getAgentConfig(tenantId, "instagram")).model || getAgentModel();
+  } catch {
+    return getAgentModel();
+  }
+}

@@ -339,6 +339,7 @@ async function filtroPrimerMensaje(tenantId: string, conversationId: string, tag
   const hilo = ult.reverse().filter((m) => m.body).map((m) => ({ de: m.dir === "in" ? "Cliente" : "Negocio", texto: m.body as string }));
   if (!hilo.length) return null;
   const [cerebro] = await db.select({ negocio: cerebros.negocio }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
-  const r = await clasificar(cerebro?.negocio ?? "", hilo);
+  const { modeloDeCuenta } = await import("./openrouter");
+  const r = await clasificar(cerebro?.negocio ?? "", hilo, await modeloDeCuenta(tenantId));
   return r.esLead ? null : `No parece un posible cliente: ${r.motivo || "conversación personal"}. Contesta tú.`;
 }

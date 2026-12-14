@@ -526,7 +526,7 @@ export async function buscarParaRetomar(tenantId: string, ahora = new Date()) {
         const chat = hilo.reverse().filter((m) => m.body).map((m) => ({ de: m.dir === "in" ? "Cliente" : "Mariona", texto: m.body as string }));
         if (!chat.length) return;
         const nombre = nombreUsable(h.nombre) ?? nombreUsable(h.contacto);
-        const r = await redactarRetomar({ instrucciones: cerebro?.instrucciones ?? "", negocio: cerebro?.negocio ?? "", nombre, chat });
+        const r = await redactarRetomar({ tenantId, instrucciones: cerebro?.instrucciones ?? "", negocio: cerebro?.negocio ?? "", nombre, chat });
         if (!r.esLead) {
           noLeads++;
           return;

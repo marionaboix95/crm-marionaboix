@@ -1,5 +1,5 @@
 import "server-only";
-import { conReintento, getAgentModel, getOpenRouterClient } from "./openrouter";
+import { conReintento, getOpenRouterClient, modeloDeCuenta } from "./openrouter";
 
 /**
  * Mensaje para retomar una conversacion que se quedo sin contestar (fuera de las 24 h):
@@ -7,6 +7,7 @@ import { conReintento, getAgentModel, getOpenRouterClient } from "./openrouter";
  * del cerebro. Tambien dice si es un posible cliente (si no, no se propone nada).
  */
 export async function redactarRetomar(input: {
+  tenantId: string;
   instrucciones: string;
   negocio: string;
   nombre: string | null;
@@ -14,8 +15,9 @@ export async function redactarRetomar(input: {
 }): Promise<{ esLead: boolean; motivo: string; mensaje: string }> {
   const chat = input.chat.map((m) => `${m.de}: ${m.texto}`).join("\n").slice(-4000);
   try {
+    const modelo = await modeloDeCuenta(input.tenantId);
     const r = await conReintento(() => getOpenRouterClient().chat.completions.create({
-      model: getAgentModel(),
+      model: modelo,
       temperature: 0.6,
       max_tokens: 400,
       messages: [

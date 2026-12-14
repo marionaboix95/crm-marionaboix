@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/db";
 import { agentJobs, cerebros, contacts, conversations, messages } from "@/db/schema";
 import { and, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
-import { getAgentModel, getOpenRouterClient } from "./openrouter";
+import { conReintento, getAgentModel, getOpenRouterClient, modeloDeCuenta } from "./openrouter";
 import { enqueueAgentJob } from "./queue";
 
 /**
@@ -32,11 +32,11 @@ function haceCuanto(d: Date): string {
   return `hace ${Math.round(min / 60)} h`;
 }
 
-export async function clasificar(negocio: string, hilo: { de: string; texto: string }[]): Promise<{ esLead: boolean; motivo: string }> {
+export async function clasificar(negocio: string, hilo: { de: string; texto: string }[], modelo: string = getAgentModel()): Promise<{ esLead: boolean; motivo: string }> {
   const chat = hilo.map((m) => `${m.de}: ${m.texto}`).join("\n").slice(-3500);
   try {
-    const r = await getOpenRouterClient().chat.completions.create({
-      model: getAgentModel(),
+    const r = await conReintento(() => getOpenRouterClient().chat.completions.create({
+      model: modelo,
       temperature: 0,
       max_tokens: 120,
       messages: [
@@ -50,7 +50,7 @@ export async function clasificar(negocio: string, hilo: { de: string; texto: str
         },
         { role: "user", content: `NEGOCIO:\n${negocio.slice(0, 1200)}\n\nCONVERSACIÓN (Cliente = la otra persona, Negocio = la cuenta):\n${chat}` },
       ],
-    });
+    }));
     const texto = r.choices[0]?.message?.content ?? "";
     const j = JSON.parse(texto.slice(texto.indexOf("{"), texto.lastIndexOf("}") + 1)) as { lead?: boolean; motivo?: string };
     return { esLead: j.lead === true, motivo: (j.motivo ?? "").slice(0, 140) };
@@ -102,6 +102,7 @@ export async function buscarPendientes(tenantId: string): Promise<Pendiente[]> {
 
   const [cerebro] = await db.select({ negocio: cerebros.negocio }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
   const negocio = cerebro?.negocio ?? "";
+  const modelo = await modeloDeCuenta(tenantId);
 
   const resultado: Pendiente[] = [];
   for (const c of candidatos.filter((x) => !conJob.has(x.id))) {
@@ -112,7 +113,7 @@ export async function buscarPendientes(tenantId: string): Promise<Pendiente[]> {
       .orderBy(desc(messages.createdAt))
       .limit(12);
     const hilo = ult.reverse().filter((m) => m.body).map((m) => ({ de: m.dir === "in" ? "Cliente" : "Negocio", texto: m.body as string }));
-    const { esLead, motivo } = await clasificar(negocio, hilo);
+    const { esLead, motivo } = await clasificar(negocio, hilo, modelo);
     resultado.push({
       conversationId: c.id,
       nombre: c.nombre || (c.usuario ? `@${c.usuario}` : "Sin nombre"),
