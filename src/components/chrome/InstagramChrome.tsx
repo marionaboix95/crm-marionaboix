@@ -26,6 +26,7 @@ interface Envio {
 }
 
 interface Datos {
+  noSetear: string[];
   ajustes: { aprobar: boolean; pausadoHasta: string | null; motivoPausa: string | null; ultimaEjecucion: string | null };
   limiteAperturas: number;
   horaEspana: number;
@@ -135,7 +136,7 @@ export function InstagramChrome() {
         tabs={[
           { value: "hoy", label: "Para enviar hoy", count: seguimientos.length },
           { value: "seguidores", label: "Nuevos seguidores", count: aperturas.length },
-          { value: "registro", label: "Registro" },
+          { value: "registro", label: "Registro y amigos" },
         ]}
         activeTab={pestana}
         onTabChange={setPestana}
@@ -195,6 +196,7 @@ export function InstagramChrome() {
             nota={`Se envían como mucho ${d.limiteAperturas} aperturas al día y 8 por tanda.`}
           />
         )}
+        {pestana === "registro" && <NoSetear inicial={d.noSetear} onGuardar={(l) => void ajustes({ noSetear: l })} />}
         {pestana === "registro" && (
           <div className="divide-y rounded-lg border bg-card">
             {d.registro.length === 0 && <p className="p-4 text-sm text-muted-foreground">Todavía no se ha enviado nada.</p>}
@@ -215,6 +217,22 @@ export function InstagramChrome() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function NoSetear({ inicial, onGuardar }: { inicial: string[]; onGuardar: (l: string[]) => void }) {
+  const [texto, setTexto] = useState(inicial.join("\n"));
+  return (
+    <div className="space-y-2 rounded-lg border bg-card p-3 text-sm">
+      <p className="font-medium">No escribir nunca a</p>
+      <p className="text-xs text-muted-foreground">
+        Amigos, familia y equipo. Ni la IA ni Chrome les escriben. Un nombre (como sale en Instagram) o un @usuario por línea.
+      </p>
+      <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} />
+      <Button size="sm" onClick={() => { onGuardar(texto.split("\n")); toast.success("Lista guardada"); }}>
+        Guardar lista
+      </Button>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { moverEtapa } from "@/lib/agent/tools";
+import { enListaNoSetear } from "@/lib/origen-lead-reglas";
 import { conNombre, horaEspana, inicioDiaEspana, limiteAperturas, nombreUsable, textoApertura } from "@/lib/instagram-chrome-textos";
 
 export { horaEspana, limiteAperturas } from "@/lib/instagram-chrome-textos";
@@ -118,8 +119,14 @@ async function moverA(tenantId: string, contactId: string, etapa: string, motivo
 /**
  * Prepara la lista de hoy. Idempotente: cada propuesta tiene su clave y no se repite.
  */
+async function listaNoSetear(tenantId: string): Promise<string[]> {
+  const [c] = await db.select({ l: cerebros.noSetear }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
+  return c?.l ?? [];
+}
+
 export async function prepararLista(tenantId: string, ahora = new Date()): Promise<void> {
   const ajustes = await ajustesChrome(tenantId);
+  await cancelarNoSetear(tenantId);
   await prepararSeguimientos(tenantId, ajustes.aprobar, ahora);
   await prepararAperturas(tenantId, ajustes.aprobar, ahora);
   await prepararReactivaciones(tenantId, ajustes.aprobar, ahora);
@@ -271,6 +278,20 @@ async function haContestado(contactId: string, desde: Date): Promise<boolean> {
   return Boolean(c);
 }
 
+/** Nadie de la lista de «no escribir nunca» se queda en la lista de envios. */
+async function cancelarNoSetear(tenantId: string) {
+  const lista = await listaNoSetear(tenantId);
+  if (!lista.length) return;
+  const pendientes = await db
+    .select({ id: enviosChrome.id, nombre: enviosChrome.nombre, usuario: enviosChrome.usuarioIg })
+    .from(enviosChrome)
+    .where(and(eq(enviosChrome.tenantId, tenantId), inArray(enviosChrome.estado, ["propuesto", "aprobado"])));
+  const fuera = pendientes.filter((p) => enListaNoSetear(lista, p.nombre, p.usuario)).map((p) => p.id);
+  if (fuera.length) {
+    await db.update(enviosChrome).set({ estado: "cancelado", motivo: "Está en «no escribir nunca»", updatedAt: new Date() }).where(inArray(enviosChrome.id, fuera));
+  }
+}
+
 /** Si alguien contesta, se cancela todo lo que tenia pendiente. */
 async function cancelarLosQueContestaron(tenantId: string) {
   const pendientes = await db
@@ -294,10 +315,12 @@ async function cancelarLosQueContestaron(tenantId: string) {
  */
 export async function anadirSeguidores(tenantId: string, lista: { usuario: string; nombre?: string | null }[]) {
   const ajustes = await ajustesChrome(tenantId);
+  const noSetear = await listaNoSetear(tenantId);
   let nuevos = 0;
   for (const s of lista.slice(0, 100)) {
     const usuario = s.usuario.replace(/^@/, "").trim().toLowerCase();
     if (!/^[a-z0-9._]{1,30}$/.test(usuario)) continue;
+    if (enListaNoSetear(noSetear, s.nombre, usuario)) continue;
     const [ya] = await db
       .select({ id: contactIdentities.id })
       .from(contactIdentities)
@@ -529,6 +552,7 @@ async function retomarDesdeZernio(tenantId: string, ahora: Date) {
     if (!r.success) continue;
     const lista = (r.data.messages ?? r.data.data ?? []).filter((m) => !m.isDeleted);
     if (!lista.length || lista[0].direction !== "incoming") continue;
+    if (enListaNoSetear(await listaNoSetear(tenantId), conv.participantName, (conv as { participantUsername?: string }).participantUsername)) continue;
     res.revisados++;
     const chat = lista
       .slice()
@@ -604,6 +628,7 @@ async function retomarDelCrm(tenantId: string, ahora: Date) {
   const pendientes = [];
   for (const h of hilos) {
     if (!h.contactId || !h.handle || !h.lastInboundAt) continue;
+    if (enListaNoSetear(await listaNoSetear(tenantId), h.nombre ?? h.contacto, h.handle)) continue;
     const clave = `ret:${h.id}:${h.lastInboundAt.toISOString()}`;
     const [ya] = await db.select({ id: enviosChrome.id }).from(enviosChrome).where(and(eq(enviosChrome.tenantId, tenantId), eq(enviosChrome.clave, clave))).limit(1);
     if (!ya) pendientes.push(h);

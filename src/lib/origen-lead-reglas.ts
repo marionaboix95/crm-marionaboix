@@ -30,3 +30,20 @@ export function etiquetaOrigen(tags: string[], palabra: string | null): string {
   if (lm) return `Palabra clave: ${lm.slice("lead magnet:".length).trim()}`;
   return ORIGEN_DIRECTO;
 }
+
+/**
+ * ¿Esta persona esta en la lista de «no escribir nunca»? Cada entrada es un nombre
+ * («Marta Gonzalez») o un usuario («@kikoboix»): coincide si todas sus palabras estan
+ * en el nombre, o si junta aparece en el usuario.
+ */
+export function enListaNoSetear(lista: string[], nombre: string | null | undefined, usuario: string | null | undefined): boolean {
+  const palabras = new Set(quitarTildes(nombre ?? "").split(/[^a-z0-9]+/).filter(Boolean));
+  const user = quitarTildes(usuario ?? "").replace(/[^a-z0-9]/g, "");
+  return lista.some((e) => {
+    const partes = quitarTildes(e).replace(/^@/, "").split(/[^a-z0-9]+/).filter(Boolean);
+    if (!partes.length) return false;
+    if (partes.every((p) => palabras.has(p))) return true;
+    const junta = partes.join("");
+    return junta.length >= 4 && user.includes(junta);
+  });
+}

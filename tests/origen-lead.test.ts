@@ -16,3 +16,15 @@ describe("origen del lead", () => {
     expect(tieneOrigen(["simulador"])).toBe(false);
   });
 });
+
+import { enListaNoSetear } from "@/lib/origen-lead-reglas";
+describe("no escribir nunca", () => {
+  const lista = ["Marta Gonzalez", "Xavier", "@oleguermc", "Kiko Boix"];
+  it("reconoce por nombre y por usuario", () => {
+    expect(enListaNoSetear(lista, "Marta González", null)).toBe(true);
+    expect(enListaNoSetear(lista, "Marta Ruiz", null)).toBe(false);
+    expect(enListaNoSetear(lista, null, "@oleguermc")).toBe(true);
+    expect(enListaNoSetear(lista, "xavier", "xaviervila5")).toBe(true);
+    expect(enListaNoSetear(lista, "Laura", "kikoboix_oficial")).toBe(true);
+  });
+});

@@ -739,6 +739,8 @@ export const cerebros = pgTable("cerebros", {
   idioma: text("idioma"),
   /** Si la persona escribe en otro idioma, la IA sigue en el suyo. */
   adaptarIdioma: boolean("adaptar_idioma").notNull().default(true),
+  /** Personas a las que la IA y Chrome no escriben nunca (amigos, familia, equipo). */
+  noSetear: text("no_setear").array().notNull().default(sql`'{}'::text[]`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });

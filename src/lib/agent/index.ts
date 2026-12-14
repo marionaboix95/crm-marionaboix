@@ -91,6 +91,16 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   // Filtro de leads: antes de contestar por primera vez en un hilo, la IA mira si es un
   // posible cliente. Amigos, alumnos, equipo o marcas se quedan para la persona.
   if (conversation.provider !== "simulador") {
+    // Lista de «no escribir nunca» (amigos, familia, equipo): la IA nunca les contesta.
+    const [lista] = await db.select({ noSetear: cerebros.noSetear }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
+    const { enListaNoSetear } = await import("@/lib/origen-lead-reglas");
+    if (lista?.noSetear?.length && enListaNoSetear(lista.noSetear, conversation.participantName ?? contact.name, conversation.participantHandle)) {
+      await db
+        .update(conversations)
+        .set({ aiEnabled: false, updatedAt: new Date() })
+        .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)));
+      return { ok: false, reason: "no_setear" };
+    }
     const filtro = await filtroPrimerMensaje(tenantId, conversation.id, contact.tags ?? []);
     if (filtro) {
       await db

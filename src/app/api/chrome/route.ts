@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { enviosChrome } from "@/db/schema";
+import { cerebros, enviosChrome } from "@/db/schema";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { requireCuentaOriginal } from "@/lib/api-auth";
 import { ajustesChrome, horaEspana, limiteAperturas, prepararLista } from "@/lib/instagram-chrome";
@@ -27,7 +27,9 @@ export async function GET() {
     .where(and(eq(enviosChrome.tenantId, tenantId), inArray(enviosChrome.estado, ["enviado", "saltado", "cancelado"])))
     .orderBy(desc(enviosChrome.updatedAt))
     .limit(150);
+  const [cer] = await db.select({ noSetear: cerebros.noSetear }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
   return NextResponse.json({
+    noSetear: cer?.noSetear ?? [],
     ajustes: { aprobar: ajustes.aprobar, pausadoHasta: ajustes.pausadoHasta, motivoPausa: ajustes.motivoPausa, ultimaEjecucion: ajustes.ultimaEjecucion },
     limiteAperturas: limiteAperturas(ajustes.inicio),
     horaEspana: horaEspana(),
