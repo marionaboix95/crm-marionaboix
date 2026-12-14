@@ -130,7 +130,9 @@ async function enviarSeguimiento(hilo: typeof conversations.$inferSelect, n: num
       ...historial,
     ],
   });
-  const texto = r.choices[0]?.message?.content?.trim() ?? "";
+  const { limpiarSignos } = await import("@/lib/agent/forma");
+  // Un seguimiento es un solo mensaje corto: sin ¿ ¡ y sin lineas en blanco.
+  const texto = limpiarSignos(r.choices[0]?.message?.content?.trim() ?? "").replace(/\n\s*\n/g, "\n");
   if (!texto) return "respuesta_vacia";
   const { enviarOGuardar } = await import("@/lib/borradores");
   const entrega = await enviarOGuardar(tenantId, hilo.id, hilo.provider, texto);

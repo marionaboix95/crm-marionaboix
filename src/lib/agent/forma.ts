@@ -1,0 +1,49 @@
+/**
+ * Forma de los mensajes de la IA (sin base ni red; se prueba en tests/forma.test.ts).
+ *
+ * Reglas que el modelo a veces se salta aunque esten en el prompt, y que aqui se
+ * aseguran en codigo:
+ *  - sin signos de apertura (¿ ¡), como en Instagram;
+ *  - mensajes cortos: cada bloque separado por una linea en blanco (o «|||») sale como un
+ *    mensaje distinto, hasta 3;
+ *  - si la respuesta es larga o lleva mas de una pregunta, se pide una version corta.
+ */
+
+export const MAX_MENSAJES = 3;
+/** Caracteres a partir de los cuales un mensaje ya no es «corto» para Instagram. */
+export const LARGO_MAXIMO = 280;
+
+export function limpiarSignos(texto: string): string {
+  return texto.replace(/[¿¡]/g, "");
+}
+
+/** Parte la respuesta en mensajes separados (linea en blanco o «|||»), maximo 3. */
+export function partirMensajes(texto: string): string[] {
+  const partes = texto
+    .split(/\n\s*\|\|\|\s*\n|\s*\|\|\|\s*|\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (partes.length <= MAX_MENSAJES) return partes;
+  return [...partes.slice(0, MAX_MENSAJES - 1), partes.slice(MAX_MENSAJES - 1).join("\n")];
+}
+
+const preguntas = (t: string) => (t.match(/\?/g) ?? []).length;
+
+/** True si conviene pedir una version mas corta (mensaje largo, varias preguntas o demasiados bloques). */
+export function necesitaAcortar(texto: string): boolean {
+  const bloques = texto
+    .split(/\n\s*\|\|\|\s*\n|\s*\|\|\|\s*|\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (bloques.length > MAX_MENSAJES) return true;
+  if (bloques.some((b) => b.length > LARGO_MAXIMO)) return true;
+  return preguntas(texto) > 1;
+}
+
+/** Instruccion para reescribir una respuesta demasiado larga sin cambiar lo que dice. */
+export const INSTRUCCION_ACORTAR = `Reescribe este mensaje de Instagram para que sea corto y natural, SIN cambiar lo que dice ni el idioma ni el tono:
+- Maximo ${MAX_MENSAJES} mensajes, cada uno de 1 a 3 lineas. Separa cada mensaje con una linea en blanco.
+- Una sola pregunta en total, al final del ultimo mensaje. Quita las demas preguntas (o conviertelas en frase).
+- Sin signos de apertura (nada de ¿ ni ¡).
+- Conserva los enlaces tal cual.
+Devuelve solo el mensaje reescrito, sin comillas ni explicaciones.`;

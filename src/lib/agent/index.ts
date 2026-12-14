@@ -12,6 +12,7 @@ import { bloqueConocimiento } from "@/lib/cerebro";
 import { bloqueIdiomaDeCuenta, renderContexto, renderSystemPrompt } from "./prompt";
 import { executeTool, getEnabledToolDefinitions, type ToolContext, type ToolResult } from "./tools";
 import { getOpenRouterClient, getAgentModel, hasOpenRouterKey } from "./openrouter";
+import { INSTRUCCION_ACORTAR, limpiarSignos, necesitaAcortar, partirMensajes } from "./forma";
 
 const MAX_TOOL_ROUNDS = 6;
 const HISTORY_LIMIT = 30;
@@ -187,14 +188,40 @@ export async function runAgentForConversation(conversationId: string): Promise<R
       continue;
     }
 
-    const reply = assistantMsg.content?.trim() ?? "";
+    let reply = assistantMsg.content?.trim() ?? "";
     if (!reply) return { ok: false, reason: "empty_reply", toolCalls };
 
-    const { enviarOGuardar } = await import("@/lib/borradores");
-    const entrega = await enviarOGuardar(tenantId, conversation.id, conversation.provider, reply);
-    if (!entrega.ok) {
-      return { ok: false, reason: `send_failed: ${entrega.error ?? "unknown"}`, toolCalls };
+    // Forma: si el modelo se ha alargado o ha hecho varias preguntas, una pasada para
+    // acortarlo; luego sin ¿ ¡ y partido en mensajes separados (hasta 3).
+    if (necesitaAcortar(reply)) {
+      try {
+        const corto = await client.chat.completions.create({
+          model: config.model,
+          messages: [
+            { role: "system", content: INSTRUCCION_ACORTAR },
+            { role: "user", content: reply },
+          ],
+          max_completion_tokens: 400,
+        });
+        const t = corto.choices[0]?.message?.content?.trim();
+        if (t) reply = t;
+      } catch {
+        // si falla, se manda la original (partida y sin signos)
+      }
     }
+    const partes = partirMensajes(limpiarSignos(reply));
+    if (!partes.length) return { ok: false, reason: "empty_reply", toolCalls };
+
+    const { enviarOGuardar } = await import("@/lib/borradores");
+    for (let i = 0; i < partes.length; i++) {
+      // Una pausa corta entre mensajes, como quien escribe dos seguidos.
+      if (i > 0) await new Promise((r) => setTimeout(r, Math.min(3500, 900 + partes[i].length * 25)));
+      const entrega = await enviarOGuardar(tenantId, conversation.id, conversation.provider, partes[i]);
+      if (!entrega.ok) {
+        return { ok: false, reason: `send_failed: ${entrega.error ?? "unknown"}`, toolCalls };
+      }
+    }
+    reply = partes.join("\n\n");
 
     await db.update(contacts).set({ updatedAt: new Date() }).where(eq(contacts.id, contact.id));
     return { ok: true, reply, toolCalls };
