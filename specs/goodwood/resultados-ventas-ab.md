@@ -98,3 +98,11 @@ cada cliente conecta y marca sus propios calendarios.
 - «¿Cómo han ido estos settings?»: settings pasados sin marcar y sin cita de closing después (30 días), con botones
   pasa al closer / no cualifica / no vino / volver a llamar (`POST /api/citas/:id/resultado`).
 - Arreglo: la regla de `cerebros.objetivo` no admitía 'ambos' (guardar «las dos» fallaba).
+
+## 15 dic 2026 · Forma de los mensajes y calendarios con condición
+
+- `src/lib/agent/forma.ts`: sin ¿ ¡ siempre; cada bloque separado por línea en blanco (o «|||») sale como mensaje
+  distinto (máx. 3, con una pausa corta entre ellos); si la respuesta es larga (>280) o tiene varias preguntas, una
+  pasada al modelo para acortarla y, como último recurso, se deja solo la última pregunta. Seguimientos: sin ¿ ¡.
+- Cerebro › Objetivo › «Otros calendarios para casos concretos» (`cerebros.enlaces_extra`, máx. 5, `/api/cerebro/enlaces`):
+  nombre, enlace y cuándo usarlo. Van al bloque ENLACES DE AGENDA del prompt.

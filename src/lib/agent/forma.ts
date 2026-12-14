@@ -47,3 +47,20 @@ export const INSTRUCCION_ACORTAR = `Reescribe este mensaje de Instagram para que
 - Sin signos de apertura (nada de ¿ ni ¡).
 - Conserva los enlaces tal cual.
 Devuelve solo el mensaje reescrito, sin comillas ni explicaciones.`;
+
+/**
+ * Deja solo la ultima pregunta: quita las frases anteriores que acaban en «?» (ultimo
+ * recurso si el modelo, incluso al reescribir, sigue haciendo varias preguntas).
+ */
+export function dejarUnaPregunta(texto: string): string {
+  const frases = [...texto.matchAll(/[^.!?\n]*\?/g)];
+  if (frases.length <= 1) return texto;
+  let salida = texto;
+  for (const f of frases.slice(0, -1)) salida = salida.replace(f[0], "");
+  return salida
+    .split("\n")
+    .map((l) => l.replace(/\s{2,}/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

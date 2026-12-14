@@ -12,6 +12,13 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+/** Calendario adicional con condicion (Cerebro > Objetivo). */
+export interface EnlaceExtra {
+  nombre: string;
+  enlace: string;
+  cuando: string;
+}
+
 /** Respuestas de cualificacion que guarda la IA (objetivo closing). */
 export interface Cualificacion {
   situacion?: string;
@@ -715,6 +722,8 @@ export const cerebros = pgTable("cerebros", {
   enlaceClosing: text("enlace_closing"),
   /** Con objetivo "ambos": cuando lleva a cada llamada (lo escribe el negocio). */
   reglasObjetivo: text("reglas_objetivo"),
+  /** Otros calendarios con condicion: [{ nombre, enlace, cuando }]. */
+  enlacesExtra: jsonb("enlaces_extra").$type<EnlaceExtra[]>().notNull().default([]),
   /** Seguimientos automaticos cuando el lead deja de contestar (apagados por defecto). */
   seguimientosActivos: boolean("seguimientos_activos").notNull().default(false),
   /** Horas desde el ultimo mensaje del lead para cada seguimiento (dentro de las 24 h de Meta). */

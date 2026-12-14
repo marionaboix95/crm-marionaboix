@@ -119,6 +119,8 @@ export interface OpcionesObjetivo {
   enlaceSetting?: string | null;
   enlaceClosing?: string | null;
   reglas?: string | null;
+  /** Otros calendarios con condicion. */
+  enlacesExtra?: Array<{ nombre: string; enlace: string; cuando: string }> | null;
 }
 
 const AMBOS = (reglas: string) => `# OBJETIVO: DOS LLAMADAS POSIBLES
@@ -137,6 +139,9 @@ function bloqueEnlaces(objetivo: Objetivo, o: OpcionesObjetivo): string {
   const lineas: string[] = [];
   if ((objetivo === "call_setting" || objetivo === "ambos") && o.enlaceSetting) lineas.push(`- Llamada de conocimiento (call setting): ${o.enlaceSetting}`);
   if ((objetivo === "closing" || objetivo === "ambos") && o.enlaceClosing) lineas.push(`- Llamada de venta (closing): ${o.enlaceClosing}`);
+  const extra = (o.enlacesExtra ?? []).filter((e) => e.enlace && e.cuando);
+  for (const e of extra) lineas.push(`- ${e.nombre || "Otra llamada"}: ${e.enlace} -> usalo SOLO cuando: ${e.cuando}`);
+  if (extra.length) lineas.push("Con todas las demas personas usa el enlace principal de arriba. Nunca mandes dos enlaces a la vez.");
   return lineas.length ? `\n\n# ENLACES DE AGENDA (usa estos y no otros)\n${lineas.join("\n")}` : "";
 }
 

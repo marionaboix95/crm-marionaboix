@@ -77,6 +77,7 @@ export async function getSystemPromptTemplate(tenantId: string): Promise<string>
         enlaceSetting: cerebros.enlaceSetting,
         enlaceClosing: cerebros.enlaceClosing,
         reglas: cerebros.reglasObjetivo,
+        enlacesExtra: cerebros.enlacesExtra,
         plan: tenants.plan,
       })
       .from(cerebros)
@@ -87,7 +88,7 @@ export async function getSystemPromptTemplate(tenantId: string): Promise<string>
     if (esObjetivo(cerebro?.objetivo)) objetivo = cerebro.objetivo;
     // Si bajo de plan, "los dos" vuelve a una sola llamada (la de conocimiento).
     if (objetivo === "ambos" && limitesDePlan(cerebro?.plan).objetivos < 2) objetivo = "call_setting";
-    opciones = { enlaceSetting: cerebro?.enlaceSetting, enlaceClosing: cerebro?.enlaceClosing, reglas: cerebro?.reglas };
+    opciones = { enlaceSetting: cerebro?.enlaceSetting, enlaceClosing: cerebro?.enlaceClosing, reglas: cerebro?.reglas, enlacesExtra: cerebro?.enlacesExtra };
   } catch (err) {
     console.error("[prompt] error leyendo el cerebro, sigo con el resto", err);
   }

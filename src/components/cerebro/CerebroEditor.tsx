@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { AnalisisEstilo } from "./AnalisisEstilo";
 import { Seguimientos } from "./Seguimientos";
 import { IdiomaIA } from "./IdiomaIA";
+import { EnlacesExtra } from "./EnlacesExtra";
 import { Automatico } from "./Automatico";
 import { Input } from "@/components/ui/input";
 
@@ -298,6 +299,7 @@ export function CerebroEditor() {
             />
           </label>
         )}
+        <EnlacesExtra editable={editable} />
       </section>
 
       <Seguimientos editable={editable} />

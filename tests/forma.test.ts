@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { limpiarSignos, necesitaAcortar, partirMensajes } from "../src/lib/agent/forma";
+import { dejarUnaPregunta, limpiarSignos, necesitaAcortar, partirMensajes } from "../src/lib/agent/forma";
 
 describe("forma de los mensajes de la IA", () => {
   it("quita los signos de apertura", () => {
@@ -16,5 +16,9 @@ describe("forma de los mensajes de la IA", () => {
     expect(necesitaAcortar("Qué tal? De dónde eres?")).toBe(true);
     expect(necesitaAcortar("x".repeat(300))).toBe(true);
     expect(necesitaAcortar("Holaa 😊\n\nDe dónde eres?")).toBe(false);
+  });
+  it("deja solo la ultima pregunta", () => {
+    expect(dejarUnaPregunta("Te entiendo un montón.\n\nLlevas mucho tiempo? Y ya has mirado alguna opción?")).toBe("Te entiendo un montón.\n\nY ya has mirado alguna opción?");
+    expect(dejarUnaPregunta("Holaa! De dónde eres?")).toBe("Holaa! De dónde eres?");
   });
 });

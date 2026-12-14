@@ -12,7 +12,7 @@ import { bloqueConocimiento } from "@/lib/cerebro";
 import { bloqueIdiomaDeCuenta, renderContexto, renderSystemPrompt } from "./prompt";
 import { executeTool, getEnabledToolDefinitions, type ToolContext, type ToolResult } from "./tools";
 import { getOpenRouterClient, getAgentModel, hasOpenRouterKey } from "./openrouter";
-import { INSTRUCCION_ACORTAR, limpiarSignos, necesitaAcortar, partirMensajes } from "./forma";
+import { INSTRUCCION_ACORTAR, dejarUnaPregunta, limpiarSignos, necesitaAcortar, partirMensajes } from "./forma";
 
 const MAX_TOOL_ROUNDS = 6;
 const HISTORY_LIMIT = 30;
@@ -209,7 +209,7 @@ export async function runAgentForConversation(conversationId: string): Promise<R
         // si falla, se manda la original (partida y sin signos)
       }
     }
-    const partes = partirMensajes(limpiarSignos(reply));
+    const partes = partirMensajes(dejarUnaPregunta(limpiarSignos(reply)));
     if (!partes.length) return { ok: false, reason: "empty_reply", toolCalls };
 
     const { enviarOGuardar } = await import("@/lib/borradores");
