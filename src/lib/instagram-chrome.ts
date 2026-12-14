@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/db";
 import {
   activities,
+  cerebros,
   chromeAjustes,
   contactIdentities,
   contacts,
@@ -157,15 +158,15 @@ async function prepararSeguimientos(tenantId: string, aprobar: boolean, ahora: D
     if (etapa && (etapa.isWon || etapa.isLost || NO_ESCRIBIR.test(etapa.nombre) || /seguimiento 60|no contesta/i.test(etapa.nombre))) continue;
 
     const ia = h.iaRef && h.iaRef.getTime() === h.lastInboundAt.getTime() ? h.iaEnviados : 0;
-    const [{ n }] = await db
-      .select({ n: sql<number>`count(*)::int` })
+    const [{ n, ultimo }] = await db
+      .select({ n: sql<number>`count(*)::int`, ultimo: sql<string | null>`max(${enviosChrome.enviadoAt})` })
       .from(enviosChrome)
-      .where(and(eq(enviosChrome.conversationId, h.id), eq(enviosChrome.tipo, "seguimiento"), eq(enviosChrome.estado, "enviado"), gt(enviosChrome.enviadoAt, h.lastInboundAt)));
+      .where(and(eq(enviosChrome.conversationId, h.id), inArray(enviosChrome.tipo, ["seguimiento", "retomar"]), eq(enviosChrome.estado, "enviado"), gt(enviosChrome.enviadoAt, h.lastInboundAt)));
     const hechos = ia + n;
     if (hechos >= 3) continue;
-    const k = n + 1; // k-esimo desde Chrome: dia 3, dia 6
     const dias = (ahora.getTime() - h.lastInboundAt.getTime()) / DIA;
-    if (dias < 3 * k) continue;
+    // Dia 3 y dia 6 desde su ultimo mensaje; si ya se le escribio desde Chrome, 3 dias desde ese envio.
+    if (ultimo ? (ahora.getTime() - new Date(ultimo).getTime()) / DIA < 3 : dias < 3) continue;
 
     const flujo = h.enlaceEnviadoAt ? "enlace" : "se_calla";
     const nombre = nombreUsable(h.nombre) ?? nombreUsable(h.contacto);
@@ -414,7 +415,11 @@ export async function marcarEnviado(tenantId: string, id: string, ok: boolean, d
         sentAt: ahora,
         createdAt: ahora,
       });
-      await db.update(conversations).set({ lastMessageAt: ahora, lastMessageBody: texto, updatedAt: ahora }).where(eq(conversations.id, e.conversationId));
+      await db.update(conversations).set({ lastMessageAt: ahora, lastMessageBody: texto, lastDirection: "out", updatedAt: ahora }).where(eq(conversations.id, e.conversationId));
+    }
+    if (e.tipo === "retomar") {
+      const { asegurarEnPipeline } = await import("@/lib/origen-lead");
+      await asegurarEnPipeline(tenantId, contactId, e.conversationId).catch(() => {});
     }
     if ((e.tipo === "seguimiento" && e.paso >= 3) || (e.tipo === "apertura" && e.paso >= 3)) {
       await asegurarEtapa60(tenantId);
@@ -464,4 +469,88 @@ export async function vincularAperturas(tenantId: string, contactId: string, con
     .set({ tags: sql`array(select distinct unnest(${contacts.tags} || array['Nuevo seguidor']::text[]))` })
     .where(eq(contacts.id, contactId));
   await moverA(tenantId, contactId, "Ha contestado", "contestó a la apertura de nuevo seguidor");
+}
+
+/**
+ * Conversaciones que se quedaron sin contestar hace mas de 24 h (la IA ya no puede).
+ * La IA mira si es un posible cliente y, si lo es, escribe el mensaje para retomarla
+ * («ostras perdona, se me quedo tu mensaje abajo...») siguiendo el punto en que se quedo.
+ * Siempre se proponen: Mariona los revisa antes.
+ */
+export async function buscarParaRetomar(tenantId: string, ahora = new Date()) {
+  const hilos = await db
+    .select({
+      id: conversations.id,
+      contactId: conversations.contactId,
+      handle: conversations.participantHandle,
+      nombre: conversations.participantName,
+      lastInboundAt: conversations.lastInboundAt,
+      contacto: contacts.name,
+    })
+    .from(conversations)
+    .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+    .where(
+      and(
+        eq(conversations.tenantId, tenantId),
+        eq(conversations.channel, "instagram"),
+        eq(conversations.lastDirection, "in"),
+        lt(conversations.lastInboundAt, new Date(ahora.getTime() - 23 * 3600 * 1000)),
+        gt(conversations.lastInboundAt, new Date(ahora.getTime() - 30 * DIA)),
+        eq(contacts.aiEnabled, true)
+      )
+    )
+    .orderBy(desc(conversations.lastInboundAt))
+    .limit(20);
+
+  const [cerebro] = await db.select({ instrucciones: cerebros.instrucciones, negocio: cerebros.negocio }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
+  const { redactarRetomar } = await import("@/lib/agent/retomar");
+  let propuestos = 0;
+  let noLeads = 0;
+  const pendientes = [];
+  for (const h of hilos) {
+    if (!h.contactId || !h.handle || !h.lastInboundAt) continue;
+    const clave = `ret:${h.id}:${h.lastInboundAt.toISOString()}`;
+    const [ya] = await db.select({ id: enviosChrome.id }).from(enviosChrome).where(and(eq(enviosChrome.tenantId, tenantId), eq(enviosChrome.clave, clave))).limit(1);
+    if (!ya) pendientes.push(h);
+  }
+  for (let i = 0; i < pendientes.length; i += 5) {
+    const tanda = pendientes.slice(i, i + 5);
+    await Promise.all(
+      tanda.map(async (h) => {
+        const hilo = await db
+          .select({ dir: messages.direction, body: messages.body })
+          .from(messages)
+          .where(eq(messages.conversationId, h.id))
+          .orderBy(desc(messages.createdAt))
+          .limit(16);
+        const chat = hilo.reverse().filter((m) => m.body).map((m) => ({ de: m.dir === "in" ? "Cliente" : "Mariona", texto: m.body as string }));
+        if (!chat.length) return;
+        const nombre = nombreUsable(h.nombre) ?? nombreUsable(h.contacto);
+        const r = await redactarRetomar({ instrucciones: cerebro?.instrucciones ?? "", negocio: cerebro?.negocio ?? "", nombre, chat });
+        if (!r.esLead) {
+          noLeads++;
+          return;
+        }
+        await db
+          .insert(enviosChrome)
+          .values({
+            tenantId,
+            clave: `ret:${h.id}:${h.lastInboundAt!.toISOString()}`,
+            tipo: "retomar",
+            flujo: "retomar",
+            paso: 1,
+            contactId: h.contactId,
+            conversationId: h.id,
+            usuarioIg: h.handle!.replace(/^@/, ""),
+            nombre,
+            texto: r.mensaje,
+            motivo: `Sin contestar desde hace ${Math.floor((ahora.getTime() - h.lastInboundAt!.getTime()) / DIA)} días · ${r.motivo}`,
+            estado: "propuesto",
+          })
+          .onConflictDoNothing();
+        propuestos++;
+      })
+    );
+  }
+  return { revisados: pendientes.length, propuestos, noLeads };
 }

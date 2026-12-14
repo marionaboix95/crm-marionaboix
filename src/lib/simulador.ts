@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/db";
-import { contacts, conversations, deals, pipelineStages } from "@/db/schema";
+import { contacts, conversations, deals, messages, pipelineStages } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/api-auth";
 import { listMembers } from "@/lib/team";
@@ -45,24 +45,34 @@ export async function autorizarSimulador(
   return requireAdmin();
 }
 
+const NOMBRES_PRUEBA = ["Laura", "Marta", "Carla", "Sergio", "Lucía", "Javi", "Nuria", "Pablo", "Andrea", "Raquel"];
+
 export async function crearConversacionSimulada(input: {
   canal: Channel;
   nombre?: string | null;
   member: TeamMember;
+  /** palabra: escribe el seguidor con una palabra clave. seguidor: le escribimos nosotros (apertura). */
+  modo?: "palabra" | "seguidor" | null;
+  palabra?: string | null;
 }): Promise<{ conversationId: string; contactId: string }> {
   const tenantId = input.member.tenantId;
 
   const uuid = crypto.randomUUID();
   const externalId = `sim:${uuid}`;
-  const nombre = input.nombre?.trim() || `Cliente simulado ${uuid.slice(0, 4)}`;
+  const nombre =
+    input.nombre?.trim() ||
+    (input.modo ? `${NOMBRES_PRUEBA[Math.floor(Math.random() * NOMBRES_PRUEBA.length)]} (prueba)` : `Cliente simulado ${uuid.slice(0, 4)}`);
   const now = new Date();
+  const etiquetas = ["simulador"];
+  if (input.modo === "seguidor") etiquetas.push("Nuevo seguidor");
+  if (input.modo === "palabra" && input.palabra?.trim()) etiquetas.push(`Palabra clave: ${input.palabra.trim().toUpperCase().slice(0, 40)}`);
 
   const [contact] = await db
     .insert(contacts)
     .values({
       name: nombre,
       source: "simulador",
-      tags: ["simulador"],
+      tags: etiquetas,
       tenantId,
       createdAt: now,
       updatedAt: now,
@@ -87,7 +97,36 @@ export async function crearConversacionSimulada(input: {
     participantPicture: null,
   });
 
+  // Nuevo seguidor: la conversacion empieza con nuestra apertura, como la envia Chrome.
+  if (input.modo === "seguidor") {
+    const { nombreUsable, textoApertura } = await import("@/lib/instagram-chrome-textos");
+    const texto = textoApertura(nombreUsable(nombre));
+    await db.insert(messages).values({
+      conversationId: conversation.id,
+      contactId: contact.id,
+      tenantId,
+      channel: input.canal,
+      provider: PROVEEDOR_SIMULADOR,
+      direction: "out",
+      origin: "human",
+      body: texto,
+      status: "sent",
+      sentAt: now,
+      createdAt: now,
+    });
+    await db
+      .update(conversations)
+      .set({ lastMessageAt: now, lastMessageBody: texto, lastDirection: "out", updatedAt: now })
+      .where(eq(conversations.id, conversation.id));
+  }
+
   return { conversationId: conversation.id, contactId: contact.id };
+}
+
+/** Mensajes de una conversacion del simulador (para pintar la apertura al crearla). */
+export async function mensajesSimulados(tenantId: string, conversationId: string) {
+  const { messages: lista } = await getConversation(conversationId, tenantId);
+  return lista;
 }
 
 export interface EstadoContactoSimulado {

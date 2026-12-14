@@ -101,6 +101,14 @@ export async function runAgentForConversation(conversationId: string): Promise<R
     }
   }
 
+  // Es un posible cliente: entra al pipeline principal con la etiqueta de donde viene.
+  try {
+    const { asegurarEnPipeline } = await import("@/lib/origen-lead");
+    await asegurarEnPipeline(tenantId, contact.id, conversation.id);
+  } catch (err) {
+    console.error("[agente] pipeline", err instanceof Error ? err.message : err);
+  }
+
   // Notas de voz e imagenes: se convierten en texto antes de leer el historial.
   try {
     const { prepararMedios } = await import("./medios");

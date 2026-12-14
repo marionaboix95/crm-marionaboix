@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Check, Pause, Pencil, Play, SkipForward, Undo2 } from "lucide-react";
+import { Check, Copy, Loader2, Pause, Pencil, Play, Search, Send, SkipForward, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 
 interface Envio {
   id: string;
-  tipo: "seguimiento" | "apertura" | "reactivacion";
+  tipo: "seguimiento" | "apertura" | "reactivacion" | "retomar";
   flujo: string;
   paso: number;
   usuarioIg: string;
@@ -38,6 +38,7 @@ const ETIQUETA: Record<string, string> = {
   enlace: "Enlace sin agendar",
   apertura: "Nuevo seguidor",
   reactivacion: "Reactivación 60 días",
+  retomar: "Retomar conversación",
 };
 
 const fecha = (s: string | null) =>
@@ -51,6 +52,26 @@ export function InstagramChrome() {
   const [d, setD] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pestana, setPestana] = useState("hoy");
+  const [buscando, setBuscando] = useState(false);
+
+  async function buscarRetomar() {
+    setBuscando(true);
+    try {
+      const r = await fetch("/api/chrome/retomar", { method: "POST" });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) return toast.error(body.error ?? "No se pudo buscar");
+      toast.success(
+        body.propuestos
+          ? `${body.propuestos} conversaciones para retomar (revísalas abajo)`
+          : body.revisados
+            ? "Las que quedan sin contestar no parecen posibles clientes"
+            : "No hay conversaciones sin contestar"
+      );
+      void cargar();
+    } finally {
+      setBuscando(false);
+    }
+  }
 
   const cargar = useCallback(async () => {
     const r = await fetch("/api/chrome", { cache: "no-store" });
@@ -146,6 +167,17 @@ export function InstagramChrome() {
           </span>
         </div>
 
+        {pestana === "hoy" && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed bg-card p-3 text-sm">
+            <p className="flex-1 text-muted-foreground">
+              ¿Tienes mensajes sin contestar de hace días? La IA mira cuáles son posibles clientes y te escribe cómo retomarlos («ostras perdona, se me quedó tu mensaje abajo…»). Cuando contesten, sigue la IA.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => void buscarRetomar()} disabled={buscando}>
+              {buscando ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Search className="mr-1 h-3.5 w-3.5" />}
+              Buscar conversaciones sin contestar
+            </Button>
+          </div>
+        )}
         {pestana === "hoy" && (
           <Lista
             vacio="Hoy no hay nadie a quien escribir. Aparecen aquí a partir del día 3 sin contestar."
@@ -284,6 +316,24 @@ function Tarjeta({ e, onAccion }: { e: Envio; onAccion: (id: string, accion: str
           )}
           <Button size="sm" variant="outline" onClick={() => setEditando(true)}>
             <Pencil className="mr-1 h-3.5 w-3.5" /> Cambiar texto
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void navigator.clipboard.writeText(e.texto).then(() => toast.success("Copiado"));
+            }}
+          >
+            <Copy className="mr-1 h-3.5 w-3.5" /> Copiar
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              if (confirm(`¿Ya le has enviado tú este mensaje a @${e.usuarioIg}?`)) void onAccion(e.id, "enviado", { textoEnviado: e.texto });
+            }}
+          >
+            <Send className="mr-1 h-3.5 w-3.5" /> Ya lo he enviado yo
           </Button>
           <Button size="sm" variant="ghost" onClick={() => void onAccion(e.id, "saltar")}>
             <SkipForward className="mr-1 h-3.5 w-3.5" /> No enviar

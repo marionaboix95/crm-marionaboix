@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isChannel } from "@/lib/channels/types";
 import { moduloActivo } from "@/lib/config";
-import { autorizarSimulador, crearConversacionSimulada, listarConversacionesSimuladas } from "@/lib/simulador";
+import { autorizarSimulador, crearConversacionSimulada, listarConversacionesSimuladas, mensajesSimulados } from "@/lib/simulador";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +23,13 @@ export async function POST(request: NextRequest) {
   const auth = await guard(request);
   if ("response" in auth) return auth.response;
 
-  const body = (await request.json().catch(() => null)) as { canal?: unknown; nombre?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { canal?: unknown; nombre?: unknown; modo?: unknown; palabra?: unknown } | null;
   const canal = isChannel(body?.canal) ? body.canal : "whatsapp";
   const nombre = typeof body?.nombre === "string" ? body.nombre.slice(0, 80) : null;
+  const modo = body?.modo === "palabra" || body?.modo === "seguidor" ? body.modo : null;
+  const palabra = typeof body?.palabra === "string" ? body.palabra.slice(0, 40) : null;
 
-  const creada = await crearConversacionSimulada({ canal, nombre, member: auth.member });
-  return NextResponse.json(creada, { status: 201 });
+  const creada = await crearConversacionSimulada({ canal, nombre, modo, palabra, member: auth.member });
+  const messages = await mensajesSimulados(auth.member.tenantId, creada.conversationId);
+  return NextResponse.json({ ...creada, messages }, { status: 201 });
 }
