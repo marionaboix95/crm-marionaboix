@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ContactForm } from "./ContactForm";
 import { OwnerSelect } from "./OwnerSelect";
 import { DocumentsPanel } from "./DocumentsPanel";
+import { MarcarPagado } from "./MarcarPagado";
 import { CamposPersonalizadosLista } from "./CamposPersonalizados";
 import { ActivityForm } from "@/components/activities/ActivityForm";
 import {
@@ -320,6 +321,10 @@ export function ContactDetailClient({
             )}
           </CardContent>
         </Card>
+      </div>
+
+      <div className="mt-4">
+        <MarcarPagado contactId={contact.id} />
       </div>
 
       <DocumentsPanel contactId={contact.id} />

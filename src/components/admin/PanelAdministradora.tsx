@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { NuevoUsuarioDialog } from "./NuevoUsuarioDialog";
 import { ClaveTemporalDialog } from "./ClaveTemporalDialog";
 import { PlanCuentaDialog } from "./PlanCuentaDialog";
+import { ResultadosClientes } from "./ResultadosClientes";
 import { EstadoStripe } from "./EstadoStripe";
 import { PanelVentas, type VistaVentas } from "./ventas/PanelVentas";
 import { cn } from "@/lib/utils";
@@ -216,6 +217,7 @@ export function PanelAdministradora({ miId }: { miId: string }) {
         ) : (
           <VistaCuentas vista={pestana as VistaCuentasId} cuentas={cuentas} />
         ))}
+      {pestana === "resultados" && <ResultadosClientes />}
       {pestana === "stripe" && <EstadoStripe />}
       {pestana === "sistema" && <EstadoSistema />}
 

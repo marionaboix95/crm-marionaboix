@@ -37,6 +37,7 @@ export const MENU_ADMIN = [
     grupo: "uso",
     nombre: "Uso y costes",
     hijos: [
+      { id: "resultados", nombre: "Resultados de los clientes" },
       { id: "uso_ia", nombre: "Uso de la IA" },
       { id: "costes", nombre: "Costes y margen" },
       { id: "canales", nombre: "Canales y palabras clave" },

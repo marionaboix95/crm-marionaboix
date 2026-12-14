@@ -2,6 +2,7 @@
  * Reglas sin base ni red de los calendarios conectados (se prueban en tests/).
  * Ver specs/goodwood/calendarios.md.
  */
+import { buscarRef } from "@/lib/seguimiento-reglas";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { CitaGhl } from "@/lib/citas-ghl";
 
@@ -163,6 +164,7 @@ export function leerAvisoCalendly(cuerpo: unknown): CitaExterna | null {
     telefono: telefono.slice(0, 40),
     instagram: instagram.slice(0, 80),
     ghlContactId: "",
+    ref: buscarRef(p.tracking) || buscarRef(p),
   };
 }
 
@@ -209,5 +211,6 @@ export function citaDeEventoGoogle(evento: unknown): CitaExterna | null {
     telefono: "",
     instagram: "",
     ghlContactId: "",
+    ref: buscarRef(evento.description) || buscarRef(evento.location),
   };
 }

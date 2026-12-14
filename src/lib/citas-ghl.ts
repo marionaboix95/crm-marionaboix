@@ -1,4 +1,5 @@
 /** Lectura del cuerpo del webhook de citas de GoHighLevel (sin dependencias: se prueba en tests/). */
+import { buscarRef } from "@/lib/seguimiento-reglas";
 
 type Obj = Record<string, unknown>;
 const esObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -24,6 +25,8 @@ export interface CitaGhl {
   telefono: string;
   instagram: string;
   ghlContactId: string;
+  /** Codigo sv_ del enlace de agenda, si viaja en el aviso (une la cita con su chat). */
+  ref?: string;
 }
 
 /**
@@ -66,6 +69,7 @@ export function leerCitaGhl(cuerpo: unknown): CitaGhl | null {
     telefono: primero(contacto, ["phone", "phone_number"]).slice(0, 40),
     instagram: (primero(custom, ["instagram", "usuario_instagram"]) || primero(contacto, ["instagram"])).replace(/^@/, "").slice(0, 80),
     ghlContactId: primero(contacto, ["contact_id", "contactId"]),
+    ref: buscarRef(cuerpo),
   };
 }
 

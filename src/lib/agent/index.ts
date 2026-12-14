@@ -104,12 +104,17 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   const puedeAsignar = tools.some((t) => t.type === "function" && t.function.name === "asignar_asesor");
 
   const { bloqueLeadMagnet, entregarLeadMagnet } = await import("@/lib/lead-magnet");
-  const [contexto, equipo, conocimiento, idioma, leadMagnet] = await Promise.all([
+  const { bloqueVarianteDeConversacion } = await import("@/lib/variantes");
+  const [contexto, equipo, conocimiento, idioma, leadMagnet, variante] = await Promise.all([
     renderContexto(contact.id, tenantId),
     puedeAsignar ? renderTeamBlock(tenantId, contact.ownerId) : Promise.resolve(""),
     bloqueConocimiento(tenantId),
     bloqueIdiomaDeCuenta(tenantId),
     bloqueLeadMagnet(tenantId, contact.id),
+    bloqueVarianteDeConversacion(tenantId, conversation.id, conversation.varianteId).catch((err) => {
+      console.error("[agente] variante", err instanceof Error ? err.message : err);
+      return "";
+    }),
   ]);
   // Si viene de una campana de lead magnet, la IA tiene siempre la herramienta de entrega
   // (aunque la cuenta haya apagado herramientas en Ajustes).
@@ -118,7 +123,7 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   const llmMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: "system",
-      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + idioma + conocimiento + contexto + leadMagnet.bloque + equipo,
+      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + idioma + conocimiento + variante + contexto + leadMagnet.bloque + equipo,
     },
     ...collapsed,
   ];

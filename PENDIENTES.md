@@ -3,6 +3,15 @@
 Lista viva. Claude la sigue y guia a Mariona paso a paso (movil u ordenador).
 Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 
+## Hecho el 15 dic 2026 (specs/goodwood/resultados-ventas-ab.md)
+- Panel de resultados en el Dashboard (embudo todos/outbound/inbound, tasa de la IA, bienvenidas, «Explicar»).
+- Ventas: enlace de agenda con código, cruce con Hotmart/Stripe/GHL, «sin asignar» y «Marcar como pagado».
+- Test A/B en Cerebro. Resultados de los clientes en el panel de administradora. Idiomas: + portugués e italiano.
+- [ ] Aplicar la migración 20261215090000_ventas_resultados_ab.sql en Supabase ANTES de publicar en main.
+- [ ] (Mariona) Pegar la URL de ventas en Hotmart / Stripe / GHL (Ventas → Conecta dónde cobras).
+- [ ] (Mariona) Capturas de su cuenta de prueba de ZeroChats para seguir comparando.
+- [ ] Bienvenidas «1 a 1» legales: que entren en el CRM los primeros mensajes escritos a mano en Instagram (eventos de mensaje enviado de Zernio) para medir el outbound real.
+
 ## Hecho la noche del 14 dic 2026
 - Documento de closing metido como estrategia base de closing para todas las cuentas (y en «las dos» la IA tiene los dos métodos).
 - Etapas del pipeline marcadas por llamada (las dos / solo setting / solo closing); las de closing salen en violeta.

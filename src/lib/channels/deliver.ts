@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { conversations, messages } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getAccountById } from "./accounts";
 import { conectorParaConversacion } from "./conectores";
 import type { ConversationRow, OutboundMessage } from "./conector";
@@ -51,6 +51,19 @@ export async function deliverMessage(
       messageId: null,
       error: `sin conector para el proveedor "${conversation.provider}"`,
     };
+  }
+
+  // Enlace de agenda: se le anade el codigo del contacto para unir la reserva con este
+  // chat (ver src/lib/seguimiento-reglas.ts). Si algo falla, el mensaje sale igual.
+  let habiaEnlace = false;
+  if (msg.text && conversation.contactId && /https?:\/\//i.test(msg.text)) {
+    try {
+      const marcado = await marcarEnlacesDeAgenda(conversation.tenantId, conversation.contactId, msg.text);
+      habiaEnlace = marcado.habiaEnlace;
+      if (marcado.habiaEnlace) msg = { ...msg, text: marcado.texto };
+    } catch (err) {
+      console.error("[deliver] enlace de agenda", err instanceof Error ? err.message : err);
+    }
   }
 
   const body = bodyOf(msg);
@@ -116,6 +129,12 @@ export async function deliverMessage(
     body,
     sentAt: new Date(),
   });
+  if (habiaEnlace && !conversation.enlaceEnviadoAt) {
+    await db
+      .update(conversations)
+      .set({ enlaceEnviadoAt: new Date() })
+      .where(and(eq(conversations.id, conversation.id), isNull(conversations.enlaceEnviadoAt)));
+  }
 
   return {
     ok: true,
@@ -162,6 +181,25 @@ export async function persistOutbound(
   });
 
   return row.id;
+}
+
+async function marcarEnlacesDeAgenda(tenantId: string, contactId: string, texto: string) {
+  const [{ cerebros }, { marcarEnlacesAgenda, esEnlaceAgenda }, { refDeContacto }] = await Promise.all([
+    import("@/db/schema"),
+    import("@/lib/seguimiento-reglas"),
+    import("@/lib/contacto-ref"),
+  ]);
+  const [c] = await db
+    .select({ s: cerebros.enlaceSetting, c: cerebros.enlaceClosing })
+    .from(cerebros)
+    .where(eq(cerebros.tenantId, tenantId))
+    .limit(1);
+  const enlaces = [c?.s, c?.c].filter((x): x is string => Boolean(x));
+  const urls = texto.match(/https?:\/\/[^\s<>"')\]]+/gi) ?? [];
+  if (!urls.some((u) => esEnlaceAgenda(u.replace(/[.,;:!?]+$/, ""), enlaces))) return { texto, habiaEnlace: false };
+  const ref = await refDeContacto(tenantId, contactId);
+  if (!ref) return { texto, habiaEnlace: true };
+  return marcarEnlacesAgenda(texto, ref, enlaces);
 }
 
 function bodyOf(msg: OutboundMessage): string | null {

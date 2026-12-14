@@ -35,6 +35,8 @@ export const contacts = pgTable("contacts", {
   /** Resumen del lead escrito por el agente (tool resumen_lead), con su fecha. */
   aiSummary: text("ai_summary"),
   aiSummaryAt: timestamp("ai_summary_at", { withTimezone: true }),
+  /** Codigo corto para el enlace de agenda (utm_content=sv_<ref>): une la reserva con el chat. */
+  ref: text("ref"),
   aiEnabled: boolean("ai_enabled").notNull().default(true),
   needsHuman: boolean("needs_human").notNull().default(false),
   needsHumanReason: text("needs_human_reason"),
@@ -286,6 +288,8 @@ export const tenants = pgTable("tenants", {
   onboarding: jsonb("onboarding").notNull().default(sql`'{}'::jsonb`),
   /** Secreto de la URL del webhook de GoHighLevel para las citas (null = sin conectar). */
   ghlWebhookSecreto: text("ghl_webhook_secreto"),
+  /** Secreto de la URL de avisos de ventas (Hotmart, Stripe, GoHighLevel). */
+  ventasWebhookSecreto: text("ventas_webhook_secreto"),
   /** Suscripcion de Stripe del servicio de acompanamiento (distinta de la del plan). */
   stripeAcompanamientoId: text("stripe_acompanamiento_id"),
   /** Cuando pidio desde la app una llamada para el acompanamiento (null = no lo ha pedido). */
@@ -427,6 +431,10 @@ export const conversations = pgTable(
     seguimientosEnviados: integer("seguimientos_enviados").notNull().default(0),
     seguimientoRef: timestamp("seguimiento_ref", { withTimezone: true }),
     seguimientoUltimoAt: timestamp("seguimiento_ultimo_at", { withTimezone: true }),
+    /** Primera vez que se mando el enlace de agenda en este hilo (metricas «Enlace enviado»). */
+    enlaceEnviadoAt: timestamp("enlace_enviado_at", { withTimezone: true }),
+    /** Version de la IA que atiende el hilo (test A/B): "base" o el id de variantes_ia. */
+    varianteId: text("variante_id"),
     /** Campos ctwa_* y meta_ad_* de Zernio: de que anuncio vino el lead. */
     metadata: jsonb("metadata"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -962,4 +970,41 @@ export const entregasLead = pgTable("entregas_lead", {
   abiertoAt: timestamp("abierto_at", { withTimezone: true }),
   aperturas: integer("aperturas").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Ventas de los clientes de cada cuenta, unidas (si se puede) al contacto que las genero. */
+export const ventas = pgTable("ventas", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  contactId: text("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  /** manual | hotmart | stripe | ghl | webhook */
+  fuente: text("fuente").notNull().default("manual"),
+  externalId: text("external_id"),
+  /** Centimos. */
+  importe: integer("importe").notNull().default(0),
+  moneda: text("moneda").notNull().default("EUR"),
+  producto: text("producto"),
+  email: text("email"),
+  telefono: text("telefono"),
+  nombre: text("nombre"),
+  /** pagada | reembolsada */
+  estado: text("estado").notNull().default("pagada"),
+  /** ref | email | telefono | manual | null (sin asignar) */
+  comoSeAsigno: text("como_se_asigno"),
+  pagadoAt: timestamp("pagado_at", { withTimezone: true }).notNull().defaultNow(),
+  creadaPor: uuid("creada_por"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Test A/B: versiones de la IA que se reparten las conversaciones nuevas. */
+export const variantesIa = pgTable("variantes_ia", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  nombre: text("nombre").notNull(),
+  instrucciones: text("instrucciones").notNull().default(""),
+  porcentaje: integer("porcentaje").notNull().default(50),
+  activa: boolean("activa").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

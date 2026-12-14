@@ -25,6 +25,7 @@ import {
   Workflow,
   FlaskConical,
   Brain,
+  BadgeEuro,
   Gauge,
   Magnet,
 } from "lucide-react";
@@ -71,6 +72,7 @@ function construirSecciones(esAdmin: boolean): NavSection[] {
         { href: "/contacts", label: "Contactos", icon: Users },
         { href: "/conversations", label: "Conversaciones", icon: MessageSquare },
         { href: "/calendario", label: "Calendario", icon: CalendarDays },
+        { href: "/ventas", label: "Ventas", icon: BadgeEuro },
         ...si(moduloActivo("plantillas"), { href: "/plantillas", label: "Plantillas", icon: FileText }),
         ...seccion("Operaciones"),
       ],

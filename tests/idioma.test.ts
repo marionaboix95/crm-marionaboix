@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { bloqueIdioma, esIdioma } from "@/lib/idiomas";
 
 describe("idioma de la IA por cuenta", () => {
-  it("admite solo los 5 idiomas", () => {
-    for (const i of ["es", "ca", "en", "fr", "de"]) expect(esIdioma(i)).toBe(true);
-    expect(esIdioma("it")).toBe(false);
+  it("admite solo los 7 idiomas", () => {
+    for (const i of ["es", "ca", "en", "fr", "de", "pt", "it"]) expect(esIdioma(i)).toBe(true);
+    expect(esIdioma("nl")).toBe(false);
     expect(esIdioma(null)).toBe(false);
   });
 

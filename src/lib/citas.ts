@@ -8,6 +8,7 @@ import { setDealStage } from "@/lib/deals/stage";
 import { emitContactCreated } from "@/lib/contacts/events";
 import { getConfig } from "@/lib/config";
 import type { CitaGhl } from "@/lib/citas-ghl";
+import { completarDatosContacto, contactoPorRef } from "@/lib/contacto-ref";
 export { leerCitaGhl } from "@/lib/citas-ghl";
 
 /**
@@ -112,6 +113,12 @@ async function buscarContacto(tenantId: string, c: CitaGhl, origen: OrigenCita):
   const [previa] = await db.select({ contactId: citas.contactId }).from(citas)
     .where(and(eq(citas.tenantId, tenantId), eq(citas.origen, origen), eq(citas.externalId, c.externalId))).limit(1);
   if (previa?.contactId) return previa.contactId;
+  // Codigo del enlace de agenda (utm_content=sv_<ref>): es el mas fiable, porque al
+  // reservar la persona puede dejar otro nombre, correo o telefono.
+  if (c.ref) {
+    const id = await contactoPorRef(tenantId, c.ref);
+    if (id) return id;
+  }
   if (c.ghlContactId) {
     const [x] = await db.select({ id: contacts.id }).from(contacts)
       .where(and(eq(contacts.tenantId, tenantId), sql`${contacts.customFields}->>'ghl_contact_id' = ${c.ghlContactId}`)).limit(1);
@@ -163,6 +170,9 @@ export async function registrarCita(
     return { citaId: conocida.id, contactId: conocida.contactId ?? "" };
   }
   let contactId = await buscarContacto(tenantId, c, origen);
+  // El correo y el telefono de la reserva quedan en la ficha: con ellos se reconocen
+  // despues sus pagos en Hotmart, Stripe o GoHighLevel.
+  if (contactId) await completarDatosContacto(contactId, { email: c.email, telefono: c.telefono });
   if (!contactId) {
     const ahora = new Date();
     const [nuevo] = await db

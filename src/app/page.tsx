@@ -16,6 +16,10 @@ import type { DashboardStats } from "@/types";
 import { veLasDosLlamadas } from "@/lib/limites";
 import { filtroLlamadaDe, llamadaDe, etapaEnFiltro } from "@/lib/llamada-etapa";
 import { FiltroLlamadaPanel } from "@/components/dashboard/FiltroLlamadaPanel";
+import { PanelResultados } from "@/components/resultados/PanelResultados";
+import { calcularResultados, DIAS_RESULTADOS, type DiasResultados } from "@/lib/metricas-setting";
+import { TIPOS_EMBUDO, type TipoEmbudo } from "@/lib/metricas-reglas";
+import { listarVariantes } from "@/lib/variantes";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +34,7 @@ function fechasDashboard() {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ llamada?: string }>;
+  searchParams: Promise<{ llamada?: string; dias?: string; tipo?: string }>;
 }) {
   const member = await getCurrentMember();
   if (!member) redirect("/sin-acceso");
@@ -44,7 +48,10 @@ export default async function DashboardPage({
 
   const todosContactos = await db.select().from(contacts).where(soloMios);
   const dosLlamadas = await veLasDosLlamadas(member.tenantId, member.esSuperadmin);
-  const filtro = dosLlamadas ? filtroLlamadaDe((await searchParams).llamada) : "todas";
+  const sp = await searchParams;
+  const filtro = dosLlamadas ? filtroLlamadaDe(sp.llamada) : "todas";
+  const diasRes = (DIAS_RESULTADOS as readonly number[]).includes(Number(sp.dias)) ? (Number(sp.dias) as DiasResultados) : 30;
+  const tipoRes: TipoEmbudo = TIPOS_EMBUDO.some((t) => t.id === sp.tipo) ? (sp.tipo as TipoEmbudo) : "todos";
   const todosDeals = await db
     .select({
       id: deals.id,
@@ -131,7 +138,12 @@ export default async function DashboardPage({
 
   const isFirstRun = allContacts.length === 0 && allDeals.length === 0;
 
-  const informe = await informeSemanal(member.tenantId);
+  const [informe, resultados, variantes] = await Promise.all([
+    informeSemanal(member.tenantId),
+    calcularResultados(member, diasRes, tipoRes),
+    listarVariantes(member.tenantId),
+  ]);
+  const nombresVariantes = Object.fromEntries(variantes.map((v) => [v.id, v.nombre]));
 
   return (
     <div>
@@ -176,10 +188,11 @@ export default async function DashboardPage({
 
       <NotificationBanner />
 
+      <PanelResultados r={resultados} nombresVariantes={nombresVariantes} />
       <div className="mb-6">
         <InformeSemanal informe={informe} />
       </div>
-      <KPICards stats={stats} contactos={contactos7d} />
+      {dosLlamadas && <KPICards stats={stats} contactos={contactos7d} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2">

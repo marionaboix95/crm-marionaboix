@@ -10,6 +10,8 @@ export const IDIOMAS = [
   { clave: "en", nombre: "Inglés", enIdioma: "inglés" },
   { clave: "fr", nombre: "Francés", enIdioma: "francés" },
   { clave: "de", nombre: "Alemán", enIdioma: "alemán" },
+  { clave: "pt", nombre: "Portugués", enIdioma: "portugués" },
+  { clave: "it", nombre: "Italiano", enIdioma: "italiano" },
 ] as const;
 
 export type Idioma = (typeof IDIOMAS)[number]["clave"];
