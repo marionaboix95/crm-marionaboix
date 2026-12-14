@@ -7,6 +7,7 @@ import { Check, Clock, Loader2, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useConectarCanal } from "@/components/settings/useConectarCanal";
+import { Pendientes } from "./Pendientes";
 
 interface Paso {
   id: string;
@@ -100,6 +101,8 @@ export function GuiaInicio({ esAdmin }: { esAdmin: boolean }) {
           )}
         </div>
       </div>
+
+      {esAdmin && estado.pasos.find((p) => p.id === "activar")?.hecho && <Pendientes />}
 
       <ol className="space-y-3">
         {estado.pasos.map((p, i) => {
