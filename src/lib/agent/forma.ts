@@ -41,12 +41,12 @@ export function necesitaAcortar(texto: string): boolean {
 }
 
 /** Instruccion para reescribir una respuesta demasiado larga sin cambiar lo que dice. */
-export const INSTRUCCION_ACORTAR = `Reescribe este mensaje de Instagram para que sea corto y natural, SIN cambiar lo que dice ni el idioma ni el tono:
+export const INSTRUCCION_ACORTAR = `Te paso entre <mensaje> y </mensaje> un mensaje de Instagram. Reescribelo para que sea corto y natural, SIN cambiar lo que dice ni el idioma ni el tono:
 - Maximo ${MAX_MENSAJES} mensajes, cada uno de 1 a 3 lineas. Separa cada mensaje con una linea en blanco.
 - Una sola pregunta en total, al final del ultimo mensaje. Quita las demas preguntas (o conviertelas en frase).
 - Sin signos de apertura (nada de ¿ ni ¡).
 - Conserva los enlaces tal cual.
-Devuelve solo el mensaje reescrito, sin comillas ni explicaciones.`;
+Devuelve SOLO el texto del mensaje final, tal cual lo leeria la persona: sin etiquetas, sin comillas y sin comentar estas reglas.`;
 
 /**
  * Deja solo la ultima pregunta: quita las frases anteriores que acaban en «?» (ultimo
@@ -63,4 +63,11 @@ export function dejarUnaPregunta(texto: string): string {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** La version corta solo vale si no se cuela nada de la instruccion y no se ha alargado. */
+export function versionCortaValida(original: string, corta: string): boolean {
+  if (!corta.trim()) return false;
+  if (corta.length > original.length * 1.1) return false;
+  return !/una sola pregunta|reescrib|mensaje reescrito|<\/?mensaje>|instrucci/i.test(corta);
 }

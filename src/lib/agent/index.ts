@@ -12,7 +12,7 @@ import { bloqueConocimiento } from "@/lib/cerebro";
 import { bloqueIdiomaDeCuenta, renderContexto, renderSystemPrompt } from "./prompt";
 import { executeTool, getEnabledToolDefinitions, type ToolContext, type ToolResult } from "./tools";
 import { getOpenRouterClient, getAgentModel, hasOpenRouterKey } from "./openrouter";
-import { INSTRUCCION_ACORTAR, dejarUnaPregunta, limpiarSignos, necesitaAcortar, partirMensajes } from "./forma";
+import { INSTRUCCION_ACORTAR, dejarUnaPregunta, limpiarSignos, necesitaAcortar, partirMensajes, versionCortaValida } from "./forma";
 
 const MAX_TOOL_ROUNDS = 6;
 const HISTORY_LIMIT = 30;
@@ -199,12 +199,12 @@ export async function runAgentForConversation(conversationId: string): Promise<R
           model: config.model,
           messages: [
             { role: "system", content: INSTRUCCION_ACORTAR },
-            { role: "user", content: reply },
+            { role: "user", content: `<mensaje>\n${reply}\n</mensaje>` },
           ],
           max_completion_tokens: 400,
         });
-        const t = corto.choices[0]?.message?.content?.trim();
-        if (t) reply = t;
+        const t = corto.choices[0]?.message?.content?.trim() ?? "";
+        if (versionCortaValida(reply, t)) reply = t;
       } catch {
         // si falla, se manda la original (partida y sin signos)
       }
