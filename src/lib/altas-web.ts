@@ -20,7 +20,7 @@ import { DIAS_PRUEBA, PLANES_CATALOGO } from "../../config/planes";
 
 /** Web de venta. WEB_URL la cambia cuando haya dominio propio. */
 export function urlWeb(): string {
-  return (process.env.WEB_URL || "https://goodwood-setter.pages.dev").replace(/\/$/, "");
+  return (process.env.WEB_URL || "https://settervia.com").replace(/\/$/, "");
 }
 
 export function esPlanDeWeb(plan: unknown): plan is string {
