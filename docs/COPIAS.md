@@ -9,7 +9,7 @@
 - Se guarda en tres sitios:
   1. GitHub, Actions > "Copia de seguridad" > Artifacts: 30 dias (la del dia 1 de cada mes, 90).
   2. Rama `copias` de este repo: las 7 ultimas.
-  3. Drive compartido de GoodWood (GoodWood MJ > Copias de seguridad > CRM Settervia), que
+  3. Google Drive de mariona@socialseogrowth.com (GoodWood MJ > 07 Copias de seguridad > CRM Settervia), que
      sube una tarea programada de Claude cada manana. Ahi se guardan 30 diarias y una por mes.
 
 ## La llave

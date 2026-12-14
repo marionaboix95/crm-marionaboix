@@ -5,7 +5,7 @@
 # - Guarda la copia cifrada en GitHub: Actions > "Copia de seguridad" > Artifacts
 #   (30 dias; la del dia 1 de cada mes, 90 dias).
 # - Deja las 7 ultimas en la rama "copias" para que la tarea programada de Claude
-#   las suba al Drive compartido de GoodWood.
+#   las suba al Drive (GoodWood MJ > 07 Copias de seguridad > CRM Settervia).
 #
 # Necesita un secreto del repo: BACKUP_DATABASE_URL (la conexion de Supabase, la misma
 # que DATABASE_URL en Vercel). Si usa el puerto 6543 se cambia solo al 5432 (session pooler).
