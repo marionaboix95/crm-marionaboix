@@ -10,6 +10,9 @@ Solo lo marcado con (Mariona) lo tiene que hacer ella; el resto lo monta Claude.
 - [ ] Aplicar la migración 20261215090000_ventas_resultados_ab.sql en Supabase ANTES de publicar en main.
 - [ ] (Mariona) Pegar la URL de ventas en Hotmart / Stripe / GHL (Ventas → Conecta dónde cobras).
 - [ ] (Mariona) Capturas de su cuenta de prueba de ZeroChats para seguir comparando.
+- [ ] Más adelante (Mariona, 15 dic 2026): pagos completos que no pasan por Hotmart ni Stripe. Hoy: «Marcar como pagado» en la ficha.
+      Idea: cruzarlos con el panel de ventas de Franquiciados Online (repo FranquiciadosOnline/panel-franquiciados-online),
+      que mande cada venta a la URL de ventas de la cuenta (fuente webhook: email, telefono, importe, id) y se unan solas.
 - [ ] Bienvenidas «1 a 1» legales: que entren en el CRM los primeros mensajes escritos a mano en Instagram (eventos de mensaje enviado de Zernio) para medir el outbound real.
 
 ## Hecho la noche del 14 dic 2026
