@@ -97,6 +97,8 @@ jobs:
           cd rama
           ls -1 crm-settervia-*.dump.age | sort | head -n -7 | xargs -r rm -f
           printf 'Copias cifradas del CRM (solo las 7 ultimas). Como restaurar: docs/COPIAS.md en main.\n' > README.md
+          # Que Vercel no intente publicar esta rama (solo guarda copias)
+          printf '{ "git": { "deploymentEnabled": false } }\n' > vercel.json
           # Un solo commit sin historial, para que la rama no crezca
           git checkout --quiet --orphan nueva
           git add -A
