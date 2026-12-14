@@ -21,6 +21,8 @@ export interface Sesion {
   /** Administradora mirando una cuenta ajena (solo lectura). */
   vistaAdministradora: boolean;
   nombreCuenta: string | null;
+  /** La cuenta original de Mariona: ve lo de Instagram desde Chrome. */
+  cuentaOriginal: boolean;
 }
 
 let pendiente: Promise<Sesion> | null = null;
@@ -34,6 +36,7 @@ function cargarSesion(): Promise<Sesion> {
         member?: { role?: string; tenantId?: string; vistaAdministradora?: boolean } | null;
         cuentas?: CuentaSesion[];
         nombreCuenta?: string | null;
+        cuentaOriginal?: boolean;
       } | null) => ({
         esSuperadmin: Boolean(d?.esSuperadmin),
         esAdmin: d?.member?.role === "admin",
@@ -41,9 +44,10 @@ function cargarSesion(): Promise<Sesion> {
         cuentas: Array.isArray(d?.cuentas) ? d.cuentas : [],
         vistaAdministradora: Boolean(d?.member?.vistaAdministradora),
         nombreCuenta: d?.nombreCuenta ?? null,
+        cuentaOriginal: Boolean(d?.cuentaOriginal),
       })
     )
-    .catch(() => ({ esSuperadmin: false, esAdmin: false, tenantId: null, cuentas: [], vistaAdministradora: false, nombreCuenta: null }));
+    .catch(() => ({ esSuperadmin: false, esAdmin: false, tenantId: null, cuentas: [], vistaAdministradora: false, nombreCuenta: null, cuentaOriginal: false }));
   return pendiente;
 }
 

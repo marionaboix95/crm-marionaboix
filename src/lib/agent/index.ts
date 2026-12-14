@@ -1,6 +1,6 @@
 import type OpenAI from "openai";
 import { db } from "@/db";
-import { contacts, conversations, messages } from "@/db/schema";
+import { cerebros, contacts, conversations, messages } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { deliverMessage, getConversationRow } from "@/lib/channels/deliver";
 import { isChannel, type Channel } from "@/lib/channels/types";
@@ -86,6 +86,19 @@ export async function runAgentForConversation(conversationId: string): Promise<R
       })
       .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)));
     return { ok: false, reason: "limite_del_plan" };
+  }
+
+  // Filtro de leads: antes de contestar por primera vez en un hilo, la IA mira si es un
+  // posible cliente. Amigos, alumnos, equipo o marcas se quedan para la persona.
+  if (conversation.provider !== "simulador") {
+    const filtro = await filtroPrimerMensaje(tenantId, conversation.id, contact.tags ?? []);
+    if (filtro) {
+      await db
+        .update(conversations)
+        .set({ aiEnabled: false, needsHuman: true, needsHumanReason: filtro, needsHumanAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)));
+      return { ok: false, reason: "no_es_lead" };
+    }
   }
 
   // Notas de voz e imagenes: se convierten en texto antes de leer el historial.
@@ -293,3 +306,31 @@ export const agentConfig = {
   maxToolRounds: MAX_TOOL_ROUNDS,
   historyLimit: HISTORY_LIMIT,
 };
+
+/**
+ * Devuelve el motivo para NO contestar (no parece un lead) o null. Solo en el primer
+ * mensaje de la IA en el hilo; si ya se le escribio, o la persona lo marco como Lead,
+ * o viene de una apertura a nuevo seguidor, no se mira.
+ */
+async function filtroPrimerMensaje(tenantId: string, conversationId: string, tags: string[]): Promise<string | null> {
+  const marcas = tags.map((t) => t.toLowerCase());
+  if (marcas.includes("lead") || marcas.includes("nuevo seguidor")) return null;
+  const [salida] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.direction, "out")))
+    .limit(1);
+  if (salida) return null;
+  const { clasificar } = await import("./pendientes");
+  const ult = await db
+    .select({ dir: messages.direction, body: messages.body })
+    .from(messages)
+    .where(eq(messages.conversationId, conversationId))
+    .orderBy(desc(messages.createdAt))
+    .limit(12);
+  const hilo = ult.reverse().filter((m) => m.body).map((m) => ({ de: m.dir === "in" ? "Cliente" : "Negocio", texto: m.body as string }));
+  if (!hilo.length) return null;
+  const [cerebro] = await db.select({ negocio: cerebros.negocio }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
+  const r = await clasificar(cerebro?.negocio ?? "", hilo);
+  return r.esLead ? null : `No parece un posible cliente: ${r.motivo || "conversación personal"}. Contesta tú.`;
+}

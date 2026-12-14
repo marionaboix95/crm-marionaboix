@@ -82,3 +82,19 @@ export async function requireSuperadmin(): Promise<
   }
   return { usuario };
 }
+
+/**
+ * Cuenta original (la de Mariona): superadmin, dentro de su propia cuenta y no mirando
+ * otra. Lo de Instagram desde Chrome solo existe aqui; para el resto, 404.
+ */
+export async function requireCuentaOriginal(): Promise<Guard> {
+  const auth = await requireMember();
+  if ("response" in auth) return auth;
+  const { member } = auth;
+  const { resolveDefaultTenantId } = await import("@/lib/tenants");
+  const original = await resolveDefaultTenantId();
+  if (!member.esSuperadmin || member.vistaAdministradora || member.role !== "admin" || member.tenantId !== original) {
+    return { response: NextResponse.json({ error: "No encontrado" }, { status: 404 }) };
+  }
+  return auth;
+}

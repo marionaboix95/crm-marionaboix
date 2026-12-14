@@ -73,7 +73,7 @@ function normalizar(s: string): string {
 // Tools genericas del nucleo
 // ============================================================
 
-async function moverEtapa(args: { etapa?: string; motivo?: string }, ctx: ToolContext): Promise<ToolResult> {
+export async function moverEtapa(args: { etapa?: string; motivo?: string }, ctx: ToolContext): Promise<ToolResult> {
   const q = normalizar(String(args.etapa ?? ""));
   if (!q) return { ok: false, error: "etapa vacia" };
 

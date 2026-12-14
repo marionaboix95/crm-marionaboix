@@ -28,6 +28,7 @@ import {
   BadgeEuro,
   Gauge,
   Magnet,
+  Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { marca, moduloActivo } from "@/lib/config";
@@ -263,9 +264,14 @@ function NavUsuaria({ className, pathname }: { className?: string; pathname: str
 }
 
 function NavUsuariaLista({ className, pathname }: { className?: string; pathname: string }) {
-  const esAdmin = useSesion()?.esAdmin === true;
+  const sesion = useSesion();
+  const esAdmin = sesion?.esAdmin === true;
   const guia = useGuiaInicio(pathname);
   const sections = construirSecciones(esAdmin);
+  // Solo la cuenta original (Mariona): lo que envia la tarea desde su Chrome.
+  if (sesion?.cuentaOriginal) {
+    sections[1]?.items.push({ href: "/instagram-chrome", label: "Instagram (Chrome)", icon: Send });
+  }
   if (guia !== null) {
     sections.unshift({ items: [{ href: "/inicio", label: guia === -1 ? "Mi setter" : `Empieza aquí · ${guia}%`, icon: Rocket }] });
   }

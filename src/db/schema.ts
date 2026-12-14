@@ -1050,3 +1050,47 @@ export const variantesIa = pgTable("variantes_ia", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Instagram desde Chrome (solo la cuenta original): mensajes que la tarea del Chrome de
+ * Mariona envia fuera de la ventana de 24 h (seguimientos, reactivacion a 60 dias y
+ * aperturas a nuevos seguidores). Se proponen, se aprueban y la tarea los marca enviados.
+ */
+export const enviosChrome = pgTable("envios_chrome", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  /** Evita proponer dos veces lo mismo. */
+  clave: text("clave").notNull(),
+  /** seguimiento | apertura | reactivacion */
+  tipo: text("tipo").notNull(),
+  /** se_calla | enlace | apertura | reactivacion */
+  flujo: text("flujo").notNull(),
+  paso: integer("paso").notNull().default(1),
+  contactId: text("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  conversationId: text("conversation_id").references(() => conversations.id, { onDelete: "set null" }),
+  usuarioIg: text("usuario_ig").notNull(),
+  nombre: text("nombre"),
+  texto: text("texto").notNull(),
+  /** Texto alternativo si la persona ha visto el mensaje anterior (lo elige la tarea). */
+  textoVisto: text("texto_visto"),
+  motivo: text("motivo"),
+  /** propuesto | aprobado | enviado | saltado | error | cancelado */
+  estado: text("estado").notNull().default("propuesto"),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  aprobadoAt: timestamp("aprobado_at", { withTimezone: true }),
+  enviadoAt: timestamp("enviado_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const chromeAjustes = pgTable("chrome_ajustes", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => tenants.id, { onDelete: "cascade" }),
+  /** Aprobar la lista de hoy antes de que la tarea envie nada. */
+  aprobar: boolean("aprobar").notNull().default(true),
+  /** Dia en que empezaron las aperturas: 10/20/30 al dia segun la semana. */
+  inicio: timestamp("inicio", { withTimezone: true }).notNull().defaultNow(),
+  pausadoHasta: timestamp("pausado_hasta", { withTimezone: true }),
+  motivoPausa: text("motivo_pausa"),
+  ultimaEjecucion: timestamp("ultima_ejecucion", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

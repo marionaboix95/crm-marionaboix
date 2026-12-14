@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
 import { agentJobs, cerebros, contacts, conversations, messages } from "@/db/schema";
-import { and, desc, eq, gt, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import { getAgentModel, getOpenRouterClient } from "./openrouter";
 import { enqueueAgentJob } from "./queue";
 
@@ -32,7 +32,7 @@ function haceCuanto(d: Date): string {
   return `hace ${Math.round(min / 60)} h`;
 }
 
-async function clasificar(negocio: string, hilo: { de: string; texto: string }[]): Promise<{ esLead: boolean; motivo: string }> {
+export async function clasificar(negocio: string, hilo: { de: string; texto: string }[]): Promise<{ esLead: boolean; motivo: string }> {
   const chat = hilo.map((m) => `${m.de}: ${m.texto}`).join("\n").slice(-3500);
   try {
     const r = await getOpenRouterClient().chat.completions.create({
@@ -151,6 +151,11 @@ export async function contestarPendientes(tenantId: string, ids: string[]): Prom
       .orderBy(desc(messages.createdAt))
       .limit(1);
     if (!ultimo) continue;
+    // Lo ha elegido la persona: queda marcado como lead y el filtro de la IA no lo vuelve a mirar.
+    await db
+      .update(contacts)
+      .set({ tags: sql`array(select distinct unnest(${contacts.tags} || array['Lead']::text[]))`, updatedAt: new Date() })
+      .where(and(eq(contacts.id, h.contactId), eq(contacts.tenantId, tenantId)));
     const { jobId } = await enqueueAgentJob(tenantId, h.contactId, ultimo.ext ?? ultimo.id, h.id);
     jobIds.push(jobId);
   }

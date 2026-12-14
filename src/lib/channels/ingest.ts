@@ -75,7 +75,9 @@ function isPlaceholderName(name: string | null | undefined): boolean {
  * le contesta y no se toca. Para desactivarlo: SOLO_CONTACTOS_CRM=false.
  */
 export function soloContactosCrm(channel: Channel): boolean {
-  if (process.env.SOLO_CONTACTOS_CRM === "false") return false;
+  // Desde el 14 dic 2026 apagado por defecto: un negocio necesita que su setter conteste a
+  // los leads nuevos que escriben. A los amigos los separa el filtro de leads de la IA.
+  if (process.env.SOLO_CONTACTOS_CRM !== "true") return false;
   return channel === "instagram" || channel === "facebook";
 }
 

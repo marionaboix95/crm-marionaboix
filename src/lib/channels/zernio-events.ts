@@ -157,11 +157,14 @@ async function handleMessageEvent(
     name: identity.name,
   };
   let contactId: string;
-  if (soloContactosCrm(platform)) {
-    const existing = await findExistingContactByIdentity(identityInput);
-    // No esta en el CRM: ni se guarda, ni se contesta, ni se toca.
-    if (!existing) return ignored(NO_EN_CRM);
+  // Primero se busca por id y por @ (las aperturas de la tarea de Chrome se apuntan como
+  // "pendiente:<@>"), asi quien contesta a una apertura cae en su contacto con su etiqueta.
+  const existing = await findExistingContactByIdentity(identityInput);
+  if (existing) {
     contactId = existing;
+  } else if (soloContactosCrm(platform)) {
+    // No esta en el CRM: ni se guarda, ni se contesta, ni se toca.
+    return ignored(NO_EN_CRM);
   } else {
     contactId = await findOrCreateContactByIdentity(identityInput);
   }
@@ -186,6 +189,17 @@ async function handleMessageEvent(
     participantPicture: conv?.participantPicture ?? null,
     metadata: conv?.metadata,
   });
+
+  // Contesta a una apertura enviada desde Chrome (cuenta original): se mete la apertura en
+  // el historial para que la IA sepa que le pregunto.
+  if (msg && direction === "in" && platform === "instagram") {
+    try {
+      const { vincularAperturas } = await import("@/lib/instagram-chrome");
+      await vincularAperturas(account.tenantId, contactId, conversation.id);
+    } catch (err) {
+      console.error("[chrome] vincular apertura", err instanceof Error ? err.message : err);
+    }
+  }
 
   // conversation.started puede venir sin mensaje: solo abre el hilo (y guarda la
   // atribucion del anuncio, que es de donde sale de que aviso vino el lead).

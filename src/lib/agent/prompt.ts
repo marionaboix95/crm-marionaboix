@@ -214,6 +214,13 @@ export async function renderContexto(contactId: string, tenantId: string): Promi
     ...(conocidos.length ? [`- Datos conocidos: ${conocidos.join("; ")}`] : []),
     ...(contact.aiSummary ? [`- Resumen previo: ${contact.aiSummary}`] : []),
     `- Etapa actual: ${etapaActual}`,
+    ...((contact.tags ?? []).some((t) => t.toLowerCase() === "nuevo seguidor")
+      ? [
+          "- De donde viene: es un NUEVO SEGUIDOR. No viene de una palabra clave ni de un anuncio: le escribiste tu primero " +
+            "(el primer mensaje tuyo del historial) preguntandole por que te empezo a seguir. Lo que conteste es su respuesta " +
+            "a esa pregunta: conecta con ello y sigue la conversacion desde ahi, sin volver a presentarte ni repetir la pregunta.",
+        ]
+      : []),
   ];
   if (etapasTxt) partes.push("## Pipeline (clave: nombre)", etapasTxt);
   if (aAveriguar.length) partes.push("## Datos a averiguar", ...aAveriguar);

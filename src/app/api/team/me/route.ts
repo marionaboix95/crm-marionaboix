@@ -28,8 +28,12 @@ export async function GET() {
   const nombreCuenta = member.vistaAdministradora
     ? (await db.select({ name: tenants.name }).from(tenants).where(eq(tenants.id, member.tenantId)).limit(1))[0]?.name ?? null
     : cuentas.find((c) => c.tenantId === member.tenantId)?.nombre ?? null;
+  const { resolveDefaultTenantId } = await import("@/lib/tenants");
+  const cuentaOriginal =
+    member.esSuperadmin && !member.vistaAdministradora && member.role === "admin" && member.tenantId === (await resolveDefaultTenantId());
   return NextResponse.json({
     member,
+    cuentaOriginal,
     esSuperadmin: member.esSuperadmin,
     cuentas,
     nombreCuenta,
