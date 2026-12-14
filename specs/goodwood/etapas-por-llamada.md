@@ -12,3 +12,14 @@
   situacion, y obligatorios objetivo con cifra y plazo, obstaculo (una pregunta), compromiso y
   dispuesta a invertir (nunca cuanto); quien decide solo si sale; propuesta con hype; objeciones
   en el chat solo «cuanto cuesta» y «lo hablo con mi pareja». Sin datos de Mariona ni de su marca.
+
+## Filtro por llamada (14 dic 2026, Mariona)
+- Solo planes con las dos llamadas (Pro y Premium, `objetivos: 2`) y superadministradoras (plan interno):
+  `veLasDosLlamadas` en src/lib/limites.ts.
+- Pipeline: interruptor «Todas | Call setting | Closing». Con un camino elegido se ven solo sus etapas;
+  las de «las dos» solo salen en «Todas».
+- Panel: el mismo interruptor (?llamada=setting|closing). El camino de un contacto sale de la etapa de su
+  operacion (si alguna esta en closing, closing). Las tarjetas y el grafico se calculan con ese grupo.
+  En «Todas», la tarjeta de llamadas del mes dice cuantas son de call setting y cuantas de closing
+  (por el camino actual del contacto; las de contactos sin camino solo cuentan en el total).
+- Con el objetivo «las dos», la etapa «Agendado» queda como call setting y «Agendado a venta» como closing.

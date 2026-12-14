@@ -13,6 +13,9 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { InformeSemanal } from "@/components/dashboard/InformeSemanal";
 import { informeSemanal } from "@/lib/informe";
 import type { DashboardStats } from "@/types";
+import { veLasDosLlamadas } from "@/lib/limites";
+import { filtroLlamadaDe, llamadaDe, etapaEnFiltro } from "@/lib/llamada-etapa";
+import { FiltroLlamadaPanel } from "@/components/dashboard/FiltroLlamadaPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +27,11 @@ function fechasDashboard() {
   };
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ llamada?: string }>;
+}) {
   const member = await getCurrentMember();
   if (!member) redirect("/sin-acceso");
   // Cuenta nueva: primero la guia de inicio, hasta que el setter este activo.
@@ -35,12 +42,15 @@ export default async function DashboardPage() {
   // Un asesor ve solo sus contactos y lo que cuelga de ellos; el admin ve todo.
   const soloMios = ownerFilter(member);
 
-  const allContacts = await db.select().from(contacts).where(soloMios);
-  const allDeals = await db
+  const todosContactos = await db.select().from(contacts).where(soloMios);
+  const dosLlamadas = await veLasDosLlamadas(member.tenantId, member.esSuperadmin);
+  const filtro = dosLlamadas ? filtroLlamadaDe((await searchParams).llamada) : "todas";
+  const todosDeals = await db
     .select({
       id: deals.id,
       value: deals.value,
       stageId: deals.stageId,
+      contactId: deals.contactId,
     })
     .from(deals)
     .innerJoin(contacts, eq(deals.contactId, contacts.id))
@@ -50,6 +60,18 @@ export default async function DashboardPage() {
     .from(pipelineStages)
     .where(eq(pipelineStages.tenantId, member.tenantId))
     .orderBy(asc(pipelineStages.order));
+
+  // Camino de cada contacto (planes con las dos llamadas): sale de la etapa en la que esta
+  // su operacion. Si alguna esta en una etapa de closing, va a closing.
+  const llamadaDeEtapa = new Map(stages.map((st) => [st.id, llamadaDe(st.llamada)]));
+  const caminoDe = new Map<string, "setting" | "closing">();
+  for (const d of todosDeals) {
+    const l = llamadaDeEtapa.get(d.stageId);
+    if (!d.contactId || !l || l === "ambas") continue;
+    if (l === "closing" || !caminoDe.has(d.contactId)) caminoDe.set(d.contactId, l);
+  }
+  const allContacts = filtro === "todas" ? todosContactos : todosContactos.filter((c) => caminoDe.get(c.id) === filtro);
+  const allDeals = todosDeals.filter((d) => etapaEnFiltro(llamadaDeEtapa.get(d.stageId), filtro));
 
   // Metricas de setting (no de ventas): lo que importa a quien usa Settervia es cuanta
   // gente esta hablando con su setter y cuantas llamadas salen de ahi.
@@ -72,9 +94,16 @@ export default async function DashboardPage() {
     agendasMes: citasMias.filter((c) => c.inicio >= inicioMes).length,
     tasaAgenda: allContacts.length > 0 ? Math.round((conCita.size / allContacts.length) * 100) : 0,
   };
+  if (dosLlamadas && filtro === "todas") {
+    const delMes = citasMias.filter((c) => c.inicio >= inicioMes);
+    stats.agendasPorLlamada = {
+      setting: delMes.filter((c) => c.contactId && caminoDe.get(c.contactId) === "setting").length,
+      closing: delMes.filter((c) => c.contactId && caminoDe.get(c.contactId) === "closing").length,
+    };
+  }
 
   const pipelineData = stages
-    .filter((s) => !s.isLost)
+    .filter((s) => !s.isLost && etapaEnFiltro(s.llamada, filtro))
     .map((stage) => ({
       name: stage.name,
       count: allDeals.filter((d) => d.stageId === stage.id).length,
@@ -110,6 +139,16 @@ export default async function DashboardPage() {
         title="Dashboard"
         subtitle="Cómo va tu setting: conversaciones, agendas y tu pipeline"
       />
+      {dosLlamadas && (
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <FiltroLlamadaPanel valor={filtro} />
+          {filtro !== "todas" && (
+            <span className="text-xs text-muted-foreground">
+              Contactos cuya operación está en una etapa de {filtro === "closing" ? "closing" : "call setting"}.
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="space-y-5">
       {isFirstRun && (

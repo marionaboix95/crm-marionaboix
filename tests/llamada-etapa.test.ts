@@ -18,3 +18,14 @@ describe("etapas por llamada", () => {
     expect(ambos).toContain("AGENDAR CLOSING");
   });
 });
+
+import { etapaEnFiltro, filtroLlamadaDe } from "@/lib/llamada-etapa";
+describe("filtro por llamada", () => {
+  it("todas lo ve todo; un camino solo sus etapas", () => {
+    expect(filtroLlamadaDe("x")).toBe("todas");
+    expect(etapaEnFiltro("ambas", "todas")).toBe(true);
+    expect(etapaEnFiltro("closing", "closing")).toBe(true);
+    expect(etapaEnFiltro("ambas", "closing")).toBe(false);
+    expect(etapaEnFiltro("setting", "closing")).toBe(false);
+  });
+});

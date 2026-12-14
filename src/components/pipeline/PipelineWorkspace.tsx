@@ -10,10 +10,14 @@ import { DEFAULT_FILTERS, DEFAULT_SORT } from "./types";
 import type { PipelineFilters, PipelineSort } from "./types";
 import { applyFilters, applySort } from "./filterSort";
 import type { Pipeline, PipelineColumn, DealWithContact } from "@/types";
+import { FiltroLlamadaSelector } from "./FiltroLlamada";
+import { etapaEnFiltro, type FiltroLlamada } from "@/lib/llamada-etapa";
 
 interface PipelineWorkspaceProps {
   pipelines: Pipeline[];
   deals: DealWithContact[];
+  /** Planes con call setting y closing (y superadministradoras): filtro por llamada. */
+  dosLlamadas?: boolean;
 }
 
 const STORAGE_KEY = "propcrm:selectedPipelineId";
@@ -24,7 +28,8 @@ function subscribeToStorage(callback: () => void) {
   return () => window.removeEventListener("storage", callback);
 }
 
-export function PipelineWorkspace({ pipelines, deals }: PipelineWorkspaceProps) {
+export function PipelineWorkspace({ pipelines, deals, dosLlamadas = false }: PipelineWorkspaceProps) {
+  const [filtroLlamada, setFiltroLlamada] = useState<FiltroLlamada>("todas");
   const storedId = useSyncExternalStore(
     subscribeToStorage,
     () => (typeof window !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null),
@@ -58,11 +63,12 @@ export function PipelineWorkspace({ pipelines, deals }: PipelineWorkspaceProps) 
     return selectedPipeline.stages
       .slice()
       .sort((a, b) => a.order - b.order)
+      .filter((stage) => !dosLlamadas || etapaEnFiltro(stage.llamada, filtroLlamada))
       .map((stage) => ({
         ...stage,
         deals: deals.filter((d) => d.stageId === stage.id),
       }));
-  }, [selectedPipeline, deals]);
+  }, [selectedPipeline, deals, dosLlamadas, filtroLlamada]);
 
   const allPipelineDeals = useMemo(
     () => columns.flatMap((c) => c.deals),
@@ -94,16 +100,24 @@ export function PipelineWorkspace({ pipelines, deals }: PipelineWorkspaceProps) 
           onViewChange={setView}
           onOpenEditor={() => setEditorOpen(true)}
         />
-        <PipelineToolbar
-          filters={filters}
-          onFiltersChange={setFilters}
-          sort={sort}
-          onSortChange={setSort}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {dosLlamadas ? <FiltroLlamadaSelector valor={filtroLlamada} onChange={setFiltroLlamada} /> : <span />}
+          <PipelineToolbar
+            filters={filters}
+            onFiltersChange={setFilters}
+            sort={sort}
+            onSortChange={setSort}
+          />
+        </div>
+        {dosLlamadas && filtroLlamada !== "todas" && columns.length === 0 && (
+          <p className="text-xs text-muted-foreground">
+            No hay etapas marcadas como {filtroLlamada === "closing" ? "closing" : "call setting"}. Márcalas en «Editar pipeline» (Llamada: Solo {filtroLlamada === "closing" ? "closing" : "call setting"}).
+          </p>
+        )}
       </div>
 
       {view === "kanban" ? (
-        <KanbanBoard initialColumns={columns} filters={filters} sort={sort} />
+        <KanbanBoard key={filtroLlamada} initialColumns={columns} filters={filters} sort={sort} />
       ) : (
         <DealsListView deals={visibleDeals} stages={selectedPipeline?.stages ?? []} />
       )}

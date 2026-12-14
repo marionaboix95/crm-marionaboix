@@ -20,3 +20,15 @@ export const ESTILO_LLAMADA: Record<LlamadaEtapa, { etiqueta: string | null; cla
 export function llamadaDe(v: unknown): LlamadaEtapa {
   return v === "setting" || v === "closing" ? v : "ambas";
 }
+
+/** Filtro del pipeline y del panel: todo, o solo un camino. */
+export type FiltroLlamada = "todas" | "setting" | "closing";
+
+export function filtroLlamadaDe(v: unknown): FiltroLlamada {
+  return v === "setting" || v === "closing" ? v : "todas";
+}
+
+/** Una etapa entra en el filtro si es de ese camino. «Las dos» solo entra en «todas». */
+export function etapaEnFiltro(llamada: unknown, filtro: FiltroLlamada): boolean {
+  return filtro === "todas" || llamadaDe(llamada) === filtro;
+}

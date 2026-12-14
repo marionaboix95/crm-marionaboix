@@ -115,4 +115,6 @@ export interface DashboardStats {
   agendasMes: number;
   /** % de contactos que han agendado alguna vez. */
   tasaAgenda: number;
+  /** Solo con las dos llamadas: agendas del mes segun el camino del contacto. */
+  agendasPorLlamada?: { setting: number; closing: number };
 }

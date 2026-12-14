@@ -33,6 +33,6 @@ export async function asegurarEtapaVenta(tenantId: string): Promise<void> {
     instruccion: "Ha reservado la llamada de venta (closing).",
   });
   await db.update(pipelineStages)
-    .set({ instruccion: "Ha reservado la llamada de conocimiento (call setting)." })
+    .set({ instruccion: "Ha reservado la llamada de conocimiento (call setting).", llamada: "setting" })
     .where(and(eq(pipelineStages.pipelineId, p.id), eq(pipelineStages.key, "agendado"), sql`${pipelineStages.instruccion} = 'Ha reservado la llamada.'`));
 }

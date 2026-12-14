@@ -21,6 +21,8 @@ interface KPI {
   /** Solo cuando hay una comparacion real; nunca un numero inventado. */
   delta?: { pct: number | null; label: string };
   sparkline?: number[];
+  /** Linea pequeña bajo la cifra (p. ej. reparto setting / closing). */
+  detalle?: string;
 }
 
 export function KPICards({ stats, contactos }: KPICardsProps) {
@@ -54,6 +56,9 @@ export function KPICards({ stats, contactos }: KPICardsProps) {
       icon: CalendarCheck,
       iconClass: "bg-emerald-50 text-emerald-600",
       watermarkClass: "text-emerald-500/8",
+      detalle: stats.agendasPorLlamada
+        ? `${stats.agendasPorLlamada.setting} de call setting · ${stats.agendasPorLlamada.closing} de closing`
+        : undefined,
     },
     {
       title: "Contactos que agendan",
@@ -96,6 +101,7 @@ export function KPICards({ stats, contactos }: KPICardsProps) {
                   <div className="text-3xl font-semibold tracking-tight font-heading truncate">
                     {card.value}
                   </div>
+                  {card.detalle && <p className="text-[11.5px] text-muted-foreground">{card.detalle}</p>}
                   {card.delta && (
                     <div className="inline-flex items-center gap-0.5 text-[11.5px] font-medium">
                       {pct !== null && (

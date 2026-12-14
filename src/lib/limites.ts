@@ -32,7 +32,7 @@ export function mensajeLimite(recurso: Recurso, limite: number, plan: string): s
   return `Tu plan ${plan} incluye hasta ${limite} ${limite === 1 ? uno : varios}. Mejora tu plan en «Mi plan» para añadir más.`;
 }
 
-async function planDeCuenta(tenantId: string): Promise<string> {
+export async function planDeCuenta(tenantId: string): Promise<string> {
   const [t] = await db.select({ plan: tenants.plan }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
   return t?.plan ?? "sin_plan";
 }
@@ -85,4 +85,13 @@ export async function resumenLimites(tenantId: string) {
     limites,
     uso: { equipo, pipelines: nPipelines, etapas, documentos },
   };
+}
+
+/**
+ * Puede separar call setting y closing en el pipeline y en el panel: planes con las dos
+ * llamadas (Pro y Premium) y las superadministradoras (plan interno).
+ */
+export async function veLasDosLlamadas(tenantId: string, esSuperadmin = false): Promise<boolean> {
+  if (esSuperadmin) return true;
+  return limitesDePlan(await planDeCuenta(tenantId)).objetivos === 2;
 }

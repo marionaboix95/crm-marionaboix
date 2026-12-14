@@ -4,6 +4,7 @@ import { and, eq, asc } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getCurrentMember, ownerFilter } from "@/lib/team";
 import { countDocumentsByContact } from "@/lib/documents";
+import { veLasDosLlamadas } from "@/lib/limites";
 import { PipelineWorkspace } from "@/components/pipeline/PipelineWorkspace";
 import type { Pipeline, DealWithContact } from "@/types";
 
@@ -73,6 +74,7 @@ export default async function PipelinePage() {
     <PipelineWorkspace
       pipelines={pipelinesWithStages}
       deals={dealsForClient}
+      dosLlamadas={await veLasDosLlamadas(member.tenantId, member.esSuperadmin)}
     />
   );
 }
