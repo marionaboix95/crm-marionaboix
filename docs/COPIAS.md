@@ -23,8 +23,11 @@
 
 ## Secreto necesario
 
-`BACKUP_DATABASE_URL` en Settings > Secrets and variables > Actions: la misma cadena que
-`DATABASE_URL` en Vercel. Si trae el puerto 6543 el workflow usa el 5432 (session pooler).
+`BACKUP_DATABASE_URL` en Settings > Secrets and variables > Actions. Es la conexion del rol
+`copias` (solo lectura: `pg_read_all_data` + `bypassrls`), creado el 14 dic 2026 desde el SQL
+editor con contrasena generada por Postgres (nadie la ha escrito). Para cambiarla se vuelve a
+ejecutar ese mismo SQL (alter role copias ... password) y se actualiza el secreto.
+Primera copia correcta: 14 dic 2026 (486 KB cifrada).
 
 ## Como restaurar
 
