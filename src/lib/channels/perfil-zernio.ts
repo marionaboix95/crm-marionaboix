@@ -34,7 +34,21 @@ export async function asegurarPerfilZernio(
   const existente = await perfilZernioDe(tenantId);
   if (existente) return { ok: true, profileId: existente };
   // La cuenta original sin ZERNIO_PROFILE_ID tambien necesita perfil: Zernio exige
-  // profileId para conectar ("profileId is required"). Se le crea uno como a las demas.
+  // profileId para conectar ("profileId is required"). Usa el perfil que ya existe en
+  // Zernio (el Default) en vez de crear otro: el plan gratis no deja crear mas.
+  if (tenantId === (await resolveDefaultTenantId())) {
+    const lista = await zernioFetch<Record<string, unknown>>("/profiles");
+    if (lista.success) {
+      const d = lista.data as { data?: unknown; profiles?: unknown };
+      const perfiles = (Array.isArray(d.data) ? d.data : Array.isArray(d.profiles) ? d.profiles : Array.isArray(lista.data) ? lista.data : []) as (ZernioProfile & { isDefault?: boolean })[];
+      const elegido = perfiles.find((p) => p.isDefault) ?? perfiles.find((p) => /default/i.test(p.name ?? "")) ?? perfiles[0];
+      const id = elegido ? elegido._id ?? elegido.id ?? null : null;
+      if (id) {
+        await db.update(tenants).set({ zernioProfileId: id, updatedAt: new Date() }).where(eq(tenants.id, tenantId));
+        return { ok: true, profileId: id };
+      }
+    }
+  }
 
   const [cuenta] = await db.select({ nombre: tenants.name }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
   if (!cuenta) return { ok: false, error: "Cuenta no encontrada" };
