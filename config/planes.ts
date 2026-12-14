@@ -31,6 +31,8 @@ export interface LimitesPlan {
   objetivos: 1 | 2;
   /** Cuentas de Instagram + Facebook incluidas (la principal cuenta). Comparten las respuestas. */
   cuentas: number;
+  /** Variantes activas a la vez en el test A/B de la IA (0 = sin test A/B). */
+  testAB: number;
 }
 
 export interface PlanCatalogo {
@@ -87,7 +89,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     precio: 47,
     descripcion: "Para empezar: unas 40 conversaciones al mes.",
     extras: false,
-    limites: { equipo: 2, pipelines: 1, etapas: 6, documentos: 5, analisisMes: 0, objetivos: 1, cuentas: 1 },
+    limites: { equipo: 2, pipelines: 1, etapas: 6, documentos: 5, analisisMes: 0, objetivos: 1, cuentas: 1, testAB: 0 },
   },
   {
     id: "basico",
@@ -95,7 +97,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     mensajesMes: 1000,
     precio: 97,
     descripcion: "Para negocios en marcha: unas 100 conversaciones al mes.",
-    limites: { equipo: 5, pipelines: 3, etapas: 10, documentos: 20, analisisMes: 1, objetivos: 1, cuentas: 1 },
+    limites: { equipo: 5, pipelines: 3, etapas: 10, documentos: 20, analisisMes: 1, objetivos: 1, cuentas: 1, testAB: 0 },
   },
   {
     id: "pro",
@@ -104,7 +106,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     precio: 247,
     descripcion: "Para cuentas con movimiento: unas 400 conversaciones al mes.",
     destacado: true,
-    limites: { equipo: 15, pipelines: 10, etapas: 25, documentos: 50, analisisMes: 3, objetivos: 2, cuentas: 1 },
+    limites: { equipo: 15, pipelines: 10, etapas: 25, documentos: 50, analisisMes: 3, objetivos: 2, cuentas: 1, testAB: 1 },
   },
   {
     id: "premium",
@@ -112,7 +114,7 @@ export const PLANES_CATALOGO: PlanCatalogo[] = [
     mensajesMes: 12000,
     precio: 597,
     descripcion: "Para mucho volumen: unas 1.200 conversaciones al mes.",
-    limites: { equipo: null, pipelines: null, etapas: null, documentos: 150, analisisMes: 10, objetivos: 2, cuentas: 3 },
+    limites: { equipo: null, pipelines: null, etapas: null, documentos: 150, analisisMes: 10, objetivos: 2, cuentas: 3, testAB: 3 },
   },
 ];
 

@@ -48,7 +48,9 @@ y se puede cambiar.
 ## 3. Test A/B de la IA (Cerebro → Test A/B)
 
 La base es el cerebro tal cual. Cada variante añade instrucciones encima y se lleva un % de las
-conversaciones nuevas (máx. 3 activas, la base ≥ 10 %). Cada conversación mantiene su versión.
+conversaciones nuevas (la base ≥ 10 %). Por plan (Mariona, 15 dic 2026: «en planes superiores»):
+Inicio y Básico sin test A/B; Pro 1 variante activa; Premium hasta 3 (`testAB` en config/planes.ts).
+Si una cuenta baja de plan, sus conversaciones vuelven a la versión base. Cada conversación mantiene su versión.
 Sin ganador hasta 50 respuestas por versión.
 
 ## 4. Administradora

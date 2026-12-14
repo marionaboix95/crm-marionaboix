@@ -15,6 +15,9 @@ export async function listarVariantes(tenantId: string) {
  * siempre la misma. Devuelve el bloque que hay que anadir al prompt ("" para la base).
  */
 export async function bloqueVarianteDeConversacion(tenantId: string, conversationId: string, actual: string | null): Promise<string> {
+  // Plan sin test A/B (o que ha bajado de plan): todas las conversaciones con la base.
+  const { variantesPermitidas } = await import("@/lib/limites");
+  if ((await variantesPermitidas(tenantId)) === 0) return "";
   const variantes = await listarVariantes(tenantId);
   let id = actual;
   if (!id) {

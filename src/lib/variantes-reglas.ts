@@ -10,6 +10,7 @@
 export const BASE = "base";
 export const MAX_VARIANTES = 3;
 export const MIN_BASE = 10;
+export const MENSAJE_SIN_TEST = "El test A/B está en los planes Pro (1 variante) y Premium (hasta 3). Mejora tu plan en «Mi plan» para usarlo.";
 
 export interface VarianteReparto {
   id: string;

@@ -4,7 +4,8 @@ import { variantesIa } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/api-auth";
 import { listarVariantes } from "@/lib/variantes";
-import { validarReparto } from "@/lib/variantes-reglas";
+import { MENSAJE_SIN_TEST, validarReparto } from "@/lib/variantes-reglas";
+import { variantesPermitidas } from "@/lib/limites";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     ...(typeof b?.porcentaje === "number" ? { porcentaje: Math.round(b.porcentaje) } : {}),
     ...(typeof b?.activa === "boolean" ? { activa: b.activa } : {}),
   };
+  if (cambios.activa === true && !v.activa) {
+    const permitidas = await variantesPermitidas(auth.member.tenantId);
+    if (permitidas === 0) return NextResponse.json({ error: MENSAJE_SIN_TEST }, { status: 403 });
+    if (actuales.filter((x) => x.activa).length >= permitidas) {
+      return NextResponse.json({ error: `Tu plan permite ${permitidas} ${permitidas === 1 ? "variante activa" : "variantes activas"} a la vez.` }, { status: 403 });
+    }
+  }
   const error = validarReparto(actuales.map((x) => (x.id === id ? { ...x, ...cambios } : x)));
   if (error) return NextResponse.json({ error }, { status: 400 });
   await db.update(variantesIa).set({ ...cambios, updatedAt: new Date() }).where(and(eq(variantesIa.id, id), eq(variantesIa.tenantId, auth.member.tenantId)));

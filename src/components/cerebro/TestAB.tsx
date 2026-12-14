@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlaskConical, Pause, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { MAX_VARIANTES, porcentajeBase } from "@/lib/variantes-reglas";
+import Link from "next/link";
+import { MENSAJE_SIN_TEST, porcentajeBase } from "@/lib/variantes-reglas";
 
 interface Variante { id: string; nombre: string; instrucciones: string; porcentaje: number; activa: boolean }
 
@@ -19,10 +20,14 @@ export function TestAB({ esAdmin }: { esAdmin: boolean }) {
   const [nombre, setNombre] = useState("");
   const [instrucciones, setInstrucciones] = useState("");
   const [porcentaje, setPorcentaje] = useState(50);
+  const [permitidas, setPermitidas] = useState<number | null>(null);
 
   const cargar = useCallback(async () => {
     const r = await fetch("/api/variantes");
-    if (r.ok) setVariantes((await r.json()).variantes);
+    if (!r.ok) return;
+    const d = await r.json();
+    setVariantes(d.variantes);
+    setPermitidas(d.permitidas ?? 0);
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -54,6 +59,13 @@ export function TestAB({ esAdmin }: { esAdmin: boolean }) {
         base y se queda con el {porcentajeBase(variantes)} %. Cada conversación mantiene su versión hasta el final.
       </p>
 
+      {permitidas === 0 && (
+        <div className="mt-3 rounded-xl border border-dashed p-3 text-sm">
+          <p className="text-muted-foreground">{MENSAJE_SIN_TEST}</p>
+          <Link href="/plan" className="mt-2 inline-block rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Ver planes</Link>
+        </div>
+      )}
+
       {variantes.length > 0 && (
         <div className="mt-3 space-y-2">
           {variantes.map((v) => (
@@ -75,7 +87,12 @@ export function TestAB({ esAdmin }: { esAdmin: boolean }) {
         </div>
       )}
 
-      {esAdmin && activas.length < MAX_VARIANTES && (
+      {esAdmin && permitidas !== null && permitidas > 0 && activas.length >= permitidas && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Tu plan permite {permitidas} {permitidas === 1 ? "variante activa" : "variantes activas"} a la vez. Pausa o borra una para probar otra.
+        </p>
+      )}
+      {esAdmin && permitidas !== null && activas.length < permitidas && (
         <form onSubmit={crear} className="mt-4 space-y-2">
           <div className="flex flex-wrap gap-1.5">
             {IDEAS.map((i) => (

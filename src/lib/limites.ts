@@ -11,7 +11,7 @@ import { PLANES_CATALOGO, type LimitesPlan } from "../../config/planes";
  */
 export type Recurso = "equipo" | "pipelines" | "etapas" | "documentos";
 
-const SIN_LIMITE: LimitesPlan = { equipo: null, pipelines: null, etapas: null, documentos: 50, analisisMes: 10, objetivos: 2, cuentas: 50 };
+const SIN_LIMITE: LimitesPlan = { equipo: null, pipelines: null, etapas: null, documentos: 50, analisisMes: 10, objetivos: 2, cuentas: 50, testAB: 3 };
 
 export function limitesDePlan(planId: string | null | undefined): LimitesPlan {
   if (planId === "interno") return SIN_LIMITE;
@@ -94,4 +94,9 @@ export async function resumenLimites(tenantId: string) {
 export async function veLasDosLlamadas(tenantId: string, esSuperadmin = false): Promise<boolean> {
   if (esSuperadmin) return true;
   return limitesDePlan(await planDeCuenta(tenantId)).objetivos === 2;
+}
+
+/** Variantes activas que permite el test A/B del plan (0 = el plan no tiene test A/B). */
+export async function variantesPermitidas(tenantId: string): Promise<number> {
+  return limitesDePlan(await planDeCuenta(tenantId)).testAB;
 }
