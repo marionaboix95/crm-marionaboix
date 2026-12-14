@@ -110,6 +110,16 @@ export async function estadoInicio(tenantId: string): Promise<EstadoInicio> {
 }
 
 /** Enciende el agente en los canales conectados (Instagram y/o Facebook). */
+/** Apaga la IA en Instagram y Facebook (se vuelve a encender con activarSetter). */
+export async function pausarSetter(tenantId: string): Promise<void> {
+  for (const channel of ["instagram", "facebook"] as const) {
+    await db
+      .update(agentConfigs)
+      .set({ enabled: false, updatedAt: new Date() })
+      .where(and(eq(agentConfigs.tenantId, tenantId), eq(agentConfigs.channel, channel)));
+  }
+}
+
 export async function activarSetter(tenantId: string): Promise<string[]> {
   const canales = await db.select({ platform: channelAccounts.platform }).from(channelAccounts)
     .where(and(eq(channelAccounts.tenantId, tenantId), eq(channelAccounts.status, "active")));

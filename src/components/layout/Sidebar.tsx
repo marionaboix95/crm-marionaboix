@@ -154,7 +154,7 @@ export function SidebarBrand() {
   );
 }
 
-/** % de la guia de inicio mientras no este completada (null = no mostrar). */
+/** % de la guia de inicio; -1 = ya completada (se muestra «Mi setter» para pausarlo o revisarlo). */
 function useGuiaInicio(pathname: string): number | null {
   const [pct, setPct] = useState<number | null>(null);
   useEffect(() => {
@@ -162,7 +162,7 @@ function useGuiaInicio(pathname: string): number | null {
     let vivo = true;
     fetch("/api/onboarding", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((e) => vivo && setPct(e && !e.completada ? e.porcentaje : null))
+      .then((e) => vivo && setPct(e ? (e.completada ? -1 : e.porcentaje) : null))
       .catch(() => {});
     return () => {
       vivo = false;
@@ -267,7 +267,7 @@ function NavUsuariaLista({ className, pathname }: { className?: string; pathname
   const guia = useGuiaInicio(pathname);
   const sections = construirSecciones(esAdmin);
   if (guia !== null) {
-    sections.unshift({ items: [{ href: "/inicio", label: `Empieza aquí · ${guia}%`, icon: Rocket }] });
+    sections.unshift({ items: [{ href: "/inicio", label: guia === -1 ? "Mi setter" : `Empieza aquí · ${guia}%`, icon: Rocket }] });
   }
 
   return (

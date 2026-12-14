@@ -73,6 +73,7 @@ export function GuiaInicio({ esAdmin }: { esAdmin: boolean }) {
     if (!r.ok) return toast.error(b.error ?? "No se pudo guardar");
     setEstado(b);
     if (a === "activar") toast.success("¡Tu setter de IA ya está contestando!");
+    if (a === "pausar") toast.success("Setter pausado: ya no contesta. Lo puedes volver a activar aquí cuando quieras.");
   }
 
   if (!estado) return <p className="text-sm text-muted-foreground">Cargando...</p>;
@@ -130,6 +131,13 @@ export function GuiaInicio({ esAdmin }: { esAdmin: boolean }) {
                 <p className="text-sm text-muted-foreground">{p.texto}</p>
                 {p.id === "activar" && !p.hecho && !estado.puedeActivar && (
                   <p className="text-xs text-amber-600">Antes te falta: {estado.faltaParaActivar.join(", ")}.</p>
+                )}
+                {p.id === "activar" && p.hecho && esAdmin && (
+                  <div className="pt-2">
+                    <Button size="sm" variant="outline" disabled={ocupado !== null} onClick={() => accion("pausar")} className="cursor-pointer">
+                      {ocupado === "pausar" ? "Pausando..." : "Pausar mi setter"}
+                    </Button>
+                  </div>
                 )}
                 {listo && esAdmin && p.id !== "activar" && p.id !== "instagram" && p.id !== "facebook" && (
                   <div className="pt-2">

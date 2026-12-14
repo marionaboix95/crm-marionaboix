@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, requireMember } from "@/lib/api-auth";
-import { activarSetter, estadoInicio, guardarFlag } from "@/lib/onboarding";
+import { activarSetter, estadoInicio, guardarFlag, pausarSetter } from "@/lib/onboarding";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,9 @@ export async function POST(request: NextRequest) {
       break;
     case "etapas_ok":
       await guardarFlag(tenantId, { etapas: "ok" });
+      break;
+    case "pausar":
+      await pausarSetter(tenantId);
       break;
     case "terminar":
       await guardarFlag(tenantId, { completada: true });
