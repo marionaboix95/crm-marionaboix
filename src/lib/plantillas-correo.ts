@@ -36,18 +36,18 @@ interface Texto {
 
 const TEXTOS: Record<TipoPlantilla, Texto> = {
   invitacion: {
-    titulo: (m) => `Te sumaron a ${m}`,
+    titulo: (m) => `Te han añadido a ${m}`,
     entrada:
-      "Ya tenes tu lugar en el equipo. Solo falta que elijas una contrasena para entrar.",
-    boton: "Elegir mi contrasena",
-    nota: "Si no esperabas esta invitacion, podes ignorar este correo: sin definir la contrasena, la cuenta no se usa.",
+      "Ya tienes tu sitio en el equipo. Solo falta que elijas una contraseña para entrar.",
+    boton: "Elegir mi contraseña",
+    nota: "Si no esperabas esta invitación, puedes ignorar este correo: sin elegir contraseña, la cuenta no se usa.",
   },
   recuperacion: {
-    titulo: (m) => `Volver a entrar a ${m}`,
+    titulo: (m) => `Vuelve a entrar en ${m}`,
     entrada:
-      "Pediste recuperar el acceso. Este enlace te deja elegir una contrasena nueva.",
-    boton: "Elegir una contrasena nueva",
-    nota: "Si no pediste esto, ignora el correo: tu contrasena actual sigue funcionando y nadie entro.",
+      "Has pedido recuperar el acceso. Con este enlace puedes elegir una contraseña nueva.",
+    boton: "Elegir una contraseña nueva",
+    nota: "Si no lo has pedido tú, ignora este correo: tu contraseña actual sigue funcionando y nadie ha entrado.",
   },
 };
 
@@ -86,10 +86,10 @@ ${cabecera}
 <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:${m.colorPrimario};color:${sobrePrimario};font-size:15px;font-weight:600;text-decoration:none;">${escapar(t.boton)}</a>
 </td></tr>
 <tr><td style="padding:8px 32px 0;">
-<p style="margin:0;font-size:12px;line-height:1.6;color:#98a2b3;">Si el boton no funciona, copia este enlace en el navegador:<br /><a href="{{ .ConfirmationURL }}" style="color:#667085;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+<p style="margin:0;font-size:12px;line-height:1.6;color:#98a2b3;">Si el botón no funciona, copia este enlace en el navegador:<br /><a href="{{ .ConfirmationURL }}" style="color:#667085;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
 </td></tr>
 <tr><td style="padding:20px 32px 28px;">
-<p style="margin:0;font-size:12px;line-height:1.6;color:#98a2b3;">${escapar(t.nota)} El enlace sirve una sola vez y vence en 24 horas.</p>
+<p style="margin:0;font-size:12px;line-height:1.6;color:#98a2b3;">${escapar(t.nota)} El enlace sirve una sola vez y caduca en 24 horas.</p>
 </td></tr>
 </table>
 <p style="margin:16px 0 0;font-size:11px;color:#98a2b3;">${escapar(m.nombre)} &middot; enviado a {{ .Email }}</p>
