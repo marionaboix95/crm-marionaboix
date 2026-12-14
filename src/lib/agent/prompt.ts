@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { resolveDefaultTenantId } from "@/lib/tenants";
-import { esObjetivo, estrategiaBase, type Objetivo, type OpcionesObjetivo } from "@/lib/estrategia";
+import { esObjetivo, estrategiaBase, bloqueEnlaces, type Objetivo, type OpcionesObjetivo } from "@/lib/estrategia";
 import { limitesDePlan } from "@/lib/limites";
 import { bloqueIdioma } from "@/lib/idiomas";
 import { cerebros, contacts, crmSettings, deals, pipelineStages, pipelines, tenants } from "@/db/schema";
@@ -103,7 +103,9 @@ export async function getSystemPromptTemplate(tenantId: string): Promise<string>
   }
 
   // Cuenta original (Mariona): sus instrucciones del Cerebro, y si no, su cerebro de config.
-  if (propias) return propias;
+  // Los enlaces de agenda del Cerebro (principal y con condicion) van siempre: si no, la IA
+  // no tiene que enlace mandar.
+  if (propias) return propias + bloqueEnlaces(objetivo, opciones);
   try {
     const [row] = await db
       .select()

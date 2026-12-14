@@ -135,7 +135,7 @@ ${CALL_SETTING}
 
 ${CLOSING}`;
 
-function bloqueEnlaces(objetivo: Objetivo, o: OpcionesObjetivo): string {
+export function bloqueEnlaces(objetivo: Objetivo, o: OpcionesObjetivo): string {
   const lineas: string[] = [];
   if ((objetivo === "call_setting" || objetivo === "ambos") && o.enlaceSetting) lineas.push(`- Llamada de conocimiento (call setting): ${o.enlaceSetting}`);
   if ((objetivo === "closing" || objetivo === "ambos") && o.enlaceClosing) lineas.push(`- Llamada de venta (closing): ${o.enlaceClosing}`);
