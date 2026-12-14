@@ -9,6 +9,7 @@ import { MobileNav } from "./MobileNav";
 import { NotificationBell } from "./NotificationBell";
 import { SelectorTema } from "./SelectorTema";
 import { CambioVista } from "./CambioVista";
+import { InterruptorSetter } from "./InterruptorSetter";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { esVistaAdmin } from "@/lib/vista";
@@ -52,6 +53,7 @@ export function Header() {
         </div>
       </div>
 
+      <InterruptorSetter />
       <CambioVista />
       <SelectorTema />
       <NotificationBell />
