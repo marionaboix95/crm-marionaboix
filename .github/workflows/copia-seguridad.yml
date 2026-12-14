@@ -1,0 +1,97 @@
+# Copia de seguridad de la base de datos (Supabase) cada noche.
+#
+# - Hace pg_dump de toda la base (incluidos los usuarios de Auth) y la cifra con age.
+#   Solo se puede abrir con la llave privada, que NO esta en el repo (la guarda Mariona).
+# - Guarda la copia cifrada en GitHub: Actions > "Copia de seguridad" > Artifacts
+#   (30 dias; la del dia 1 de cada mes, 90 dias).
+# - Deja las 7 ultimas en la rama "copias" para que la tarea programada de Claude
+#   las suba al Drive compartido de GoodWood.
+#
+# Necesita un secreto del repo: BACKUP_DATABASE_URL (la conexion de Supabase, la misma
+# que DATABASE_URL en Vercel). Si usa el puerto 6543 se cambia solo al 5432 (session pooler).
+# Como restaurar: docs/COPIAS.md
+
+name: Copia de seguridad
+
+on:
+  schedule:
+    - cron: "15 2 * * *" # 03:15 en Espana (invierno)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: copia-seguridad
+  cancel-in-progress: false
+
+env:
+  AGE_PUBLIC_KEY: age1dzsmmv4nfspjn87rdeqyeand60dnwy76z83klxg40lsnd20lnsjsjwyrj9
+
+jobs:
+  copia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Instalar pg_dump 17 y age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Volcar y cifrar
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${URL:-}" ]; then echo "Falta el secreto BACKUP_DATABASE_URL"; exit 1; fi
+          URL="${URL/:6543\//:5432/}"
+          FECHA=$(date -u +%Y-%m-%d)
+          echo "FECHA=$FECHA" >> "$GITHUB_ENV"
+          mkdir -p salida
+          /usr/lib/postgresql/17/bin/pg_dump "$URL" --format=custom --no-owner --no-privileges \
+            --file=base.dump
+          /usr/lib/postgresql/17/bin/pg_restore --list base.dump > lista.txt
+          TABLAS=$(grep -c " TABLE DATA " lista.txt || true)
+          echo "Tablas con datos: $TABLAS"
+          if [ "$TABLAS" -lt 5 ]; then echo "La copia parece vacia"; exit 1; fi
+          age -r "$AGE_PUBLIC_KEY" -o "salida/crm-settervia-$FECHA.dump.age" base.dump
+          rm -f base.dump
+          ls -lh salida
+
+      - name: Guardar en GitHub (30 dias)
+        if: ${{ !endsWith(env.FECHA, '-01') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: copia-${{ env.FECHA }}
+          path: salida/
+          retention-days: 30
+
+      - name: Guardar en GitHub (copia mensual, 90 dias)
+        if: ${{ endsWith(env.FECHA, '-01') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: copia-mensual-${{ env.FECHA }}
+          path: salida/
+          retention-days: 90
+
+      - name: Dejar las 7 ultimas en la rama copias
+        run: |
+          set -euo pipefail
+          git config --global user.name "copia-seguridad"
+          git config --global user.email "copia-seguridad@users.noreply.github.com"
+          git clone --quiet --depth 1 --branch copias \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" rama \
+            || { git init --quiet rama; git -C rama checkout --quiet -b copias; }
+          cp salida/*.age rama/
+          cd rama
+          ls -1 crm-settervia-*.dump.age | sort | head -n -7 | xargs -r rm -f
+          printf 'Copias cifradas del CRM (solo las 7 ultimas). Como restaurar: docs/COPIAS.md en main.\n' > README.md
+          # Un solo commit sin historial, para que la rama no crezca
+          git checkout --quiet --orphan nueva
+          git add -A
+          git commit --quiet -m "Copia $FECHA"
+          git push --quiet --force \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" nueva:copias
