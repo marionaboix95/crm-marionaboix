@@ -59,6 +59,13 @@ jobs:
           if [ "$TABLAS" -lt 5 ]; then echo "La copia parece vacia"; exit 1; fi
           age -r "$AGE_PUBLIC_KEY" -o "salida/crm-settervia-$FECHA.dump.age" base.dump
           rm -f base.dump
+          # Recuento de clientes (sin datos de nadie) para avisar a Mariona del primer cliente
+          /usr/lib/postgresql/17/bin/psql "$URL" -At -F ': ' -c "
+            select 'en_prueba', count(*) from tenants where not cortesia and cuenta_principal_id is null and estado_pago = 'prueba'
+            union all
+            select 'de_pago', count(*) from tenants where not cortesia and cuenta_principal_id is null and estado_pago in ('activa','impago','pausada')
+          " > estado.txt
+          cat estado.txt
           ls -lh salida
 
       - name: Guardar en GitHub (30 dias)
@@ -86,6 +93,7 @@ jobs:
             "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" rama \
             || { git init --quiet rama; git -C rama checkout --quiet -b copias; }
           cp salida/*.age rama/
+          { echo "fecha: $FECHA"; cat estado.txt; } > rama/estado.txt
           cd rama
           ls -1 crm-settervia-*.dump.age | sort | head -n -7 | xargs -r rm -f
           printf 'Copias cifradas del CRM (solo las 7 ultimas). Como restaurar: docs/COPIAS.md en main.\n' > README.md
