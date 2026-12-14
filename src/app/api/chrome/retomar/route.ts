@@ -3,7 +3,7 @@ import { requireCuentaOriginal } from "@/lib/api-auth";
 import { buscarParaRetomar } from "@/lib/instagram-chrome";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 /** Busca conversaciones sin contestar hace más de 24 h y propone el mensaje para retomarlas. */
 export async function POST() {

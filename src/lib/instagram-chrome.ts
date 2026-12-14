@@ -478,6 +478,101 @@ export async function vincularAperturas(tenantId: string, contactId: string, con
  * Siempre se proponen: Mariona los revisa antes.
  */
 export async function buscarParaRetomar(tenantId: string, ahora = new Date()) {
+  const desdeZernio = await retomarDesdeZernio(tenantId, ahora).catch((err) => {
+    console.error("[chrome] retomar zernio", err instanceof Error ? err.message : err);
+    return { revisados: 0, propuestos: 0, noLeads: 0 };
+  });
+  const delCrm = await retomarDelCrm(tenantId, ahora);
+  return {
+    revisados: desdeZernio.revisados + delCrm.revisados,
+    propuestos: desdeZernio.propuestos + delCrm.propuestos,
+    noLeads: desdeZernio.noLeads + delCrm.noLeads,
+  };
+}
+
+/**
+ * Las conversaciones que nunca entraron al CRM (antes solo se guardaba a quien ya estaba
+ * dado de alta) se miran en el historial de Zernio; solo se importa a quien es un lead.
+ */
+async function retomarDesdeZernio(tenantId: string, ahora: Date) {
+  const { iterateConversations, listMessages } = await import("@/lib/zernio/inbox");
+  const { hasZernioKey } = await import("@/lib/zernio/client");
+  const { importarUnaConversacion } = await import("@/lib/channels/backfill");
+  const { getAccountByZernioId } = await import("@/lib/channels/accounts");
+  const { redactarRetomar } = await import("@/lib/agent/retomar");
+  const res = { revisados: 0, propuestos: 0, noLeads: 0 };
+  if (!hasZernioKey()) return res;
+  const inicio = Date.now();
+  const [cerebro] = await db.select({ instrucciones: cerebros.instrucciones, negocio: cerebros.negocio }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
+
+  const candidatos = [];
+  for await (const pagina of iterateConversations({ platform: "instagram" }, 5)) {
+    for (const conv of pagina) {
+      const t = conv.updatedTime ? new Date(conv.updatedTime).getTime() : 0;
+      if (!t || ahora.getTime() - t < 23 * 3600 * 1000 || ahora.getTime() - t > 30 * DIA) continue;
+      const cuenta = await getAccountByZernioId(conv.accountId);
+      if (!cuenta || cuenta.tenantId !== tenantId) continue;
+      const [ya] = await db
+        .select({ id: conversations.id, lastDirection: conversations.lastDirection })
+        .from(conversations)
+        .where(and(eq(conversations.tenantId, tenantId), eq(conversations.provider, "zernio"), eq(conversations.externalId, conv.id)))
+        .limit(1);
+      if (ya) continue; // ya esta en el CRM: lo mira retomarDelCrm
+      candidatos.push(conv);
+    }
+    if (candidatos.length >= 40) break;
+  }
+
+  for (const conv of candidatos.slice(0, 40)) {
+    if (Date.now() - inicio > 200_000) break;
+    const r = await listMessages(conv.id, { accountId: conv.accountId, limit: 16, sortOrder: "desc" });
+    if (!r.success) continue;
+    const lista = (r.data.messages ?? r.data.data ?? []).filter((m) => !m.isDeleted);
+    if (!lista.length || lista[0].direction !== "incoming") continue;
+    res.revisados++;
+    const chat = lista
+      .slice()
+      .reverse()
+      .map((m) => ({ de: m.direction === "incoming" ? "Cliente" : "Mariona", texto: m.message?.trim() || "[adjunto]" }));
+    const nombre = nombreUsable(conv.participantName);
+    const borrador = await redactarRetomar({ tenantId, instrucciones: cerebro?.instrucciones ?? "", negocio: cerebro?.negocio ?? "", nombre, chat });
+    if (!borrador.esLead) {
+      res.noLeads++;
+      continue;
+    }
+    await importarUnaConversacion(tenantId, conv, 60);
+    const [fila] = await db
+      .select({ id: conversations.id, contactId: conversations.contactId, lastInboundAt: conversations.lastInboundAt, handle: conversations.participantHandle })
+      .from(conversations)
+      .where(and(eq(conversations.tenantId, tenantId), eq(conversations.provider, "zernio"), eq(conversations.externalId, conv.id)))
+      .limit(1);
+    if (!fila?.contactId) continue;
+    const ultimo = new Date(lista[0].sentAt ?? lista[0].createdAt ?? conv.updatedTime ?? ahora);
+    const usuario = (fila.handle ?? (conv as { participantUsername?: string }).participantUsername ?? conv.participantName ?? "").replace(/^@/, "");
+    if (!usuario) continue;
+    await db
+      .insert(enviosChrome)
+      .values({
+        tenantId,
+        clave: `ret:${fila.id}:${(fila.lastInboundAt ?? ultimo).toISOString()}`,
+        tipo: "retomar",
+        flujo: "retomar",
+        paso: 1,
+        contactId: fila.contactId,
+        conversationId: fila.id,
+        usuarioIg: usuario,
+        nombre,
+        texto: borrador.mensaje,
+        motivo: `Sin contestar desde hace ${Math.floor((ahora.getTime() - ultimo.getTime()) / DIA)} días · ${borrador.motivo}${fila.handle ? "" : " · búscala por su nombre en Instagram"}`,
+        estado: "propuesto",
+      })
+      .onConflictDoNothing();
+    res.propuestos++;
+  }
+  return res;
+}
+
+async function retomarDelCrm(tenantId: string, ahora: Date) {
   const hilos = await db
     .select({
       id: conversations.id,

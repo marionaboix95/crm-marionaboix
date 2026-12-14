@@ -127,12 +127,21 @@ export async function backfillFromZernio(
   return result;
 }
 
+/**
+ * Importa UNA conversacion (y su historial) aunque la persona no este en el CRM. Lo usa
+ * «retomar conversaciones» de la cuenta original, solo con quien la IA ve como lead.
+ */
+export async function importarUnaConversacion(tenantId: string, conv: ZernioConversation, limit = 60): Promise<number | null> {
+  return importConversation(tenantId, conv, limit, Date.now(), true);
+}
+
 /** @returns cantidad de mensajes importados, o null si la conversacion se salteo. */
 async function importConversation(
   tenantId: string,
   conv: ZernioConversation,
   limit: number,
-  startedAt: number
+  startedAt: number,
+  forzarContacto = false
 ): Promise<number | null> {
   if (!isChannel(conv.platform)) return null;
   const channel = conv.platform;
@@ -156,7 +165,7 @@ async function importConversation(
     handle: (conv as { participantUsername?: string | null }).participantUsername ?? null,
   };
   // Solo CRM: el historial de Instagram no se importa salvo de quien ya esta dado de alta.
-  const contactId = soloContactosCrm(channel)
+  const contactId = soloContactosCrm(channel) && !forzarContacto
     ? await findExistingContactByIdentity(identityInput)
     : await findOrCreateContactByIdentity(identityInput);
   if (!contactId) return null;
@@ -170,7 +179,7 @@ async function importConversation(
     externalId: conv.id,
     participantId,
     participantName: conv.participantName ?? null,
-    participantHandle: null,
+    participantHandle: (conv as { participantUsername?: string | null }).participantUsername ?? null,
     participantPicture: conv.participantPicture ?? null,
     metadata: conv.metadata,
   });
