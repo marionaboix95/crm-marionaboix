@@ -5,6 +5,25 @@ import { and, asc, eq, type SQL } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { ID_MIEMBRO_LOCAL, modoLocal } from "@/lib/modo-local";
+import { COOKIE_DISPOSITIVO } from "@/lib/dispositivo";
+
+/**
+ * Sesion que entro gracias a un dispositivo de confianza que ya se quito desde
+ * Seguridad: se trata como sin sesion hasta que vuelva a poner el codigo.
+ */
+async function sesionConDispositivoQuitado(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+): Promise<boolean> {
+  let valor: string | undefined;
+  try {
+    valor = (await cookies()).get(COOKIE_DISPOSITIVO)?.value;
+  } catch {
+    valor = undefined;
+  }
+  const { verificacionPendiente } = await import("@/lib/dispositivos");
+  return (await verificacionPendiente(supabase, userId, valor)) !== null;
+}
 
 /**
  * Equipo y visibilidad.
@@ -159,6 +178,7 @@ export async function getCurrentMember(): Promise<TeamMember | null> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
+  if (await sesionConDispositivoQuitado(supabase, user.id)) return null;
 
   const [row] = await db
     .select()
@@ -200,6 +220,7 @@ export async function getUsuarioSesion(): Promise<typeof teamMembers.$inferSelec
       data: { user },
     } = await supabase.auth.getUser();
     id = user?.id;
+    if (id && (await sesionConDispositivoQuitado(supabase, id))) return null;
   }
   if (!id) return null;
   const [row] = await db.select().from(teamMembers).where(eq(teamMembers.id, id)).limit(1);

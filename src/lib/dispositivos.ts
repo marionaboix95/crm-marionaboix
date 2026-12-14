@@ -9,6 +9,7 @@ import {
   COOKIE_DISPOSITIVO,
   DIAS_CONFIANZA,
   crearCookieDispositivo,
+  destinoVerificacion,
   leerCookieDispositivo,
   nuevoDispositivo,
 } from "@/lib/dispositivo";
@@ -72,6 +73,28 @@ export async function dispositivoDeConfianza(valor: string | undefined, userId: 
     )
     .limit(1);
   return Boolean(fila);
+}
+
+/**
+ * El middleware (edge) solo puede comprobar la firma de la cookie del dispositivo, no que
+ * siga guardado. Esta es la comprobacion completa, en el servidor: si la sesion entra solo
+ * gracias a un dispositivo que se quito desde Seguridad, devuelve adonde mandarla a poner
+ * el codigo otra vez. null = la sesion esta bien.
+ */
+export async function verificacionPendiente(
+  supabase: { auth: { mfa: { getAuthenticatorAssuranceLevel: () => Promise<{ data: { currentLevel: string | null; nextLevel: string | null } | null }> } } },
+  userId: string,
+  valorCookie: string | undefined
+): Promise<"/auth/verificar" | "/auth/nuevo-dispositivo" | null> {
+  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const base = {
+    nivelActual: nivel?.currentLevel,
+    nivelSiguiente: nivel?.nextLevel,
+    correoPlataforma: correoActivo(),
+  };
+  // Sin necesidad de codigo no se consulta la base.
+  if (destinoVerificacion({ ...base, dispositivoValido: false }) === null) return null;
+  return destinoVerificacion({ ...base, dispositivoValido: await dispositivoDeConfianza(valorCookie, userId) });
 }
 
 export async function tieneDispositivos(userId: string): Promise<boolean> {

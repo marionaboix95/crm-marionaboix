@@ -81,3 +81,23 @@ export async function leerCookieDispositivo(
 export function nuevoDispositivo(userId: string, ahora = Date.now()): Dispositivo {
   return { u: userId, d: crypto.randomUUID(), e: ahora + DIAS_CONFIANZA * 24 * 3600 * 1000 };
 }
+
+/**
+ * Adonde mandar a verificar una sesion que no ha puesto el codigo (nivel aal1) cuando
+ * se exige codigo (tiene app de verificacion o hay correo de la plataforma) y su
+ * dispositivo ya no es de confianza (cookie invalida, o se quito desde Seguridad).
+ * null = no hace falta nada. Es la misma regla que aplica el middleware, pero aqui
+ * `dispositivoValido` ya incluye que la fila siga en la base.
+ */
+export function destinoVerificacion(o: {
+  nivelActual?: string | null;
+  nivelSiguiente?: string | null;
+  correoPlataforma: boolean;
+  dispositivoValido: boolean;
+}): "/auth/verificar" | "/auth/nuevo-dispositivo" | null {
+  if (o.nivelActual === "aal2") return null;
+  const tieneApp = o.nivelSiguiente === "aal2";
+  if (!tieneApp && !o.correoPlataforma) return null;
+  if (o.dispositivoValido) return null;
+  return tieneApp ? "/auth/verificar" : "/auth/nuevo-dispositivo";
+}
