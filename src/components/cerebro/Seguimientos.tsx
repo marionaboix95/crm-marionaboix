@@ -44,19 +44,24 @@ export function Seguimientos({ editable }: { editable: boolean }) {
     toast.success(b.activos ? "Seguimientos activados" : "Seguimientos desactivados");
   }
 
+  // El 1.º puede ir a las 23 h: entonces no cabe un 2.º dentro de la ventana de 24 h de Meta.
+  const elegir = (i: 0 | 1, v: number) => {
+    const primero = i === 0 ? v : horas[0];
+    const segundo = i === 1 ? v : horas[1];
+    const nuevas = segundo && segundo > primero ? [primero, segundo] : [primero];
+    void guardar(activos, nuevas);
+  };
+
   const selector = (i: 0 | 1, opciones: number[]) => (
     <select
-      value={horas[i]}
-      disabled={!editable || guardando}
-      onChange={(e) => {
-        const nuevas = [...horas];
-        nuevas[i] = Number(e.target.value);
-        if (nuevas[0] < nuevas[1]) void guardar(activos, nuevas);
-      }}
+      value={i === 0 ? horas[0] : horas[1] ?? 0}
+      disabled={!editable || guardando || (i === 1 && horas[0] >= 23)}
+      onChange={(e) => elegir(i, Number(e.target.value))}
       className="rounded-md border bg-background px-2 py-1 text-sm"
     >
+      {i === 1 && <option value={0}>Sin 2.º</option>}
       {opciones.map((h) => (
-        <option key={h} value={h} disabled={i === 0 ? h >= horas[1] : h <= horas[0]}>
+        <option key={h} value={h} disabled={i === 1 && h <= horas[0]}>
           {h} h
         </option>
       ))}
