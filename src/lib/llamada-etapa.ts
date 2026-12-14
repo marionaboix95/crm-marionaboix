@@ -28,7 +28,11 @@ export function filtroLlamadaDe(v: unknown): FiltroLlamada {
   return v === "setting" || v === "closing" ? v : "todas";
 }
 
-/** Una etapa entra en el filtro si es de ese camino. «Las dos» solo entra en «todas». */
+/**
+ * Una etapa entra en el filtro si es de ese camino. «Las dos» (la de por defecto) sale en
+ * call setting y en closing: asi el pipeline nunca aparece vacio al cambiar de pestaña.
+ */
 export function etapaEnFiltro(llamada: unknown, filtro: FiltroLlamada): boolean {
-  return filtro === "todas" || llamadaDe(llamada) === filtro;
+  const l = llamadaDe(llamada);
+  return filtro === "todas" || l === "ambas" || l === filtro;
 }

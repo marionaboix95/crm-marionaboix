@@ -10,7 +10,7 @@ export const MAX_SEGUIMIENTOS = 2;
 /** Margen antes de que se cierre la ventana de 24 h. */
 export const HORA_LIMITE = 23;
 export const HORAS_POR_DEFECTO = [4, 22];
-export const OPCIONES_PRIMERO = [1, 2, 4, 6, 8];
+export const OPCIONES_PRIMERO = [1, 2, 4, 6, 8, 12];
 export const OPCIONES_SEGUNDO = [12, 16, 20, 22, 23];
 
 /** Limpia las horas elegidas: enteras, crecientes, entre 1 y 23, como mucho 2. */

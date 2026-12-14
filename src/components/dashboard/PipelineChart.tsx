@@ -1,15 +1,5 @@
 "use client";
 
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/constants";
 
@@ -24,90 +14,46 @@ interface PipelineChartProps {
   data: StageData[];
 }
 
-interface TooltipPayloadItem {
-  payload: StageData;
-}
-
-function CustomTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: TooltipPayloadItem[];
-}) {
-  if (!active || !payload || !payload.length) return null;
-  const datum = payload[0].payload;
-  return (
-    <div className="rounded-lg border border-border bg-card shadow-lg px-3 py-2 text-[12px]">
-      <p className="font-semibold mb-1" style={{ color: datum.color }}>
-        {datum.name}
-      </p>
-      <div className="space-y-0.5 text-muted-foreground">
-        <p>
-          <span className="tabular-nums font-semibold text-foreground">
-            {datum.count}
-          </span>{" "}
-          deals
-        </p>
-        <p>
-          <span className="tabular-nums font-semibold text-foreground">
-            {formatCurrency(datum.value)}
-          </span>{" "}
-          en valor
-        </p>
-      </div>
-    </div>
-  );
-}
-
+/**
+ * Barras horizontales: el nombre de cada etapa va a la izquierda y siempre se lee entero,
+ * tenga el pipeline 3 etapas o 20. Crece hacia abajo con las etapas de cada cuenta.
+ */
 export function PipelineChart({ data }: PipelineChartProps) {
+  const max = Math.max(1, ...data.map((d) => d.count));
+  const total = data.reduce((t, d) => t + d.count, 0);
   return (
     <Card className="surface-card">
       <CardHeader className="space-y-1">
-        <CardTitle className="text-base font-semibold tracking-tight font-heading">
-          Pipeline de Ventas
-        </CardTitle>
+        <CardTitle className="text-base font-semibold tracking-tight font-heading">Pipeline de Ventas</CardTitle>
         <p className="text-xs text-muted-foreground">
-          Distribución de deals por etapa
+          Contactos en cada etapa{total ? ` · ${total} en total` : ""}
         </p>
       </CardHeader>
       <CardContent>
         {data.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-12">
-            No hay deals en el pipeline
-          </p>
+          <p className="text-sm text-muted-foreground text-center py-12">No hay contactos en el pipeline</p>
         ) : (
-          <ResponsiveContainer width="100%" height={320}>
-            <BarChart data={data} margin={{ top: 8, right: 12, bottom: 5, left: -16 }}>
-              <CartesianGrid
-                strokeDasharray="2 4"
-                stroke="var(--border)"
-                strokeOpacity={0.5}
-                vertical={false}
-              />
-              <XAxis
-                dataKey="name"
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                tickLine={false}
-                axisLine={false}
-                width={40}
-              />
-              <Tooltip
-                content={<CustomTooltip />}
-                cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-              />
-              <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                {data.map((entry, index) => (
-                  <Cell key={index} fill={entry.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <ul className="space-y-2.5">
+            {data.map((d, i) => (
+              <li
+                key={`${d.name}-${i}`}
+                className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-sm"
+                title={`${d.name}: ${d.count} · ${formatCurrency(d.value)}`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: d.color }} />
+                  <span className="truncate text-muted-foreground">{d.name}</span>
+                </span>
+                <span className="h-2.5 rounded-full bg-muted overflow-hidden">
+                  <span
+                    className="block h-full rounded-full transition-all"
+                    style={{ width: `${d.count ? Math.max(4, (d.count / max) * 100) : 0}%`, background: d.color }}
+                  />
+                </span>
+                <span className="tabular-nums font-semibold w-8 text-right">{d.count}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </CardContent>
     </Card>

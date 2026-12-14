@@ -25,7 +25,7 @@ describe("filtro por llamada", () => {
     expect(filtroLlamadaDe("x")).toBe("todas");
     expect(etapaEnFiltro("ambas", "todas")).toBe(true);
     expect(etapaEnFiltro("closing", "closing")).toBe(true);
-    expect(etapaEnFiltro("ambas", "closing")).toBe(false);
+    expect(etapaEnFiltro("ambas", "closing")).toBe(true);
     expect(etapaEnFiltro("setting", "closing")).toBe(false);
   });
 });
