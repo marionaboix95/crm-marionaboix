@@ -110,7 +110,7 @@ export function GuiaInicio({ esAdmin }: { esAdmin: boolean }) {
               className={cn(
                 "rounded-2xl border bg-card p-4 flex gap-4 items-start transition",
                 esSiguiente && "border-primary ring-1 ring-primary",
-                listo && "opacity-70"
+                listo && "opacity-90"
               )}
             >
               <span
@@ -130,6 +130,13 @@ export function GuiaInicio({ esAdmin }: { esAdmin: boolean }) {
                 <p className="text-sm text-muted-foreground">{p.texto}</p>
                 {p.id === "activar" && !p.hecho && !estado.puedeActivar && (
                   <p className="text-xs text-amber-600">Antes te falta: {estado.faltaParaActivar.join(", ")}.</p>
+                )}
+                {listo && esAdmin && p.id !== "activar" && p.id !== "instagram" && p.id !== "facebook" && (
+                  <div className="pt-2">
+                    <Button size="sm" variant="outline" nativeButton={false} render={<Link href={p.enlace} />}>
+                      {p.id === "pruebas" ? "Hacer más pruebas" : "Revisar"}
+                    </Button>
+                  </div>
                 )}
                 {!listo && esAdmin && (
                   <div className="flex flex-wrap gap-2 pt-2">
