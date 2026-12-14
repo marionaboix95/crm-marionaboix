@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, Clock, Rocket } from "lucide-react";
+import { Check, Clock, Loader2, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useConectarCanal } from "@/components/settings/useConectarCanal";
 
 interface Paso {
   id: string;
@@ -61,6 +62,8 @@ export function GuiaInicio({ esAdmin }: { esAdmin: boolean }) {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+  // Instagram y Facebook se conectan aqui mismo, en una ventana, sin ir a Configuracion.
+  const { conectar, conectando } = useConectarCanal(cargar);
 
   async function accion(a: string) {
     setOcupado(a);
@@ -143,6 +146,17 @@ export function GuiaInicio({ esAdmin }: { esAdmin: boolean }) {
                           {p.boton}
                         </Button>
                       </>
+                    ) : p.id === "instagram" || p.id === "facebook" ? (
+                      <Button
+                        size="sm"
+                        variant={esSiguiente ? "default" : "outline"}
+                        disabled={conectando !== null}
+                        onClick={() => void conectar(p.id as "instagram" | "facebook")}
+                        className="cursor-pointer"
+                      >
+                        {conectando === p.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                        {conectando === p.id ? "Conectando..." : p.boton}
+                      </Button>
                     ) : (
                       <Button size="sm" variant={esSiguiente ? "default" : "outline"} nativeButton={false} render={<Link href={p.enlace} />}>
                         {p.boton}

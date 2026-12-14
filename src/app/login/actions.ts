@@ -9,17 +9,24 @@ export async function signIn(formData: FormData) {
   const password = String(formData.get("password") ?? "");
 
   if (!email || !password) {
-    return { error: "Email y contrasena son requeridos." };
+    return { error: "Escribe tu email y tu contraseña." };
   }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    return { error: error.message };
+    return {
+      error: /invalid login credentials/i.test(error.message)
+        ? "El email o la contraseña no son correctos."
+        : error.message,
+    };
   }
 
-  redirect("/");
+  // Sin redirect() de servidor: el cliente carga la pagina entera. Si el middleware
+  // manda a /auth/verificar, un redirect dentro de la navegacion de React dejaba la
+  // URL en "/" y la pantalla del codigo salia dentro del panel, con la barra lateral.
+  return { ok: true as const };
 }
 
 /**
@@ -46,10 +53,10 @@ export async function signUp(formData: FormData) {
   const fullName = String(formData.get("fullName") ?? "").trim();
 
   if (!email || !password) {
-    return { error: "Email y contrasena son requeridos." };
+    return { error: "Escribe tu email y tu contraseña." };
   }
   if (password.length < 8) {
-    return { error: "La contrasena debe tener al menos 8 caracteres." };
+    return { error: "La contraseña tiene que tener al menos 8 caracteres." };
   }
 
   const supabase = await createClient();

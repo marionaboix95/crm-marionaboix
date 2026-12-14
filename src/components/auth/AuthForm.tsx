@@ -33,7 +33,11 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
     startTransition(async () => {
       const action = mode === "login" ? signIn : signUp;
       const result = await action(formData);
-      if (result?.error) setError(result.error);
+      if (result && "error" in result && result.error) return setError(result.error);
+      if (result && "ok" in result) {
+        const destino = new URLSearchParams(window.location.search).get("redirect") || "/";
+        window.location.assign(destino.startsWith("/") && !destino.startsWith("//") ? destino : "/");
+      }
     });
   }
 
@@ -89,13 +93,13 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="password">Contrasena</Label>
+            <Label htmlFor="password">Contraseña</Label>
             {!isSignup && authEnviaCorreos && (
               <Link
                 href="/auth/recuperar"
                 className="text-xs text-muted-foreground hover:text-primary"
               >
-                La olvidaste?
+                ¿La has olvidado?
               </Link>
             )}
           </div>
@@ -128,7 +132,7 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
         <p className="text-center text-sm text-muted-foreground">
           {isSignup ? (
             <>
-              Ya tienes cuenta?{" "}
+              ¿Ya tienes cuenta?{" "}
               <Link
                 href="/login"
                 className="font-medium text-foreground hover:text-primary"
@@ -139,12 +143,12 @@ export function AuthForm({ mode, proveedores = [], errorInicial = null }: AuthFo
           ) : (
             // Registro cerrado: las cuentas las crea la administradora.
             <>
-              Olvidaste la contrasena?{" "}
+              ¿Has olvidado la contraseña?{" "}
               <Link
                 href="/auth/recuperar"
                 className="font-medium text-foreground hover:text-primary"
               >
-                Recuperala
+                Recupérala
               </Link>
             </>
           )}
