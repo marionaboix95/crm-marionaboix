@@ -34,7 +34,11 @@ export async function GET(request: NextRequest) {
   let ok = false;
 
   if (isChannel(platform) && accountId) {
-    const cuenta = await getAccount(accountId);
+    const respuesta = await getAccount(accountId);
+    // Zernio devuelve la cuenta envuelta ({ account: {...} }) o suelta, segun la version.
+    const cuenta = respuesta.success
+      ? { success: true as const, data: ((respuesta.data as unknown as { account?: typeof respuesta.data }).account ?? respuesta.data) }
+      : respuesta;
     if (!cuenta.success) {
       console.warn(
         `[channels] la vuelta del OAuth trae un accountId que Zernio no reconoce (${accountId}): se ignora`
@@ -107,7 +111,7 @@ function popupHtml({ origin, payload }: PopupHtmlArgs): string {
 <html lang="es">
 <head><meta charset="utf-8"><title>Conectando…</title></head>
 <body style="font:14px/1.5 system-ui,sans-serif;padding:32px;color:#334155">
-<p>${payload.ok ? "Cuenta conectada. Podés cerrar esta ventana." : "No se pudo conectar la cuenta."}</p>
+<p>${payload.ok ? "Cuenta conectada. Ya puedes cerrar esta ventana." : "No se pudo conectar la cuenta."}</p>
 <script>
 (function () {
   var data = ${data};
