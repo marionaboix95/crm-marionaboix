@@ -102,7 +102,13 @@ export function GuiaInicio({ esAdmin }: { esAdmin: boolean }) {
         </div>
       </div>
 
-      {esAdmin && estado.pasos.find((p) => p.id === "activar")?.hecho && <Pendientes />}
+      {esAdmin && estado.pasos.some((p) => (p.id === "instagram" || p.id === "facebook") && p.hecho) && (
+        <Pendientes
+          activo={Boolean(estado.pasos.find((p) => p.id === "activar")?.hecho)}
+          puedeActivar={estado.puedeActivar}
+          alActivar={cargar}
+        />
+      )}
 
       <ol className="space-y-3">
         {estado.pasos.map((p, i) => {

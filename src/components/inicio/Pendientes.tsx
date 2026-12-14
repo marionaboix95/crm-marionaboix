@@ -19,7 +19,7 @@ type Pendiente = {
 const LIMITE_INICIAL = 5;
 
 /** «Contestar mensajes pendientes»: la IA revisa quién es lead y responde a los elegidos. */
-export function Pendientes() {
+export function Pendientes({ activo, puedeActivar, alActivar }: { activo: boolean; puedeActivar: boolean; alActivar: () => void }) {
   const [lista, setLista] = useState<Pendiente[] | null>(null);
   const [elegidos, setElegidos] = useState<Set<string>>(new Set());
   const [cargando, setCargando] = useState(false);
@@ -38,6 +38,20 @@ export function Pendientes() {
 
   async function contestar() {
     setEnviando(true);
+    // Con la IA en pausa no contestaria a nadie: se activa primero.
+    if (!activo) {
+      const a = await fetch("/api/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion: "activar" }),
+      });
+      const ab = await a.json().catch(() => ({}));
+      if (!a.ok) {
+        setEnviando(false);
+        return toast.error(ab.error ?? "No se pudo activar tu IA");
+      }
+      alActivar();
+    }
     const r = await fetch("/api/agente/pendientes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -72,6 +86,14 @@ export function Pendientes() {
           </p>
         </div>
       </div>
+
+      {!activo && (
+        <p className="text-xs text-amber-600">
+          {puedeActivar
+            ? "Tu IA está en pausa. Puedes revisar los mensajes; al contestar se activará."
+            : "Termina los pasos de abajo para poder activar tu IA."}
+        </p>
+      )}
 
       {!lista && (
         <Button size="sm" onClick={() => void revisar()} disabled={cargando} className="cursor-pointer">
@@ -118,9 +140,9 @@ export function Pendientes() {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => void contestar()} disabled={enviando || elegidos.size === 0} className="cursor-pointer">
+            <Button size="sm" onClick={() => void contestar()} disabled={enviando || elegidos.size === 0 || (!activo && !puedeActivar)} className="cursor-pointer">
               {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
-              Contestar a {elegidos.size} {elegidos.size === 1 ? "persona" : "personas"}
+              {activo ? "Contestar" : "Activar mi IA y contestar"} a {elegidos.size} {elegidos.size === 1 ? "persona" : "personas"}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setLista(null)} className="cursor-pointer">
               Cancelar
