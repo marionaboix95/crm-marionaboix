@@ -29,8 +29,9 @@ export async function POST(request: NextRequest) {
       const texto = await mejorarMensaje(tenantId, b.conversationId, b.messageId, b.indicacion ?? "");
       if (texto === null) return NextResponse.json({ error: "Mensaje no encontrado" }, { status: 404 });
       return NextResponse.json({ texto });
-    } catch {
-      return NextResponse.json({ error: "La IA no ha podido mejorarlo ahora. Prueba otra vez." }, { status: 502 });
+    } catch (err) {
+      console.error("[simulador] mejorar", err instanceof Error ? err.message : err);
+      return NextResponse.json({ error: "La IA no ha podido mejorarlo ahora. Prueba otra vez.", detalle: err instanceof Error ? err.message.slice(0, 200) : null }, { status: 502 });
     }
   }
   if (b.accion === "corregir" && b.messageId && b.texto?.trim()) {
