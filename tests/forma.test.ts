@@ -25,4 +25,9 @@ describe("forma de los mensajes de la IA", () => {
     expect(versionCortaValida("Hola! Qué tal? De dónde eres?", "Y que sea una sola pregunta: de dónde eres?")).toBe(false);
     expect(versionCortaValida("Hola! Qué tal? De dónde eres?", "Holaa! De dónde eres?")).toBe(true);
   });
+  it("si hay una pregunta para agendar, se queda esa", () => {
+    expect(dejarUnaPregunta("Si te mando un enlace ahora, podrías agendarla en 2 minutos? Y me pasas tu teléfono?")).toBe(
+      "Si te mando un enlace ahora, podrías agendarla en 2 minutos?"
+    );
+  });
 });

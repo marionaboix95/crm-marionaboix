@@ -55,8 +55,14 @@ Devuelve SOLO el texto del mensaje final, tal cual lo leeria la persona: sin eti
 export function dejarUnaPregunta(texto: string): string {
   const frases = [...texto.matchAll(/[^.!?\n]*\?/g)];
   if (frases.length <= 1) return texto;
+  // La que se queda: la que pide permiso para el enlace o para agendar (es la que mueve
+  // la conversacion hacia la llamada); si no hay, la ultima.
+  const clave = frases.findIndex((f) => /enlace|link|agendar|agendarla|reservar/i.test(f[0]));
+  const queda = clave >= 0 ? clave : frases.length - 1;
   let salida = texto;
-  for (const f of frases.slice(0, -1)) salida = salida.replace(f[0], "");
+  frases.forEach((f, i) => {
+    if (i !== queda) salida = salida.replace(f[0], "");
+  });
   return salida
     .split("\n")
     .map((l) => l.replace(/\s{2,}/g, " ").trim())
