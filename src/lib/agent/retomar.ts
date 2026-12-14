@@ -1,5 +1,5 @@
 import "server-only";
-import { getAgentModel, getOpenRouterClient } from "./openrouter";
+import { conReintento, getAgentModel, getOpenRouterClient } from "./openrouter";
 
 /**
  * Mensaje para retomar una conversacion que se quedo sin contestar (fuera de las 24 h):
@@ -14,7 +14,7 @@ export async function redactarRetomar(input: {
 }): Promise<{ esLead: boolean; motivo: string; mensaje: string }> {
   const chat = input.chat.map((m) => `${m.de}: ${m.texto}`).join("\n").slice(-4000);
   try {
-    const r = await getOpenRouterClient().chat.completions.create({
+    const r = await conReintento(() => getOpenRouterClient().chat.completions.create({
       model: getAgentModel(),
       temperature: 0.6,
       max_tokens: 400,
@@ -38,7 +38,7 @@ export async function redactarRetomar(input: {
             `NOMBRE REAL: ${input.nombre ?? "(no se sabe)"}\n\nCONVERSACIÓN:\n${chat}`,
         },
       ],
-    });
+    }));
     const texto = r.choices[0]?.message?.content ?? "";
     const j = JSON.parse(texto.slice(texto.indexOf("{"), texto.lastIndexOf("}") + 1)) as { lead?: boolean; motivo?: string; mensaje?: string };
     const mensaje = (j.mensaje ?? "").trim().slice(0, 900);

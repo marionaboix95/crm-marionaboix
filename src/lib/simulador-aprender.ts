@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { cerebros, conversations, messages } from "@/db/schema";
 import { and, asc, eq } from "drizzle-orm";
 import { guardarCerebro, MAX_CARACTERES_CAMPO } from "@/lib/cerebro";
-import { getAgentModel, getOpenRouterClient } from "@/lib/agent/openrouter";
+import { conReintento, getAgentModel, getOpenRouterClient } from "@/lib/agent/openrouter";
 import { PROVEEDOR_SIMULADOR } from "@/lib/simulador";
 
 /**
@@ -44,7 +44,7 @@ export async function mejorarMensaje(tenantId: string, conversationId: string, m
   if (i < 0 || lista[i].direction !== "out") return null;
   const antes = lista.slice(Math.max(0, i - 12), i).map((m) => `${m.direction === "in" ? "Cliente" : "Tú"}: ${m.body ?? ""}`).join("\n");
   const [cer] = await db.select({ instrucciones: cerebros.instrucciones }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
-  const r = await getOpenRouterClient().chat.completions.create({
+  const r = await conReintento(() => getOpenRouterClient().chat.completions.create({
     model: getAgentModel(),
     temperature: 0.5,
     max_tokens: 400,
@@ -62,7 +62,7 @@ export async function mejorarMensaje(tenantId: string, conversationId: string, m
           `MENSAJE QUE HAY QUE MEJORAR:\n${lista[i].body ?? ""}\n\nINDICACIÓN DE LA DUEÑA: ${indicacion.trim() || "hazlo más natural y más en su estilo"}`,
       },
     ],
-  });
+  }));
   return (r.choices[0]?.message?.content ?? "").trim().replace(/^["«]|["»]$/g, "").slice(0, 1500);
 }
 

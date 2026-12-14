@@ -38,3 +38,19 @@ export function getAgentModel(): string {
 export function hasOpenRouterKey(): boolean {
   return Boolean(process.env.OPENROUTER_API_KEY);
 }
+
+/** Reintenta cuando el proveedor dice «demasiadas peticiones» (429) o falla un momento (5xx). */
+export async function conReintento<T>(fn: () => Promise<T>, intentos = 3): Promise<T> {
+  let ultimo: unknown;
+  for (let i = 0; i < intentos; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      ultimo = err;
+      const estado = (err as { status?: number }).status;
+      if (estado !== 429 && !(estado && estado >= 500)) throw err;
+      await new Promise((r) => setTimeout(r, 2000 * (i + 1) + Math.random() * 1000));
+    }
+  }
+  throw ultimo;
+}

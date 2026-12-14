@@ -513,8 +513,8 @@ export async function buscarParaRetomar(tenantId: string, ahora = new Date()) {
     const [ya] = await db.select({ id: enviosChrome.id }).from(enviosChrome).where(and(eq(enviosChrome.tenantId, tenantId), eq(enviosChrome.clave, clave))).limit(1);
     if (!ya) pendientes.push(h);
   }
-  for (let i = 0; i < pendientes.length; i += 5) {
-    const tanda = pendientes.slice(i, i + 5);
+  for (let i = 0; i < pendientes.length; i += 2) {
+    const tanda = pendientes.slice(i, i + 2);
     await Promise.all(
       tanda.map(async (h) => {
         const hilo = await db
