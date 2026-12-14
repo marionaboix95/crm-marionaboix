@@ -33,7 +33,8 @@ export async function asegurarPerfilZernio(
 ): Promise<{ ok: true; profileId: string | null } | { ok: false; error: string }> {
   const existente = await perfilZernioDe(tenantId);
   if (existente) return { ok: true, profileId: existente };
-  if (tenantId === (await resolveDefaultTenantId())) return { ok: true, profileId: null };
+  // La cuenta original sin ZERNIO_PROFILE_ID tambien necesita perfil: Zernio exige
+  // profileId para conectar ("profileId is required"). Se le crea uno como a las demas.
 
   const [cuenta] = await db.select({ nombre: tenants.name }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
   if (!cuenta) return { ok: false, error: "Cuenta no encontrada" };
