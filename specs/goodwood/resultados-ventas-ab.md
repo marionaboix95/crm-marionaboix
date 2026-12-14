@@ -68,3 +68,14 @@ La IA admite también portugués e italiano (español, catalán, inglés, franc�
 Migración `20261215090000_ventas_resultados_ab.sql` (idempotente): `contacts.ref`,
 `conversations.enlace_enviado_at`, `conversations.variante_id`, `tenants.ventas_webhook_secreto`,
 tablas `ventas` y `variantes_ia` con RLS.
+
+## 14 dic 2026 · Flechas y «Tu negocio» (capturas de ZeroChats de Paula Sanchiz)
+
+- Comparaciones con flecha (verde = mejora, rojo = empeora; en minutos, dias y no presentados bajar es bueno).
+- «Tu periodo» como ZeroChats: dos tasas grandes (tasa de tu IA, tasa de conversaciones totales) + cuatro cifras, con «Hasta hoy».
+- «Tu negocio» (no lo tiene ZeroChats): ingresos, retorno de Settervia (ingresos ÷ precio del plan en el periodo; no sale
+  con cortesia o sin plan de pago), ticket medio, valor de cada agenda, asistencia (realizadas ÷ realizadas + no_asistio,
+  aviso de llamadas pasadas sin marcar), cierre en llamada (ventas ÷ realizadas), primera respuesta de la IA (mediana) y
+  dias hasta agendar (mediana). Se quita «Nx lo que costaria un setter» (era un supuesto de 1.500 €/mes).
+- Grafica de bienvenidas enviadas / respondidas por dia.
+- Embudo coherente: quien agenda cuenta tambien como «respondio» y «propuesta» (antes podia salir agendaron > propuesta).

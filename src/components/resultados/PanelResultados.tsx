@@ -5,6 +5,8 @@ import { EmbudoFinal } from "./EmbudoFinal";
 import { EmbudoBienvenidas } from "./EmbudoBienvenidas";
 import { GraficaDiaria } from "./GraficaDiaria";
 import { Tarjetas } from "./Tarjetas";
+import { TuNegocio } from "./TuNegocio";
+import { GraficaBienvenidas } from "./GraficaBienvenidas";
 import { Explicar } from "./Explicar";
 import { num, porc } from "./formato";
 
@@ -51,8 +53,13 @@ export function PanelResultados({ r, base = "/", nombresVariantes }: { r: Result
         <Explicar diagnostico={diagnosticar(r.actual, r.tipo)} />
       </div>
 
-      <EmbudoFinal e={r.actual} />
       <Tarjetas r={r} />
+      <TuNegocio r={r} />
+      <div className="rounded-xl border p-3">
+        <p className="text-sm font-medium">Embudo final</p>
+        <p className="mb-2 text-xs text-muted-foreground">Cuántos entraron y respondieron en el periodo, y cuántos llegaron a propuesta, agendaron y pagaron.</p>
+        <EmbudoFinal e={r.actual} />
+      </div>
 
       {r.ventas.sinAsignar > 0 && (
         <Link href="/ventas" className="block rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -69,6 +76,16 @@ export function PanelResultados({ r, base = "/", nombresVariantes }: { r: Result
           <p className="text-sm font-medium">Outbound · bienvenidas</p>
           <p className="mb-2 text-xs text-muted-foreground">A quién escribiste tú primero y hasta dónde llegó ({r.dias} días).</p>
           <EmbudoBienvenidas e={r.bienvenidas} />
+          {r.bienvenidasPorDia.length > 0 && (
+            <div className="mt-3 border-t pt-3">
+              <p className="text-xs font-medium">Mensajes de bienvenida cada día</p>
+              <p className="mb-1 text-[11px] text-muted-foreground">
+                {num(r.bienvenidasPorDia.reduce((a, d) => a + d.enviadas, 0))} enviadas ·{" "}
+                {num(r.bienvenidasPorDia.reduce((a, d) => a + d.respondidas, 0))} respondidas
+              </p>
+              <GraficaBienvenidas datos={r.bienvenidasPorDia} />
+            </div>
+          )}
         </div>
       </div>
 

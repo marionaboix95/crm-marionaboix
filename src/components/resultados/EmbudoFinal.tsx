@@ -6,8 +6,8 @@ import { num, porc } from "./formato";
 export function EmbudoFinal({ e }: { e: Embudo }) {
   const pasos = [
     { t: "Entraron", v: e.entraron, color: "bg-slate-500", ayuda: "Conversaciones nuevas del periodo" },
-    { t: "Respondieron", v: e.respondieron, color: "bg-emerald-600", ayuda: "Escribieron después de nuestro primer mensaje" },
-    { t: "Llegaron a propuesta", v: e.propuesta, color: "bg-sky-600", ayuda: "Recibieron el enlace de agenda" },
+    { t: "Respondieron", v: e.respondieron, color: "bg-emerald-600", ayuda: "Escribieron después de nuestro primer mensaje (o agendaron)" },
+    { t: "Propuesta", v: e.propuesta, color: "bg-sky-600", ayuda: "Recibieron el enlace de agenda" },
     { t: "Agendaron", v: e.agendados, color: "bg-primary", ayuda: "Reservaron la llamada" },
     { t: "Pagaron", v: e.pagaron, color: "bg-amber-500", ayuda: "Compraron (Hotmart, Stripe, GHL o a mano)" },
   ];
