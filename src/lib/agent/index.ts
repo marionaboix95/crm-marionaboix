@@ -142,7 +142,12 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   // llegan las correcciones de ese objetivo, para que no mezcle call setting y closing.
   const objetivoConv = await objetivoParaConversacion(tenantId, conversation.metadata);
   const { leerCerebro, bloqueInstruccionesObjetivo } = await import("@/lib/cerebro");
-  const instruccionesObjetivo = bloqueInstruccionesObjetivo(await leerCerebro(tenantId), objetivoConv.objetivo);
+  const cerebroCuenta = await leerCerebro(tenantId);
+  // En las cuentas de clientes, la base del objetivo de la cuenta ya va en el prompt.
+  const { resolveDefaultTenantId: originalId } = await import("@/lib/tenants");
+  const baseYaEnElPrompt =
+    tenantId !== (await originalId()) && (cerebroCuenta.objetivo === "ambos" || cerebroCuenta.objetivo === objetivoConv.objetivo);
+  const instruccionesObjetivo = bloqueInstruccionesObjetivo(cerebroCuenta, objetivoConv.objetivo, baseYaEnElPrompt);
   const [contexto, equipo, conocimiento, idioma, leadMagnet, variante] = await Promise.all([
     renderContexto(contact.id, tenantId),
     puedeAsignar ? renderTeamBlock(tenantId, contact.ownerId) : Promise.resolve(""),

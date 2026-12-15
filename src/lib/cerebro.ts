@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/db";
 import { cerebroDocumentos, cerebros, cerebrosHistorial } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
-import { esObjetivo, type Objetivo } from "@/lib/estrategia";
+import { CALL_SETTING, CLOSING, esObjetivo, type Objetivo } from "@/lib/estrategia";
 
 /**
  * Cerebro de cada cuenta: lo que la IA sabe y como habla.
@@ -250,11 +250,13 @@ export async function bloqueConocimiento(tenantId: string, objetivo: Objetivo = 
 }
 
 /** Instrucciones y correcciones del objetivo de la conversacion (las del otro no le llegan). */
-export function bloqueInstruccionesObjetivo(cerebro: Cerebro, objetivo: Objetivo): string {
+export function bloqueInstruccionesObjetivo(cerebro: Cerebro, objetivo: Objetivo, baseYaEnElPrompt = false): string {
   const partes: string[] = [];
   const una = (o: "call_setting" | "closing") => {
     const titulo = o === "closing" ? "CLOSING (llamada de venta)" : "CALL SETTING (llamada de conocimiento)";
-    const texto = (o === "closing" ? cerebro.instruccionesClosing : cerebro.instruccionesSetting).trim();
+    const propias = (o === "closing" ? cerebro.instruccionesClosing : cerebro.instruccionesSetting).trim();
+    // Sin instrucciones propias, la base de Settervia: la IA funciona sin entrenar nada.
+    const texto = propias || (baseYaEnElPrompt ? "" : o === "closing" ? CLOSING : CALL_SETTING);
     const corr = cerebro.correcciones.filter((c) => c.objetivo === o).map((c) => c.texto);
     if (!texto && !corr.length) return;
     let b = `\n\n# CÓMO LLEVAR LA CONVERSACIÓN A ${titulo}`;

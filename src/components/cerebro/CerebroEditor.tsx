@@ -51,6 +51,7 @@ interface Datos {
   instruccionesActuales: string;
   instruccionesSetting: string;
   instruccionesClosing: string;
+  bases: { call_setting: string; closing: string };
   correcciones: Array<{ id: string; objetivo: "call_setting" | "closing"; texto: string; fecha: string }>;
   negocio: string;
   actualizado: string | null;
@@ -113,6 +114,7 @@ export function CerebroEditor() {
   const [instrSetting, setInstrSetting] = useState("");
   const [instrClosing, setInstrClosing] = useState("");
   const [pestana, setPestana] = useState<"general" | "setting" | "closing" | "aprendido">("general");
+  const [generando, setGenerando] = useState<"call_setting" | "closing" | null>(null);
   const [negocio, setNegocio] = useState("");
   const [objetivo, setObjetivo] = useState<Objetivo>("call_setting");
   const [enlaceSetting, setEnlaceSetting] = useState("");
@@ -192,6 +194,7 @@ export function CerebroEditor() {
     }
     setSubiendo(false);
     void cargar();
+    if (objetivoDoc && editable) void generar(objetivoDoc);
   }
 
   async function cambiarDoc(doc: Documento, accion: "activar" | "borrar") {
@@ -205,6 +208,23 @@ export function CerebroEditor() {
           });
     if (!r.ok) return toast.error("No se pudo cambiar el documento");
     void cargar();
+  }
+
+  /** La IA lee los documentos de ese objetivo y propone el paso a paso (no se guarda solo). */
+  async function generar(obj: "call_setting" | "closing") {
+    setGenerando(obj);
+    setPestana(obj === "closing" ? "closing" : "setting");
+    toast.info("Leyendo tus documentos… tarda un minuto");
+    try {
+      const r = await fetch("/api/cerebro/generar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ objetivo: obj }) });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) return toast.error(b.error ?? "No se pudo leer");
+      if (obj === "closing") setInstrClosing(b.texto);
+      else setInstrSetting(b.texto);
+      toast.success(`Propuesta hecha con ${b.documentos} documento${b.documentos === 1 ? "" : "s"}. Revísala y pulsa Guardar.`);
+    } finally {
+      setGenerando(null);
+    }
   }
 
   async function borrarCorreccion(id: string) {
@@ -411,6 +431,23 @@ export function CerebroEditor() {
             className="min-h-[260px] font-mono text-[13px] leading-relaxed"
           />
         )}
+        {pestana === "setting" && editable && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-xs text-muted-foreground">
+            <span className="flex-1">
+              {instrSetting.trim()
+                ? "La IA sigue estas instrucciones cuando el objetivo es call setting."
+                : "Vacío: mientras no escribas nada, la IA usa la base de Settervia para call setting (ya funciona sin entrenar)."}
+            </span>
+            {!instrSetting.trim() && (
+              <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => setInstrSetting(datos.bases.call_setting)}>
+                Ver la base para retocarla
+              </Button>
+            )}
+            <Button size="sm" className="cursor-pointer" disabled={generando !== null} onClick={() => void generar("call_setting")}>
+              {generando === "call_setting" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ✨ Crear desde mis documentos
+            </Button>
+          </div>
+        )}
         {pestana === "setting" && (
           <Textarea
             value={instrSetting}
@@ -421,6 +458,23 @@ export function CerebroEditor() {
             placeholder="Cómo conectas, cuándo propones la llamada, tus frases para proponerla, cómo agendas..."
             className="min-h-[260px] font-mono text-[13px] leading-relaxed"
           />
+        )}
+        {pestana === "closing" && editable && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-xs text-muted-foreground">
+            <span className="flex-1">
+              {instrClosing.trim()
+                ? "La IA sigue estas instrucciones cuando el objetivo es closing."
+                : "Vacío: mientras no escribas nada, la IA usa la base de Settervia para closing (ya funciona sin entrenar)."}
+            </span>
+            {!instrClosing.trim() && (
+              <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => setInstrClosing(datos.bases.closing)}>
+                Ver la base para retocarla
+              </Button>
+            )}
+            <Button size="sm" className="cursor-pointer" disabled={generando !== null} onClick={() => void generar("closing")}>
+              {generando === "closing" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} ✨ Crear desde mis documentos
+            </Button>
+          </div>
         )}
         {pestana === "closing" && (
           <Textarea

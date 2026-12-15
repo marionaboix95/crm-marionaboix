@@ -3,7 +3,7 @@ import { requireAdmin, requireMember } from "@/lib/api-auth";
 import { guardarCerebro, historialCerebro, leerCerebro, listarDocumentos, MAX_CARACTERES_CAMPO } from "@/lib/cerebro";
 import { getDefaultTemplateFor } from "@/lib/agent/prompt";
 import { resolveDefaultTenantId } from "@/lib/tenants";
-import { esObjetivo, OBJETIVOS } from "@/lib/estrategia";
+import { CALL_SETTING, CLOSING, esObjetivo, OBJETIVOS } from "@/lib/estrategia";
 import { db } from "@/db";
 import { tenants } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -37,6 +37,7 @@ export async function GET() {
     // escriben: la estrategia GoodWood va por debajo segun el objetivo.
     instruccionesActuales: esOriginal ? cerebro.instrucciones || base : cerebro.instrucciones,
     esOriginal,
+    bases: { call_setting: CALL_SETTING, closing: CLOSING },
     objetivos: OBJETIVOS,
     objetivosPermitidos: limitesDePlan(cuenta?.plan).objetivos,
     documentos,
