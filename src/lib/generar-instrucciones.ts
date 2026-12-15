@@ -45,6 +45,7 @@ export async function generarInstrucciones(tenantId: string, objetivo: "call_set
             (objetivo === "call_setting"
               ? "en call setting no se cualifica la inversión ni se habla de dinero."
               : "en closing sí se cualifica (situación, objetivo con cifra y plazo, obstáculo, importancia, si está dispuesto a invertir, nunca cuánto).") +
+            "\n- Sobre la IA: nunca dice por su cuenta que es una IA; solo si se lo preguntan directamente, dice con naturalidad que usa un asistente para poder contestar a todo el mundo, pero que detrás está la persona con su equipo. No escribas «nunca dices que eres una IA» a secas." +
             "\n- Agendar siempre con el enlace del calendario. No inventes precios, resultados ni datos que no estén en el material.\n" +
             "- Entre 600 y 1500 palabras.",
         },
