@@ -116,6 +116,39 @@ export function CerebroEditor() {
   const [instrClosing, setInstrClosing] = useState("");
   const [pestana, setPestana] = useState<"general" | "setting" | "closing" | "aprendido">("general");
   const [generando, setGenerando] = useState<"call_setting" | "closing" | null>(null);
+  // «Volver atrás»: las 3 versiones anteriores de cada parte (se guardan en este navegador).
+  type Parte = "general" | "setting" | "closing";
+  const [atras, setAtras] = useState<Record<Parte, string[]>>(() => {
+    try {
+      return { general: [], setting: [], closing: [], ...JSON.parse(localStorage.getItem("cerebro-volver-atras") ?? "{}") };
+    } catch {
+      return { general: [], setting: [], closing: [] };
+    }
+  });
+  const textoDe = (p: Parte) => (p === "setting" ? instrSetting : p === "closing" ? instrClosing : instrucciones);
+  const ponerTexto = (p: Parte, t: string) => (p === "setting" ? setInstrSetting(t) : p === "closing" ? setInstrClosing(t) : setInstrucciones(t));
+  function guardarAtras(siguiente: Record<Parte, string[]>) {
+    setAtras(siguiente);
+    try {
+      localStorage.setItem("cerebro-volver-atras", JSON.stringify(siguiente));
+    } catch {
+      // sin almacenamiento: vale solo en esta pestaña
+    }
+  }
+  /** Cambia una parte de golpe (IA, fusionar, base...) guardando la versión anterior para volver atrás. */
+  function cambiarParte(p: Parte, nuevo: string) {
+    const actual = textoDe(p);
+    if (actual === nuevo) return;
+    guardarAtras({ ...atras, [p]: [actual, ...atras[p]].slice(0, 3) });
+    ponerTexto(p, nuevo);
+  }
+  function volverAtras(p: Parte) {
+    const [anterior, ...resto] = atras[p];
+    if (anterior === undefined) return;
+    guardarAtras({ ...atras, [p]: resto });
+    ponerTexto(p, anterior);
+    toast.success("Has vuelto a la versión anterior. Pulsa Guardar para dejarla así.");
+  }
   const [propuesta, setPropuesta] = useState<{ obj: "call_setting" | "closing"; texto: string; docs: number } | null>(null);
   const [negocio, setNegocio] = useState("");
   const [objetivo, setObjetivo] = useState<Objetivo>("call_setting");
@@ -178,6 +211,19 @@ export function CerebroEditor() {
     setGuardando(false);
     const body = await r.json().catch(() => ({}));
     if (!r.ok) return toast.error(body.error ?? "No se pudo guardar");
+    // Lo que había guardado antes queda en «Volver atrás» (por si alguien se equivoca).
+    if (datos) {
+      const antes: Record<Parte, string> = {
+        general: datos.instrucciones || datos.instruccionesActuales,
+        setting: datos.instruccionesSetting ?? "",
+        closing: datos.instruccionesClosing ?? "",
+      };
+      const siguiente = { ...atras };
+      (["general", "setting", "closing"] as Parte[]).forEach((p) => {
+        if (antes[p] !== textoDe(p) && atras[p][0] !== antes[p]) siguiente[p] = [antes[p], ...atras[p]].slice(0, 3);
+      });
+      guardarAtras(siguiente);
+    }
     toast.success("Guardado. La IA ya responde con esto.");
     void cargar();
   }
@@ -385,7 +431,7 @@ export function CerebroEditor() {
               <button
                 key={idea.titulo}
                 type="button"
-                onClick={() => setInstrucciones((t) => (t.trim() ? `${t.trim()}\n${idea.texto}` : idea.texto))}
+                onClick={() => cambiarParte("general", instrucciones.trim() ? `${instrucciones.trim()}\n${idea.texto}` : idea.texto)}
                 className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted cursor-pointer"
               >
                 + {idea.titulo}
@@ -440,7 +486,7 @@ export function CerebroEditor() {
                 : "Vacío: mientras no escribas nada, la IA usa la base de Settervia para call setting (ya funciona sin entrenar)."}
             </span>
             {!instrSetting.trim() && (
-              <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => setInstrSetting(datos.bases.call_setting)}>
+              <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => cambiarParte("setting", datos.bases.call_setting)}>
                 Ver la base para retocarla
               </Button>
             )}
@@ -468,7 +514,7 @@ export function CerebroEditor() {
                 : "Vacío: mientras no escribas nada, la IA usa la base de Settervia para closing (ya funciona sin entrenar)."}
             </span>
             {!instrClosing.trim() && (
-              <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => setInstrClosing(datos.bases.closing)}>
+              <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => cambiarParte("closing", datos.bases.closing)}>
                 Ver la base para retocarla
               </Button>
             )}
@@ -504,13 +550,12 @@ export function CerebroEditor() {
                 onClick={() => {
                   const actual = propuesta.obj === "closing" ? instrClosing : instrSetting;
                   const junto = actual.trim() ? `${propuesta.texto.trim()}\n\nLO QUE YA TENÍA (manda si algo choca)\n${actual.trim()}` : propuesta.texto;
-                  if (propuesta.obj === "closing") setInstrClosing(junto);
-                  else setInstrSetting(junto);
+                  cambiarParte(propuesta.obj === "closing" ? "closing" : "setting", junto);
                   setPropuesta(null);
-                  toast.success("Juntado: la propuesta y lo que ya tenías. Revísalo y pulsa Guardar.");
+                  toast.success("Fusionado: la propuesta y lo que ya tenías. Revísalo y pulsa Guardar.");
                 }}
               >
-                Juntar con lo que ya tengo
+                Fusionar
               </Button>
               <Button
                 size="sm"
@@ -518,8 +563,7 @@ export function CerebroEditor() {
                 className="cursor-pointer"
                 onClick={() => {
                   if (!confirm("¿Sustituir tus instrucciones actuales por la propuesta? Lo de antes se pierde si guardas.")) return;
-                  if (propuesta.obj === "closing") setInstrClosing(propuesta.texto);
-                  else setInstrSetting(propuesta.texto);
+                  cambiarParte(propuesta.obj === "closing" ? "closing" : "setting", propuesta.texto);
                   setPropuesta(null);
                   toast.success("Sustituido. Revísalo y pulsa Guardar.");
                 }}
@@ -533,11 +577,27 @@ export function CerebroEditor() {
           </div>
         )}
         {editable && pestana !== "aprendido" && (
+          <div className="flex items-center justify-end gap-2">
+            <span className="text-xs text-muted-foreground">
+              {atras[pestana as Parte].length ? `Puedes volver atrás ${atras[pestana as Parte].length} ${atras[pestana as Parte].length === 1 ? "vez" : "veces"}` : ""}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={!atras[pestana as Parte].length}
+              onClick={() => volverAtras(pestana as Parte)}
+            >
+              ↶ Volver atrás
+            </Button>
+          </div>
+        )}
+        {editable && pestana !== "aprendido" && (
           <AjustarInstrucciones
             key={pestana}
             parte={pestana === "setting" ? "call_setting" : pestana === "closing" ? "closing" : "general"}
             texto={pestana === "setting" ? instrSetting : pestana === "closing" ? instrClosing : instrucciones}
-            onNuevo={(t) => (pestana === "setting" ? setInstrSetting(t) : pestana === "closing" ? setInstrClosing(t) : setInstrucciones(t))}
+            onNuevo={(t) => cambiarParte(pestana === "setting" ? "setting" : pestana === "closing" ? "closing" : "general", t)}
           />
         )}
         {pestana === "aprendido" && (
@@ -572,7 +632,7 @@ export function CerebroEditor() {
           <AnalisisEstilo
             documentos={datos.documentos.filter((d) => d.uso === "estilo")}
             onCambioDocs={() => void cargar()}
-            onUsarEstilo={(texto) => setInstrucciones((t) => (t.trim() ? `${t.trim()}\n\n# COMO HABLO (analisis de mis conversaciones)\n${texto}` : texto))}
+            onUsarEstilo={(texto) => cambiarParte("general", instrucciones.trim() ? `${instrucciones.trim()}\n\n# COMO HABLO (analisis de mis conversaciones)\n${texto}` : texto)}
             onUsarPreguntas={(texto) => setNegocio((t) => (t.trim() ? `${t.trim()}\n\n${texto}` : texto))}
           />
         )}
