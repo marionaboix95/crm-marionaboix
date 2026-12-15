@@ -5,13 +5,21 @@ import { and, asc, eq } from "drizzle-orm";
 import { guardarCerebro, MAX_CARACTERES_CAMPO } from "@/lib/cerebro";
 import { conReintento, getOpenRouterClient, modeloDeCuenta } from "@/lib/agent/openrouter";
 import { PROVEEDOR_SIMULADOR } from "@/lib/simulador";
+import { anadirCorrecciones, type ObjetivoLlamada } from "@/lib/correcciones-reglas";
 
 /**
  * Aprender del simulador: Mariona corrige o mejora un mensaje de la IA, la conversacion
  * sigue desde la version buena y, al final, las correcciones se guardan en el cerebro.
  */
 
-export const TITULO_CORRECCIONES = "CORRECCIONES DE MARIONA (aprendidas en el simulador; síguelas siempre)";
+/** Objetivo de la conversacion simulada; si no se eligio, el de la cuenta (con «ambos», call setting). */
+export async function objetivoDeConversacion(tenantId: string, conversationId: string): Promise<ObjetivoLlamada> {
+  const [c] = await db.select({ metadata: conversations.metadata }).from(conversations).where(eq(conversations.id, conversationId)).limit(1);
+  const o = (c?.metadata as { objetivo?: string } | null)?.objetivo;
+  if (o === "closing" || o === "call_setting") return o;
+  const { objetivoDeCuenta } = await import("@/lib/tipo-llamada");
+  return (await objetivoDeCuenta(tenantId)) === "closing" ? "closing" : "call_setting";
+}
 
 interface Correccion {
   original: string;
@@ -104,9 +112,8 @@ export async function guardarCorrecciones(tenantId: string, conversationId: stri
   if (!lineas.length) return { guardadas: 0 };
 
   const [cer] = await db.select({ instrucciones: cerebros.instrucciones, negocio: cerebros.negocio }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
-  let instrucciones = cer?.instrucciones ?? "";
-  if (!instrucciones.includes(TITULO_CORRECCIONES)) instrucciones = `${instrucciones.trimEnd()}\n\n${TITULO_CORRECCIONES}`;
-  instrucciones = `${instrucciones.trimEnd()}\n${lineas.join("\n")}\n`;
+  const objetivo = await objetivoDeConversacion(tenantId, conversationId);
+  const instrucciones = anadirCorrecciones(cer?.instrucciones ?? "", objetivo, lineas);
   if (instrucciones.length > MAX_CARACTERES_CAMPO) return { guardadas: 0, error: "El cerebro está lleno: quita texto antes de guardar más ejemplos." };
   await guardarCerebro(tenantId, { instrucciones, negocio: cer?.negocio ?? "" }, por);
 
@@ -115,5 +122,5 @@ export async function guardarCorrecciones(tenantId: string, conversationId: stri
     const raw = (m.rawPayload as { correccion?: Correccion } | null) ?? {};
     await db.update(messages).set({ rawPayload: { ...raw, correccion: { ...raw.correccion!, guardado: true } } }).where(eq(messages.id, id));
   }
-  return { guardadas: lineas.length };
+  return { guardadas: lineas.length, objetivo };
 }

@@ -51,6 +51,8 @@ interface Etapa {
 export function Simulador() {
   const [canal, setCanal] = useState<Channel>("instagram");
   const [palabra, setPalabra] = useState("");
+  const [objetivo, setObjetivo] = useState<"call_setting" | "closing">("call_setting");
+  const [objetivoConv, setObjetivoConv] = useState<"call_setting" | "closing" | null>(null);
   const [correcciones, setCorrecciones] = useState(0);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export function Simulador() {
       const res = await fetch("/api/simulador/conversaciones", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ canal, modo, palabra: modo === "palabra" ? palabra.trim() : undefined }),
+        body: JSON.stringify({ canal, modo, objetivo, palabra: modo === "palabra" ? palabra.trim() : undefined }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.error ?? "No se pudo crear");
       const data = (await res.json()) as { conversationId: string; contactId: string; messages?: Mensaje[] };
@@ -101,6 +103,7 @@ export function Simulador() {
       setContactId(data.contactId);
       setMensajes(data.messages ?? []);
       setCorrecciones(0);
+      setObjetivoConv(objetivo);
       setTexto(modo === "palabra" ? palabra.trim() : "");
       setUltimo(null);
       setEstado(null);
@@ -148,7 +151,8 @@ export function Simulador() {
     });
     const data = (await res.json().catch(() => ({}))) as { guardadas?: number; error?: string };
     if (!res.ok) return toast.error(data.error ?? "No se pudo guardar");
-    toast.success(data.guardadas ? `${data.guardadas} ${data.guardadas === 1 ? "corrección guardada" : "correcciones guardadas"} en el cerebro` : "Ya estaba todo guardado");
+    const donde = (data as { objetivo?: string }).objetivo === "closing" ? "closing" : "call setting";
+    toast.success(data.guardadas ? `${data.guardadas} ${data.guardadas === 1 ? "corrección guardada" : "correcciones guardadas"} en el cerebro (entrenamiento de ${donde})` : "Ya estaba todo guardado");
     setCorrecciones(0);
   };
 
@@ -194,6 +198,23 @@ export function Simulador() {
             </div>
           </CardHeader>
           <div className="mx-6 -mt-2 mb-1 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-2.5">
+            <span className="text-xs font-medium text-muted-foreground">Objetivo:</span>
+            <div className="inline-flex rounded-md border bg-background p-0.5">
+              {(["call_setting", "closing"] as const).map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  onClick={() => setObjetivo(o)}
+                  className={cn(
+                    "cursor-pointer rounded px-3 py-1 text-xs font-medium",
+                    objetivo === o ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {o === "call_setting" ? "Call setting" : "Closing"}
+                </button>
+              ))}
+            </div>
+            <span className="basis-full" />
             <span className="text-xs font-medium text-muted-foreground">Empezar como:</span>
             <Input
               value={palabra}
@@ -278,6 +299,9 @@ export function Simulador() {
             {conversationId && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-xs text-muted-foreground">
                 <span className="flex-1">
+                  {objetivoConv && (
+                    <b className="mr-1 text-foreground">Entrenando: {objetivoConv === "closing" ? "closing" : "call setting"}.</b>
+                  )}
                   Pasa el ratón por un mensaje de la IA para editarlo o mejorarlo. La conversación sigue desde tu versión y, al guardar, el cerebro aprende.
                 </span>
                 <Button size="sm" disabled={!correcciones} onClick={() => void guardarEnCerebro()} className="cursor-pointer">

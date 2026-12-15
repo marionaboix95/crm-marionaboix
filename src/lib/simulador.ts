@@ -54,6 +54,8 @@ export async function crearConversacionSimulada(input: {
   /** palabra: escribe el seguidor con una palabra clave. seguidor: le escribimos nosotros (apertura). */
   modo?: "palabra" | "seguidor" | null;
   palabra?: string | null;
+  /** A que llamada se entrena esta conversacion. */
+  objetivo?: "call_setting" | "closing" | null;
 }): Promise<{ conversationId: string; contactId: string }> {
   const tenantId = input.member.tenantId;
 
@@ -96,6 +98,10 @@ export async function crearConversacionSimulada(input: {
     participantHandle: null,
     participantPicture: null,
   });
+
+  if (input.objetivo) {
+    await db.update(conversations).set({ metadata: { objetivo: input.objetivo } }).where(eq(conversations.id, conversation.id));
+  }
 
   // Nuevo seguidor: la conversacion empieza con nuestra apertura, como la envia Chrome.
   if (input.modo === "seguidor") {

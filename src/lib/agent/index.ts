@@ -10,6 +10,7 @@ import { getAgentConfig } from "./config";
 import { usoParaResponder } from "@/lib/planes";
 import { bloqueConocimiento } from "@/lib/cerebro";
 import { bloqueIdiomaDeCuenta, renderContexto, renderSystemPrompt } from "./prompt";
+import { bloqueObjetivoConversacion, filtrarCorrecciones, type ObjetivoLlamada } from "@/lib/correcciones-reglas";
 import { executeTool, getEnabledToolDefinitions, type ToolContext, type ToolResult } from "./tools";
 import { getOpenRouterClient, getAgentModel, hasOpenRouterKey } from "./openrouter";
 import { INSTRUCCION_ACORTAR, dejarUnaPregunta, limpiarSignos, necesitaAcortar, partirMensajes, versionCortaValida } from "./forma";
@@ -137,6 +138,9 @@ export async function runAgentForConversation(conversationId: string): Promise<R
 
   const { bloqueLeadMagnet, entregarLeadMagnet } = await import("@/lib/lead-magnet");
   const { bloqueVarianteDeConversacion } = await import("@/lib/variantes");
+  // Objetivo de esta conversacion: el elegido en el simulador o el de la cuenta. Solo le
+  // llegan las correcciones de ese objetivo, para que no mezcle call setting y closing.
+  const objetivoConv = await objetivoParaConversacion(tenantId, conversation.metadata);
   const [contexto, equipo, conocimiento, idioma, leadMagnet, variante] = await Promise.all([
     renderContexto(contact.id, tenantId),
     puedeAsignar ? renderTeamBlock(tenantId, contact.ownerId) : Promise.resolve(""),
@@ -155,7 +159,7 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   const llmMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: "system",
-      content: renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }) + idioma + conocimiento + variante + contexto + leadMagnet.bloque + equipo,
+      content: filtrarCorrecciones(renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }), objetivoConv.objetivo) + objetivoConv.bloque + idioma + conocimiento + variante + contexto + leadMagnet.bloque + equipo,
     },
     ...collapsed,
   ];
@@ -352,4 +356,28 @@ async function filtroPrimerMensaje(tenantId: string, conversationId: string, tag
   const { modeloDeCuenta } = await import("./openrouter");
   const r = await clasificar(cerebro?.negocio ?? "", hilo, await modeloDeCuenta(tenantId));
   return r.esLead ? null : `No parece un posible cliente: ${r.motivo || "conversación personal"}. Contesta tú.`;
+}
+
+async function objetivoParaConversacion(
+  tenantId: string,
+  metadata: unknown
+): Promise<{ objetivo: ObjetivoLlamada | "ambos"; bloque: string }> {
+  const elegido = (metadata as { objetivo?: string } | null)?.objetivo;
+  if (elegido === "call_setting" || elegido === "closing") {
+    let enlaces = "";
+    try {
+      const [c] = await db
+        .select({ enlaceSetting: cerebros.enlaceSetting, enlaceClosing: cerebros.enlaceClosing, enlacesExtra: cerebros.enlacesExtra })
+        .from(cerebros)
+        .where(eq(cerebros.tenantId, tenantId))
+        .limit(1);
+      const { bloqueEnlaces } = await import("@/lib/estrategia");
+      enlaces = bloqueEnlaces(elegido, { enlaceSetting: c?.enlaceSetting, enlaceClosing: c?.enlaceClosing, enlacesExtra: c?.enlacesExtra });
+    } catch {
+      // sin enlaces: sigue con el objetivo
+    }
+    return { objetivo: elegido, bloque: bloqueObjetivoConversacion(elegido) + enlaces };
+  }
+  const { objetivoDeCuenta } = await import("@/lib/tipo-llamada");
+  return { objetivo: await objetivoDeCuenta(tenantId), bloque: "" };
 }

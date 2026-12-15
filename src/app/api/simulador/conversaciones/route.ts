@@ -23,13 +23,14 @@ export async function POST(request: NextRequest) {
   const auth = await guard(request);
   if ("response" in auth) return auth.response;
 
-  const body = (await request.json().catch(() => null)) as { canal?: unknown; nombre?: unknown; modo?: unknown; palabra?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { canal?: unknown; nombre?: unknown; modo?: unknown; palabra?: unknown; objetivo?: unknown } | null;
   const canal = isChannel(body?.canal) ? body.canal : "whatsapp";
   const nombre = typeof body?.nombre === "string" ? body.nombre.slice(0, 80) : null;
   const modo = body?.modo === "palabra" || body?.modo === "seguidor" ? body.modo : null;
   const palabra = typeof body?.palabra === "string" ? body.palabra.slice(0, 40) : null;
 
-  const creada = await crearConversacionSimulada({ canal, nombre, modo, palabra, member: auth.member });
+  const objetivo = body?.objetivo === "closing" ? "closing" : "call_setting";
+  const creada = await crearConversacionSimulada({ canal, nombre, modo, palabra, objetivo, member: auth.member });
   const messages = await mensajesSimulados(auth.member.tenantId, creada.conversationId);
   return NextResponse.json({ ...creada, messages }, { status: 201 });
 }
