@@ -11,7 +11,7 @@ import { CALL_SETTING, CLOSING } from "@/lib/estrategia";
  * la cuenta y lo que ha corregido en el simulador, y propone el paso a paso de como llevar
  * la conversacion a esa llamada. Es una propuesta: la persona la revisa y la guarda.
  */
-export async function generarInstrucciones(tenantId: string, objetivo: "call_setting" | "closing"): Promise<{ texto: string; documentos: number }> {
+export async function generarInstrucciones(tenantId: string, objetivo: "call_setting" | "closing"): Promise<{ texto: string; documentos: number; fin?: string | null; tokens?: unknown }> {
   const cerebro = await leerCerebro(tenantId);
   const docs = await db
     .select({ nombre: cerebroDocumentos.nombre, texto: cerebroDocumentos.texto })
@@ -62,5 +62,5 @@ export async function generarInstrucciones(tenantId: string, objetivo: "call_set
   );
   if (r.choices[0]?.finish_reason === "length") console.warn("[cerebro] generar: respuesta cortada por longitud");
   const texto = (r.choices[0]?.message?.content ?? "").trim().slice(0, 38_000);
-  return { texto, documentos: docs.length };
+  return { texto, documentos: docs.length, fin: r.choices[0]?.finish_reason ?? null, tokens: r.usage ?? null };
 }
