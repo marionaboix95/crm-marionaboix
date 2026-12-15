@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -121,7 +121,6 @@ export function CerebroEditor() {
   const [guardando, setGuardando] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const [verHistorial, setVerHistorial] = useState(false);
-  const entrada = useRef<HTMLInputElement>(null);
 
   const cargar = useCallback(async () => {
     const r = await fetch("/api/cerebro", { cache: "no-store" });
@@ -179,19 +178,19 @@ export function CerebroEditor() {
     void cargar();
   }
 
-  async function subir(archivos: FileList | null) {
+  async function subir(archivos: FileList | null, objetivoDoc: "call_setting" | "closing" | null = null) {
     if (!archivos?.length) return;
     setSubiendo(true);
     for (const archivo of Array.from(archivos)) {
       const form = new FormData();
       form.append("archivo", archivo);
+      if (objetivoDoc) form.append("objetivo", objetivoDoc);
       const r = await fetch("/api/cerebro/documentos", { method: "POST", body: form });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) toast.error(`${archivo.name}: ${body.error ?? "no se pudo subir"}`);
       else toast.success(body.recortado ? `${archivo.name}: subido (era muy largo, se uso el principio)` : `${archivo.name}: listo`);
     }
     setSubiendo(false);
-    if (entrada.current) entrada.current.value = "";
     void cargar();
   }
 
@@ -351,10 +350,10 @@ export function CerebroEditor() {
             <MessageCircleHeart className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-semibold">1. Como habla tu IA{datos.esOriginal ? "" : " (opcional)"}</h2>
+            <h2 className="font-semibold">1. Instrucciones de tu IA{datos.esOriginal ? "" : " (opcional)"}</h2>
             <p className="text-sm text-muted-foreground">
               {datos.esOriginal
-                ? "Escribele como si formaras a una persona nueva del equipo: que objetivo tiene, como habla y que no puede hacer nunca."
+                ? "Cómo habla (siempre) y el paso a paso de cómo lleva cada conversación: una pestaña para call setting y otra para closing. Escríbele como si formaras a una persona nueva del equipo."
                 : "Lo que quieras que haga distinto o ademas de la estrategia base: su nombre, tu tono, palabras que usas, lo que no puede decir nunca."}
             </p>
           </div>
@@ -376,9 +375,9 @@ export function CerebroEditor() {
         <div className="flex flex-wrap gap-1 rounded-lg border bg-muted/40 p-1">
           {(
             [
-              ["general", "General (siempre)"],
-              ["setting", "Call setting"],
-              ["closing", "Closing"],
+              ["general", "Cómo habla (siempre)"],
+              ["setting", "Instrucciones call setting"],
+              ["closing", "Instrucciones closing"],
               ["aprendido", `Aprendido en el simulador (${datos.correcciones?.length ?? 0})`],
             ] as const
           ).map(([v, t]) => (
@@ -462,7 +461,7 @@ export function CerebroEditor() {
             })}
           </div>
         )}
-        {editable && (
+        {editable && pestana === "general" && (
           <AnalisisEstilo
             documentos={datos.documentos.filter((d) => d.uso === "estilo")}
             onCambioDocs={() => void cargar()}
@@ -503,7 +502,7 @@ export function CerebroEditor() {
       </section>
 
       {/* 3. Documentos */}
-      <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-3">
+      <section className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm space-y-4">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary shrink-0">
             <FileText className="h-4 w-4" />
@@ -511,80 +510,92 @@ export function CerebroEditor() {
           <div>
             <h2 className="font-semibold">3. Documentos</h2>
             <p className="text-sm text-muted-foreground">
-              Sube PDFs, Word o textos: guiones, catalogos, metodo, tu historia... La IA los lee y los consulta.
-              Solo se guarda el texto.
+              Sube cada documento donde toca: los de call setting solo los lee cuando la conversación va a call setting, y los de
+              closing solo cuando va a closing. Así no se mezclan. Solo se guarda el texto.
             </p>
           </div>
         </div>
-        {editable && (
-          <label
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              void subir(e.dataTransfer.files);
-            }}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer hover:bg-muted/50"
-          >
-            {subiendo ? (
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            ) : (
-              <Upload className="h-5 w-5 text-muted-foreground" />
-            )}
-            <span className="text-sm font-medium">{subiendo ? "Leyendo..." : "Toca para subir o arrastra aquí"}</span>
-            <span className="text-xs text-muted-foreground">PDF, Word (.docx), .txt, .md o .csv · hasta 8 MB</span>
-            <input
-              ref={entrada}
-              type="file"
-              multiple
-              accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain"
-              className="hidden"
-              onChange={(e) => void subir(e.target.files)}
-            />
-          </label>
-        )}
-        {docsNegocio.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Todavía no hay documentos.</p>
-        ) : (
-          <div className="divide-y rounded-xl border">
-            {docsNegocio.map((d) => (
-              <div key={d.id} className={cn("flex items-center gap-3 px-3 py-2.5", !d.activo && "opacity-55")}>
-                <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm truncate">{d.nombre}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {d.caracteres.toLocaleString("es")} caracteres · {d.activo ? (d.objetivo === "closing" ? "solo en closing" : d.objetivo === "call_setting" ? "solo en call setting" : "la IA lo usa siempre") : "en pausa"}
+        {(
+          [
+            ["call_setting", "Documentos de call setting", "Guiones, casos reales y ejemplos para llevar a la llamada de conocimiento."],
+            ["closing", "Documentos de closing", "Guiones y ejemplos para cualificar y llevar a la llamada de venta."],
+            [null, "Documentos para todo", "Información del negocio, tu historia, preguntas frecuentes... La IA los lee siempre."],
+          ] as const
+        ).map(([obj, titulo, nota]) => {
+          const lista = docsNegocio.filter((d) => (d.objetivo ?? null) === obj);
+          return (
+            <div key={titulo} className="space-y-2 rounded-xl border p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex-1">
+                  <p className="text-sm font-medium">
+                    {titulo} <span className="text-muted-foreground">({lista.length})</span>
                   </p>
+                  <p className="text-xs text-muted-foreground">{nota}</p>
                 </div>
                 {editable && (
-                  <>
-                    <select
-                      value={d.objetivo ?? "todo"}
-                      onChange={(e) => void objetivoDoc(d, e.target.value)}
-                      className="rounded-md border bg-background px-2 py-1 text-xs"
-                      aria-label={`Para qué es ${d.nombre}`}
-                    >
-                      <option value="todo">Para todo</option>
-                      <option value="call_setting">Solo call setting</option>
-                      <option value="closing">Solo closing</option>
-                    </select>
-                    <Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => cambiarDoc(d, "activar")}>
-                      {d.activo ? "Pausar" : "Usar"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="cursor-pointer text-destructive"
-                      onClick={() => cambiarDoc(d, "borrar")}
-                      aria-label={`Borrar ${d.nombre}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted">
+                    {subiendo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                    Subir aquí
+                    <input
+                      type="file"
+                      multiple
+                      accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain"
+                      className="hidden"
+                      onChange={(e) => {
+                        void subir(e.target.files, obj);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
                 )}
               </div>
-            ))}
-          </div>
-        )}
+              {lista.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Todavía no hay documentos aquí.</p>
+              ) : (
+                <div className="divide-y rounded-lg border">
+                  {lista.map((d) => (
+                    <div key={d.id} className={cn("flex items-center gap-3 px-3 py-2", !d.activo && "opacity-55")}>
+                      <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm truncate">{d.nombre}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {d.caracteres.toLocaleString("es")} caracteres · {d.activo ? "la IA lo usa" : "en pausa"}
+                        </p>
+                      </div>
+                      {editable && (
+                        <>
+                          <select
+                            value={d.objetivo ?? "todo"}
+                            onChange={(e) => void objetivoDoc(d, e.target.value)}
+                            className="rounded-md border bg-background px-2 py-1 text-xs"
+                            aria-label={`Mover ${d.nombre}`}
+                          >
+                            <option value="call_setting">Call setting</option>
+                            <option value="closing">Closing</option>
+                            <option value="todo">Para todo</option>
+                          </select>
+                          <Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => cambiarDoc(d, "activar")}>
+                            {d.activo ? "Pausar" : "Usar"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="cursor-pointer text-destructive"
+                            onClick={() => cambiarDoc(d, "borrar")}
+                            aria-label={`Borrar ${d.nombre}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <p className="text-xs text-muted-foreground">PDF, Word (.docx), .txt, .md o .csv · hasta 8 MB cada uno.</p>
       </section>
 
       <div className="flex flex-wrap items-center gap-2">

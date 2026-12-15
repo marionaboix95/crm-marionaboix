@@ -16,8 +16,8 @@ export async function palabrasClave(tenantId: string): Promise<string[]> {
     .select({ palabras: campanasLead.palabras })
     .from(campanasLead)
     .where(and(eq(campanasLead.tenantId, tenantId), eq(campanasLead.activa, true)));
-  const [c] = await db.select({ p: cerebros.comentariosPalabras }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
-  return [...campanas.map((x) => x.palabras), c?.p ?? ""]
+  const [c] = await db.select({ p: cerebros.comentariosPalabras, reglas: cerebros.comentariosReglas }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
+  return [...campanas.map((x) => x.palabras), c?.p ?? "", ...(c?.reglas ?? []).map((r) => r.palabra)]
     .flatMap((t) => t.split(/[,;\n]/))
     .map((p) => p.trim())
     .filter((p) => p.length >= 2);

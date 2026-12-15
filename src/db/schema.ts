@@ -735,6 +735,8 @@ export const cerebros = pgTable("cerebros", {
   comentariosPalabras: text("comentarios_palabras"),
   comentariosMensaje: text("comentarios_mensaje"),
   comentariosRespuestaPublica: text("comentarios_respuesta_publica"),
+  /** Palabras clave de comentario, una a una: [{ id, palabra, mensaje, documentoUrl }]. */
+  comentariosReglas: jsonb("comentarios_reglas").$type<Array<{ id: string; palabra: string; mensaje: string; documentoUrl: string | null }>>().notNull().default(sql`'[]'::jsonb`),
   /** Idioma principal de la IA (es, ca, en, fr, de). Nulo = aun no elegido en la guia de inicio. */
   idioma: text("idioma"),
   /** Si la persona escribe en otro idioma, la IA sigue en el suyo. */

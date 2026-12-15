@@ -16,9 +16,113 @@ interface Datos {
     palabras: string;
     mensaje: string;
     porDefecto: string;
+    reglas: Regla[];
+    limite: number;
     enviados30: number;
     ultimos: Array<{ autor: string | null; texto: string | null; estado: string; fecha: string }>;
   };
+}
+
+interface Regla {
+  id: string;
+  palabra: string;
+  mensaje: string;
+  documentoUrl: string | null;
+}
+
+/** Una palabra clave: se edita y se guarda sola. */
+function FilaPalabra({
+  regla,
+  porDefecto,
+  editable,
+  onGuardado,
+  onCancelar,
+}: {
+  regla: Regla | null;
+  porDefecto: string;
+  editable: boolean;
+  onGuardado: () => void;
+  onCancelar?: () => void;
+}) {
+  const [palabra, setPalabra] = useState(regla?.palabra ?? "");
+  const [mensaje, setMensaje] = useState(regla?.mensaje ?? "");
+  const [conDoc, setConDoc] = useState(Boolean(regla?.documentoUrl));
+  const [url, setUrl] = useState(regla?.documentoUrl ?? "");
+  const [abierta, setAbierta] = useState(!regla);
+  const [ocupado, setOcupado] = useState(false);
+
+  async function enviar(cuerpo: object, ok: string) {
+    setOcupado(true);
+    const r = await fetch("/api/cerebro/automatico", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+    setOcupado(false);
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) return toast.error(b.error ?? "No se pudo guardar");
+    toast.success(ok);
+    setAbierta(false);
+    onGuardado();
+  }
+
+  if (regla && !abierta) {
+    return (
+      <div className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{regla.palabra}</p>
+          <p className="truncate text-xs text-muted-foreground">{regla.mensaje || porDefecto}</p>
+          {regla.documentoUrl && <p className="truncate text-xs text-primary">📎 {regla.documentoUrl}</p>}
+        </div>
+        {editable && (
+          <>
+            <Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => setAbierta(true)}>
+              Editar
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="cursor-pointer text-destructive"
+              onClick={() => confirm(`¿Borrar la palabra ${regla.palabra}?`) && void enviar({ borrarRegla: regla.id }, "Palabra borrada")}
+            >
+              Borrar
+            </Button>
+          </>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-primary/40 bg-muted/20 p-3 text-sm">
+      <label className="block space-y-1">
+        <span className="font-medium">Palabra clave</span>
+        <Input value={palabra} onChange={(e) => setPalabra(e.target.value)} placeholder="Ej. INFO" maxLength={40} />
+      </label>
+      <label className="block space-y-1">
+        <span className="font-medium">Mensaje privado</span>
+        <Textarea value={mensaje} onChange={(e) => setMensaje(e.target.value)} rows={3} maxLength={900} placeholder={porDefecto} />
+        <span className="text-xs text-muted-foreground">Usa {"{nombre}"} para poner su nombre. Termina con una pregunta para que conteste.</span>
+      </label>
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={conDoc} onChange={(e) => setConDoc(e.target.checked)} />
+        Enviar también un documento (lead magnet) · opcional
+      </label>
+      {conDoc && (
+        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Enlace del documento (Drive, Canva, Notion, web...)" />
+      )}
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          disabled={ocupado || !palabra.trim()}
+          className="cursor-pointer"
+          onClick={() =>
+            void enviar({ regla: { id: regla?.id, palabra, mensaje, documentoUrl: conDoc ? url : "" } }, regla ? "Palabra guardada" : "Palabra añadida")
+          }
+        >
+          {ocupado && <Loader2 className="h-4 w-4 animate-spin" />} Guardar
+        </Button>
+        <Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => (regla ? setAbierta(false) : onCancelar?.())}>
+          Cancelar
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function Interruptor({ on, onClick, disabled, label }: { on: boolean; onClick: () => void; disabled?: boolean; label: string }) {
@@ -40,17 +144,14 @@ function Interruptor({ on, onClick, disabled, label }: { on: boolean; onClick: (
 /** Modo supervisado y comentario a mensaje privado, en el Cerebro. */
 export function Automatico({ editable }: { editable: boolean }) {
   const [d, setD] = useState<Datos | null>(null);
-  const [palabras, setPalabras] = useState("");
-  const [mensaje, setMensaje] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [anadiendo, setAnadiendo] = useState(false);
 
   const cargar = useCallback(async () => {
     const r = await fetch("/api/cerebro/automatico", { cache: "no-store" });
     if (!r.ok) return;
     const x: Datos = await r.json();
     setD(x);
-    setPalabras(x.comentarios.palabras);
-    setMensaje(x.comentarios.mensaje);
   }, []);
   useEffect(() => {
     void cargar();
@@ -106,21 +207,39 @@ export function Automatico({ editable }: { editable: boolean }) {
             onClick={() => guardar({ comentarios: { activos: !c.activos } }, c.activos ? "Comentario a mensaje privado desactivado" : "Comentario a mensaje privado activado")}
           />
         </div>
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium">Palabras clave (separadas por comas)</span>
-          <Input value={palabras} onChange={(e) => setPalabras(e.target.value)} readOnly={!editable} placeholder="INFO, GUÍA, QUIERO" />
-          <span className="text-xs text-muted-foreground">Vacío = a cualquiera que comente.</span>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium">Mensaje privado</span>
-          <Textarea value={mensaje} onChange={(e) => setMensaje(e.target.value)} readOnly={!editable} rows={3} maxLength={900} placeholder={c.porDefecto} />
-          <span className="text-xs text-muted-foreground">Usa {"{nombre}"} para poner su nombre. Termina con una pregunta para que conteste.</span>
-        </label>
-        {editable && (
-          <Button size="sm" variant="outline" disabled={guardando} onClick={() => guardar({ comentarios: { palabras, mensaje } }, "Guardado")} className="cursor-pointer">
-            {guardando && <Loader2 className="h-4 w-4 animate-spin" />} Guardar
-          </Button>
-        )}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="flex-1 text-sm font-medium">
+              Palabras clave <span className="text-muted-foreground">({c.reglas.length} de {c.limite})</span>
+            </span>
+            {editable && !anadiendo && c.reglas.length < c.limite && (
+              <Button size="sm" variant="outline" className="cursor-pointer" onClick={() => setAnadiendo(true)}>
+                + Añadir palabra
+              </Button>
+            )}
+          </div>
+          {c.reglas.length === 0 && !anadiendo && (
+            <p className="text-xs text-muted-foreground">Todavía no hay palabras. Añade la primera: por ejemplo INFO.</p>
+          )}
+          {c.reglas.map((r) => (
+            <FilaPalabra key={r.id} regla={r} porDefecto={c.porDefecto} editable={editable} onGuardado={() => void cargar()} />
+          ))}
+          {anadiendo && (
+            <FilaPalabra
+              regla={null}
+              porDefecto={c.porDefecto}
+              editable={editable}
+              onGuardado={() => {
+                setAnadiendo(false);
+                void cargar();
+              }}
+              onCancelar={() => setAnadiendo(false)}
+            />
+          )}
+          {c.reglas.length >= c.limite && (
+            <p className="text-xs text-muted-foreground">Has llegado al máximo de palabras de tu plan. Para añadir más, mejora tu plan en «Mi plan».</p>
+          )}
+        </div>
         <p className="text-xs text-muted-foreground">Últimos 30 días: {c.enviados30} mensajes privados enviados.</p>
         <p className="text-xs text-muted-foreground">
           ¿Quieres regalar una guía o un documento a quien comente una palabra? Créalo en{" "}

@@ -189,7 +189,7 @@ export async function extraerTexto(nombre: string, tipo: string, datos: ArrayBuf
 
 export async function guardarDocumento(
   tenantId: string,
-  doc: { nombre: string; tipo: string; texto: string; uso?: "negocio" | "estilo" },
+  doc: { nombre: string; tipo: string; texto: string; uso?: "negocio" | "estilo"; objetivo?: "call_setting" | "closing" | null },
   por: string
 ): Promise<{ id: string; caracteres: number; recortado: boolean }> {
   const recortado = doc.texto.length > MAX_CARACTERES_DOCUMENTO;
@@ -203,6 +203,7 @@ export async function guardarDocumento(
       caracteres: texto.length,
       texto,
       uso: doc.uso ?? "negocio",
+      objetivo: doc.objetivo ?? null,
       createdBy: por,
     })
     .returning({ id: cerebroDocumentos.id });

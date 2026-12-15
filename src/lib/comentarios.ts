@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { getAccountByZernioId } from "@/lib/channels/accounts";
 import { zernioFetch } from "@/lib/zernio/client";
 import type { ZernioWebhookPayload } from "@/lib/zernio/types";
-import { coincide, dentroDePlazo, leerPalabras, mensajePrivado } from "@/lib/comentarios-reglas";
+import { coincide, dentroDePlazo, leerPalabras, mensajeDeRegla, mensajePrivado, reglaParaComentario, type ReglaComentario } from "@/lib/comentarios-reglas";
 
 /**
  * Comentario a mensaje privado: cuando alguien comenta un post o reel (con una de las
@@ -63,12 +63,16 @@ export async function procesarComentario(payload: ZernioWebhookPayload): Promise
 
   // 2) Regla general de comentario a mensaje privado.
   const [cfg] = await db
-    .select({ activos: cerebros.comentariosActivos, palabras: cerebros.comentariosPalabras, mensaje: cerebros.comentariosMensaje })
+    .select({ activos: cerebros.comentariosActivos, palabras: cerebros.comentariosPalabras, mensaje: cerebros.comentariosMensaje, reglas: cerebros.comentariosReglas })
     .from(cerebros)
     .where(eq(cerebros.tenantId, cuenta.tenantId))
     .limit(1);
   if (!cfg?.activos) return ignorar("desactivado en la cuenta");
-  if (!coincide(c.text ?? "", leerPalabras(cfg.palabras))) return ignorar("sin palabra clave");
+  // Palabras una a una (cada una con su mensaje y documento); si no hay, la lista de antes.
+  const reglas = (cfg.reglas ?? []) as ReglaComentario[];
+  const regla = reglas.length ? reglaParaComentario(c.text ?? "", reglas) : null;
+  if (reglas.length && !regla) return ignorar("sin palabra clave");
+  if (!reglas.length && (!cfg.palabras?.trim() || !coincide(c.text ?? "", leerPalabras(cfg.palabras)))) return ignorar("sin palabra clave");
 
   // Una sola vez por comentario, aunque el webhook llegue repetido.
   const reservado = await db
@@ -84,7 +88,7 @@ export async function procesarComentario(payload: ZernioWebhookPayload): Promise
   }
   const r = await zernioFetch<{ status?: string }>(
     `/inbox/comments/${encodeURIComponent(post)}/${encodeURIComponent(c.id)}/private-reply`,
-    { method: "POST", body: { accountId: zernioAccountId, message: mensajePrivado(cfg.mensaje, c.author?.name) }, noRetry: true }
+    { method: "POST", body: { accountId: zernioAccountId, message: regla ? mensajeDeRegla(regla, c.author?.name) : mensajePrivado(cfg.mensaje, c.author?.name) }, noRetry: true }
   );
   if (!r.success) {
     await db.update(comentariosRespondidos).set({ estado: "error", error: r.error.message.slice(0, 300) }).where(eq(comentariosRespondidos.id, reservado[0].id));

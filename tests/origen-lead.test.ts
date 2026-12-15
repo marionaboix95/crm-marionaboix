@@ -46,3 +46,17 @@ describe("correcciones por objetivo", () => {
     expect(soloCl).toContain("- cl1");
   });
 });
+
+import { mensajeDeRegla, reglaParaComentario, reglasDesdeAntiguas } from "@/lib/comentarios-reglas";
+describe("palabras clave de comentarios", () => {
+  const reglas = [
+    { id: "1", palabra: "INFO", mensaje: "Hola{nombre}! Te cuento", documentoUrl: null },
+    { id: "2", palabra: "GUÍA", mensaje: "Aquí tienes la guía{nombre}", documentoUrl: "https://drive.google.com/x" },
+  ];
+  it("elige la regla de la palabra y añade el documento", () => {
+    expect(reglaParaComentario("quiero la guia!!", reglas)?.id).toBe("2");
+    expect(reglaParaComentario("hola", reglas)).toBeNull();
+    expect(mensajeDeRegla(reglas[1], "Ana López")).toBe("Aquí tienes la guía Ana\nhttps://drive.google.com/x");
+    expect(reglasDesdeAntiguas("info, quiero", "x").map((r) => r.palabra)).toEqual(["INFO", "QUIERO"]);
+  });
+});

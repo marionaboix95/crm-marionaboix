@@ -3,7 +3,8 @@ import { db } from "@/db";
 import { cerebros, comentariosRespondidos } from "@/db/schema";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { requireAdmin, requireMember } from "@/lib/api-auth";
-import { MENSAJE_POR_DEFECTO } from "@/lib/comentarios-reglas";
+import { MENSAJE_POR_DEFECTO, limitePalabras, reglasDesdeAntiguas, type ReglaComentario } from "@/lib/comentarios-reglas";
+import { planDeCuenta } from "@/lib/limites";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function GET() {
   const t = auth.member.tenantId;
   const [[c], [stats], ultimos] = await Promise.all([
     db
-      .select({ supervisado: cerebros.modoSupervisado, activos: cerebros.comentariosActivos, palabras: cerebros.comentariosPalabras, mensaje: cerebros.comentariosMensaje })
+      .select({ supervisado: cerebros.modoSupervisado, activos: cerebros.comentariosActivos, palabras: cerebros.comentariosPalabras, mensaje: cerebros.comentariosMensaje, reglas: cerebros.comentariosReglas })
       .from(cerebros)
       .where(eq(cerebros.tenantId, t))
       .limit(1),
@@ -29,9 +30,24 @@ export async function GET() {
       .orderBy(desc(comentariosRespondidos.createdAt))
       .limit(5),
   ]);
+  // Las palabras de antes (lista con comas) pasan a una regla por palabra la primera vez.
+  let reglas = (c?.reglas ?? []) as ReglaComentario[];
+  if (!reglas.length && c?.palabras?.trim()) {
+    reglas = reglasDesdeAntiguas(c.palabras, c.mensaje);
+    await db.update(cerebros).set({ comentariosReglas: reglas }).where(eq(cerebros.tenantId, t));
+  }
   return NextResponse.json({
     supervisado: c?.supervisado ?? false,
-    comentarios: { activos: c?.activos ?? false, palabras: c?.palabras ?? "", mensaje: c?.mensaje ?? "", porDefecto: MENSAJE_POR_DEFECTO, enviados30: stats?.n ?? 0, ultimos },
+    comentarios: {
+      activos: c?.activos ?? false,
+      palabras: c?.palabras ?? "",
+      mensaje: c?.mensaje ?? "",
+      reglas,
+      limite: limitePalabras(await planDeCuenta(t)),
+      porDefecto: MENSAJE_POR_DEFECTO,
+      enviados30: stats?.n ?? 0,
+      ultimos,
+    },
   });
 }
 
@@ -41,7 +57,42 @@ export async function PUT(request: NextRequest) {
   const b = (await request.json().catch(() => null)) as {
     supervisado?: unknown;
     comentarios?: { activos?: unknown; palabras?: unknown; mensaje?: unknown };
+    regla?: { id?: unknown; palabra?: unknown; mensaje?: unknown; documentoUrl?: unknown };
+    borrarRegla?: unknown;
   } | null;
+
+  // Una palabra clave: crear o cambiar (con su mensaje y documento opcional) o borrar.
+  if (b?.regla || typeof b?.borrarRegla === "string") {
+    const t = auth.member.tenantId;
+    const [c] = await db.select({ reglas: cerebros.comentariosReglas }).from(cerebros).where(eq(cerebros.tenantId, t)).limit(1);
+    let reglas = (c?.reglas ?? []) as ReglaComentario[];
+    if (typeof b.borrarRegla === "string") {
+      reglas = reglas.filter((r) => r.id !== b.borrarRegla);
+    } else if (b.regla) {
+      const palabra = typeof b.regla.palabra === "string" ? b.regla.palabra.trim().toUpperCase().slice(0, 40) : "";
+      if (!palabra) return NextResponse.json({ error: "Escribe la palabra clave" }, { status: 400 });
+      const mensaje = typeof b.regla.mensaje === "string" ? b.regla.mensaje.trim().slice(0, 900) : "";
+      const url = typeof b.regla.documentoUrl === "string" ? b.regla.documentoUrl.trim() : "";
+      if (url && !/^https?:\/\/\S+$/i.test(url)) return NextResponse.json({ error: "El enlace del documento tiene que empezar por https://" }, { status: 400 });
+      const id = typeof b.regla.id === "string" && b.regla.id ? b.regla.id : crypto.randomUUID();
+      const otra = reglas.find((r) => r.palabra === palabra && r.id !== id);
+      if (otra) return NextResponse.json({ error: `La palabra ${palabra} ya está creada` }, { status: 400 });
+      const existe = reglas.some((r) => r.id === id);
+      if (!existe) {
+        const limite = limitePalabras(await planDeCuenta(t));
+        if (reglas.length >= limite) {
+          return NextResponse.json({ error: `Tu plan incluye hasta ${limite} palabras clave. Mejora tu plan en «Mi plan» para añadir más.`, limite: true }, { status: 403 });
+        }
+      }
+      const nueva: ReglaComentario = { id, palabra, mensaje, documentoUrl: url || null };
+      reglas = existe ? reglas.map((r) => (r.id === id ? nueva : r)) : [...reglas, nueva];
+    }
+    await db
+      .insert(cerebros)
+      .values({ tenantId: t, comentariosReglas: reglas, comentariosPalabras: null, updatedBy: auth.member.id })
+      .onConflictDoUpdate({ target: cerebros.tenantId, set: { comentariosReglas: reglas, comentariosPalabras: null, updatedAt: new Date(), updatedBy: auth.member.id } });
+    return NextResponse.json({ ok: true, reglas });
+  }
   const cambios: Partial<typeof cerebros.$inferInsert> = {};
   if (typeof b?.supervisado === "boolean") cambios.modoSupervisado = b.supervisado;
   if (b?.comentarios) {
