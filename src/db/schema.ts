@@ -741,6 +741,11 @@ export const cerebros = pgTable("cerebros", {
   adaptarIdioma: boolean("adaptar_idioma").notNull().default(true),
   /** Personas a las que la IA y Chrome no escriben nunca (amigos, familia, equipo). */
   noSetear: text("no_setear").array().notNull().default(sql`'{}'::text[]`),
+  /** Como llevar la conversacion a call setting / a closing (solo le llega la de su objetivo). */
+  instruccionesSetting: text("instrucciones_setting").notNull().default(""),
+  instruccionesClosing: text("instrucciones_closing").notNull().default(""),
+  /** Correcciones guardadas desde el simulador: [{ id, objetivo, texto, fecha }]. */
+  correcciones: jsonb("correcciones").$type<Array<{ id: string; objetivo: "call_setting" | "closing"; texto: string; fecha: string }>>().notNull().default(sql`'[]'::jsonb`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });
@@ -752,6 +757,8 @@ export const cerebrosHistorial = pgTable("cerebros_historial", {
     .references(() => tenants.id, { onDelete: "cascade" }),
   instrucciones: text("instrucciones").notNull(),
   negocio: text("negocio").notNull(),
+  instruccionesSetting: text("instrucciones_setting"),
+  instruccionesClosing: text("instrucciones_closing"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   createdBy: uuid("created_by").references(() => teamMembers.id, { onDelete: "set null" }),
 });
@@ -768,6 +775,8 @@ export const cerebroDocumentos = pgTable("cerebro_documentos", {
   texto: text("texto").notNull(),
   /** negocio (entra en el prompt) | estilo (transcripciones: solo para el analisis de como habla). */
   uso: text("uso").notNull().default("negocio"),
+  /** null = para todo; call_setting | closing = solo cuando la conversacion va a esa llamada. */
+  objetivo: text("objetivo"),
   activo: boolean("activo").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   createdBy: uuid("created_by").references(() => teamMembers.id, { onDelete: "set null" }),

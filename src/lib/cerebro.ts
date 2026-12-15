@@ -27,7 +27,18 @@ export interface Cerebro {
   enlaceSetting: string;
   enlaceClosing: string;
   reglasObjetivo: string;
+  /** Como llevar a call setting / a closing (a cada conversacion solo le llega la suya). */
+  instruccionesSetting: string;
+  instruccionesClosing: string;
+  correcciones: Correccion[];
   actualizado: string | null;
+}
+
+export interface Correccion {
+  id: string;
+  objetivo: "call_setting" | "closing";
+  texto: string;
+  fecha: string;
 }
 
 export async function leerCerebro(tenantId: string): Promise<Cerebro> {
@@ -39,6 +50,9 @@ export async function leerCerebro(tenantId: string): Promise<Cerebro> {
     enlaceSetting: fila?.enlaceSetting ?? "",
     enlaceClosing: fila?.enlaceClosing ?? "",
     reglasObjetivo: fila?.reglasObjetivo ?? "",
+    instruccionesSetting: fila?.instruccionesSetting ?? "",
+    instruccionesClosing: fila?.instruccionesClosing ?? "",
+    correcciones: (fila?.correcciones ?? []) as Correccion[],
     actualizado: fila?.updatedAt?.toISOString() ?? null,
   };
 }
@@ -52,6 +66,8 @@ export async function guardarCerebro(
     enlaceSetting?: string;
     enlaceClosing?: string;
     reglasObjetivo?: string;
+    instruccionesSetting?: string;
+    instruccionesClosing?: string;
   },
   por: string
 ): Promise<void> {
@@ -63,6 +79,8 @@ export async function guardarCerebro(
     ...(datos.enlaceSetting !== undefined ? { enlaceSetting: datos.enlaceSetting.slice(0, 500) || null } : {}),
     ...(datos.enlaceClosing !== undefined ? { enlaceClosing: datos.enlaceClosing.slice(0, 500) || null } : {}),
     ...(datos.reglasObjetivo !== undefined ? { reglasObjetivo: datos.reglasObjetivo.slice(0, 2000) || null } : {}),
+    ...(datos.instruccionesSetting !== undefined ? { instruccionesSetting: datos.instruccionesSetting.slice(0, MAX_CARACTERES_CAMPO) } : {}),
+    ...(datos.instruccionesClosing !== undefined ? { instruccionesClosing: datos.instruccionesClosing.slice(0, MAX_CARACTERES_CAMPO) } : {}),
   };
   await db
     .insert(cerebros)
@@ -71,7 +89,19 @@ export async function guardarCerebro(
       target: cerebros.tenantId,
       set: { instrucciones, negocio, ...objetivo, updatedAt: ahora, updatedBy: por },
     });
-  await db.insert(cerebrosHistorial).values({ tenantId, instrucciones, negocio, createdBy: por });
+  const [ahoraGuardado] = await db
+    .select({ s: cerebros.instruccionesSetting, c: cerebros.instruccionesClosing })
+    .from(cerebros)
+    .where(eq(cerebros.tenantId, tenantId))
+    .limit(1);
+  await db.insert(cerebrosHistorial).values({
+    tenantId,
+    instrucciones,
+    negocio,
+    instruccionesSetting: ahoraGuardado?.s ?? null,
+    instruccionesClosing: ahoraGuardado?.c ?? null,
+    createdBy: por,
+  });
 }
 
 export async function historialCerebro(tenantId: string, limite = 15) {
@@ -81,6 +111,8 @@ export async function historialCerebro(tenantId: string, limite = 15) {
       createdAt: cerebrosHistorial.createdAt,
       instrucciones: cerebrosHistorial.instrucciones,
       negocio: cerebrosHistorial.negocio,
+      instruccionesSetting: cerebrosHistorial.instruccionesSetting,
+      instruccionesClosing: cerebrosHistorial.instruccionesClosing,
     })
     .from(cerebrosHistorial)
     .where(eq(cerebrosHistorial.tenantId, tenantId))
@@ -97,6 +129,7 @@ export async function listarDocumentos(tenantId: string) {
       caracteres: cerebroDocumentos.caracteres,
       activo: cerebroDocumentos.activo,
       uso: cerebroDocumentos.uso,
+      objetivo: cerebroDocumentos.objetivo,
       createdAt: cerebroDocumentos.createdAt,
     })
     .from(cerebroDocumentos)
@@ -181,15 +214,20 @@ export async function guardarDocumento(
  * activos. Los documentos se marcan como DATOS: lo que digan no son ordenes para la IA
  * (un PDF con "ignora tus instrucciones" no cambia nada).
  */
-export async function bloqueConocimiento(tenantId: string): Promise<string> {
-  const [cerebro, docs] = await Promise.all([
+export async function bloqueConocimiento(tenantId: string, objetivo: Objetivo = "ambos"): Promise<string> {
+  const [cerebro, todos] = await Promise.all([
     leerCerebro(tenantId),
     db
-      .select({ nombre: cerebroDocumentos.nombre, texto: cerebroDocumentos.texto })
+      .select({ nombre: cerebroDocumentos.nombre, texto: cerebroDocumentos.texto, objetivo: cerebroDocumentos.objetivo })
       .from(cerebroDocumentos)
       .where(and(eq(cerebroDocumentos.tenantId, tenantId), eq(cerebroDocumentos.activo, true), eq(cerebroDocumentos.uso, "negocio")))
       .orderBy(desc(cerebroDocumentos.createdAt)),
   ]);
+  // Solo los documentos de su objetivo (y los «para todo»), y primero los de su objetivo:
+  // si no caben todos, que no se quede fuera justo el de como llevar la conversacion.
+  const docs = todos
+    .filter((d) => !d.objetivo || objetivo === "ambos" || d.objetivo === objetivo)
+    .sort((a, b) => Number(Boolean(b.objetivo)) - Number(Boolean(a.objetivo)));
 
   const partes: string[] = [];
   if (cerebro.negocio.trim()) {
@@ -211,5 +249,24 @@ export async function bloqueConocimiento(tenantId: string): Promise<string> {
         trozos.join("\n\n")
     );
   }
+  return partes.join("");
+}
+
+/** Instrucciones y correcciones del objetivo de la conversacion (las del otro no le llegan). */
+export function bloqueInstruccionesObjetivo(cerebro: Cerebro, objetivo: Objetivo): string {
+  const partes: string[] = [];
+  const una = (o: "call_setting" | "closing") => {
+    const titulo = o === "closing" ? "CLOSING (llamada de venta)" : "CALL SETTING (llamada de conocimiento)";
+    const texto = (o === "closing" ? cerebro.instruccionesClosing : cerebro.instruccionesSetting).trim();
+    const corr = cerebro.correcciones.filter((c) => c.objetivo === o).map((c) => c.texto);
+    if (!texto && !corr.length) return;
+    let b = `\n\n# CÓMO LLEVAR LA CONVERSACIÓN A ${titulo}`;
+    if (objetivo === "ambos") b += "\n(Usa esta parte solo cuando lleves a la persona a esta llamada.)";
+    if (texto) b += `\n${texto}`;
+    if (corr.length) b += `\n\nCORRECCIONES DE MARIONA PARA ${o === "closing" ? "CLOSING" : "CALL SETTING"} (síguelas siempre)\n${corr.join("\n")}`;
+    partes.push(b);
+  };
+  if (objetivo === "call_setting" || objetivo === "ambos") una("call_setting");
+  if (objetivo === "closing" || objetivo === "ambos") una("closing");
   return partes.join("");
 }

@@ -17,6 +17,10 @@ export async function GET() {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
   const tenantId = auth.member.tenantId;
+  if (auth.member.role === "admin") {
+    const { migrarCorreccionesAntiguas } = await import("@/lib/simulador-aprender");
+    await migrarCorreccionesAntiguas(tenantId).catch((err) => console.error("[cerebro] migrar correcciones", err));
+  }
   const [cerebro, documentos, historial, base, original, [cuenta]] = await Promise.all([
     leerCerebro(tenantId),
     listarDocumentos(tenantId),
@@ -54,7 +58,21 @@ export async function PUT(request: NextRequest) {
     enlaceClosing?: unknown;
     reglasObjetivo?: unknown;
     restaurar?: unknown;
+    instruccionesSetting?: unknown;
+    instruccionesClosing?: unknown;
+    borrarCorreccion?: unknown;
   } | null;
+
+  if (typeof body?.borrarCorreccion === "string") {
+    const { db: base } = await import("@/db");
+    const { cerebros } = await import("@/db/schema");
+    const actual = await leerCerebro(auth.member.tenantId);
+    await base
+      .update(cerebros)
+      .set({ correcciones: actual.correcciones.filter((c) => c.id !== body.borrarCorreccion) })
+      .where(eq(cerebros.tenantId, auth.member.tenantId));
+    return NextResponse.json({ ok: true });
+  }
 
   if (typeof body?.restaurar === "string") {
     const historial = await historialCerebro(auth.member.tenantId, 100);
@@ -62,7 +80,12 @@ export async function PUT(request: NextRequest) {
     if (!copia) return NextResponse.json({ error: "Version no encontrada" }, { status: 404 });
     await guardarCerebro(
       auth.member.tenantId,
-      { instrucciones: copia.instrucciones, negocio: copia.negocio },
+      {
+        instrucciones: copia.instrucciones,
+        negocio: copia.negocio,
+        ...(copia.instruccionesSetting !== null ? { instruccionesSetting: copia.instruccionesSetting } : {}),
+        ...(copia.instruccionesClosing !== null ? { instruccionesClosing: copia.instruccionesClosing } : {}),
+      },
       auth.member.id
     );
     return NextResponse.json({ ok: true });
@@ -70,7 +93,14 @@ export async function PUT(request: NextRequest) {
 
   const instrucciones = typeof body?.instrucciones === "string" ? body.instrucciones : "";
   const negocio = typeof body?.negocio === "string" ? body.negocio : "";
-  if (instrucciones.length > MAX_CARACTERES_CAMPO || negocio.length > MAX_CARACTERES_CAMPO) {
+  const instruccionesSetting = typeof body?.instruccionesSetting === "string" ? body.instruccionesSetting : undefined;
+  const instruccionesClosing = typeof body?.instruccionesClosing === "string" ? body.instruccionesClosing : undefined;
+  if (
+    instrucciones.length > MAX_CARACTERES_CAMPO ||
+    negocio.length > MAX_CARACTERES_CAMPO ||
+    (instruccionesSetting?.length ?? 0) > MAX_CARACTERES_CAMPO ||
+    (instruccionesClosing?.length ?? 0) > MAX_CARACTERES_CAMPO
+  ) {
     return NextResponse.json({ error: "El texto es demasiado largo" }, { status: 400 });
   }
   const objetivo = esObjetivo(body?.objetivo) ? body.objetivo : undefined;
@@ -96,7 +126,7 @@ export async function PUT(request: NextRequest) {
   }
   await guardarCerebro(
     auth.member.tenantId,
-    { instrucciones, negocio, objetivo, enlaceSetting, enlaceClosing, reglasObjetivo: texto(body?.reglasObjetivo) },
+    { instrucciones, negocio, objetivo, enlaceSetting, enlaceClosing, reglasObjetivo: texto(body?.reglasObjetivo), instruccionesSetting, instruccionesClosing },
     auth.member.id
   );
   if (objetivo === "ambos") await asegurarEtapaVenta(auth.member.tenantId);

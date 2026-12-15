@@ -2,10 +2,9 @@ import "server-only";
 import { db } from "@/db";
 import { cerebros, conversations, messages } from "@/db/schema";
 import { and, asc, eq } from "drizzle-orm";
-import { guardarCerebro, MAX_CARACTERES_CAMPO } from "@/lib/cerebro";
 import { conReintento, getOpenRouterClient, modeloDeCuenta } from "@/lib/agent/openrouter";
 import { PROVEEDOR_SIMULADOR } from "@/lib/simulador";
-import { anadirCorrecciones, type ObjetivoLlamada } from "@/lib/correcciones-reglas";
+import { type ObjetivoLlamada } from "@/lib/correcciones-reglas";
 
 /**
  * Aprender del simulador: Mariona corrige o mejora un mensaje de la IA, la conversacion
@@ -94,7 +93,7 @@ export async function corregirMensaje(tenantId: string, conversationId: string, 
 }
 
 /** Las correcciones aun no guardadas de la conversacion pasan al cerebro como ejemplos. */
-export async function guardarCorrecciones(tenantId: string, conversationId: string, por: string) {
+export async function guardarCorrecciones(tenantId: string, conversationId: string, _por?: string) {
   if (!(await conversacionSimulada(tenantId, conversationId))) return { guardadas: 0 };
   const lista = await hilo(conversationId);
   const lineas: string[] = [];
@@ -105,17 +104,20 @@ export async function guardarCorrecciones(tenantId: string, conversationId: stri
     const anterior = [...lista.slice(0, i)].reverse().find((x) => x.direction === "in");
     const contexto = anterior?.body ? `Cuando la persona dice «${anterior.body.slice(0, 200)}»` : "Al abrir la conversación";
     lineas.push(
-      `- ${contexto}: NO contestes «${c.original.slice(0, 300)}». Mejor así: «${(m.body ?? "").slice(0, 400)}».${c.porque ? ` Por qué: ${c.porque.slice(0, 200)}.` : ""}`
+      `- ${contexto}: NO contestes «${c.original.slice(0, 300)}». Mejor así: «${(m.body ?? "").slice(0, 400)}».${c.porque ? ` Por qué: ${c.porque.slice(0, 900)}` : ""}`
     );
     marcar.push(m.id);
   });
   if (!lineas.length) return { guardadas: 0 };
 
-  const [cer] = await db.select({ instrucciones: cerebros.instrucciones, negocio: cerebros.negocio }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
   const objetivo = await objetivoDeConversacion(tenantId, conversationId);
-  const instrucciones = anadirCorrecciones(cer?.instrucciones ?? "", objetivo, lineas);
-  if (instrucciones.length > MAX_CARACTERES_CAMPO) return { guardadas: 0, error: "El cerebro está lleno: quita texto antes de guardar más ejemplos." };
-  await guardarCerebro(tenantId, { instrucciones, negocio: cer?.negocio ?? "" }, por);
+  const [cer] = await db.select({ correcciones: cerebros.correcciones }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
+  const fecha = new Date().toISOString();
+  const nuevas = lineas.map((texto) => ({ id: crypto.randomUUID(), objetivo, texto, fecha }));
+  await db
+    .update(cerebros)
+    .set({ correcciones: [...(cer?.correcciones ?? []), ...nuevas], updatedAt: new Date() })
+    .where(eq(cerebros.tenantId, tenantId));
 
   for (const id of marcar) {
     const m = lista.find((x) => x.id === id)!;
@@ -123,4 +125,46 @@ export async function guardarCorrecciones(tenantId: string, conversationId: stri
     await db.update(messages).set({ rawPayload: { ...raw, correccion: { ...raw.correccion!, guardado: true } } }).where(eq(messages.id, id));
   }
   return { guardadas: lineas.length, objetivo };
+}
+
+const TITULO_ANTIGUO = "CORRECCIONES DE MARIONA (aprendidas en el simulador";
+
+/**
+ * Las correcciones que se guardaron dentro de las instrucciones (antes del 15 dic) pasan a
+ * su apartado propio, con el «por qué» entero (se recupera de los mensajes del simulador).
+ */
+export async function migrarCorreccionesAntiguas(tenantId: string): Promise<void> {
+  const [cer] = await db.select({ instrucciones: cerebros.instrucciones, correcciones: cerebros.correcciones }).from(cerebros).where(eq(cerebros.tenantId, tenantId)).limit(1);
+  if (!cer || !cer.instrucciones.includes(TITULO_ANTIGUO)) return;
+  const filas = cer.instrucciones.split("\n");
+  const i = filas.findIndex((f) => f.startsWith(TITULO_ANTIGUO));
+  let fin = i + 1;
+  while (fin < filas.length && filas[fin].startsWith("- ")) fin++;
+  const antiguas = filas.slice(i + 1, fin);
+
+  // Rehacer desde los mensajes corregidos (texto completo); si no estan, se copian tal cual.
+  const corregidos = await db
+    .select({ id: messages.id, conversationId: messages.conversationId, body: messages.body, rawPayload: messages.rawPayload, createdAt: messages.createdAt })
+    .from(messages)
+    .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+    .where(and(eq(conversations.tenantId, tenantId), eq(conversations.provider, PROVEEDOR_SIMULADOR), eq(messages.direction, "out")))
+    .orderBy(asc(messages.createdAt));
+  const lineas: string[] = [];
+  for (const m of corregidos) {
+    const c = (m.rawPayload as { correccion?: Correccion } | null)?.correccion;
+    if (!c?.guardado) continue;
+    const hiloConv = await hilo(m.conversationId as string);
+    const idx = hiloConv.findIndex((x) => x.id === m.id);
+    const anterior = [...hiloConv.slice(0, idx)].reverse().find((x) => x.direction === "in");
+    const contexto = anterior?.body ? `Cuando la persona dice «${anterior.body.slice(0, 200)}»` : "Al abrir la conversación";
+    lineas.push(`- ${contexto}: NO contestes «${c.original.slice(0, 300)}». Mejor así: «${(m.body ?? "").slice(0, 400)}».${c.porque ? ` Por qué: ${c.porque.slice(0, 900)}` : ""}`);
+  }
+  const usar = lineas.length >= antiguas.length ? lineas : antiguas;
+  const fecha = new Date().toISOString();
+  const nuevas = usar.map((texto) => ({ id: crypto.randomUUID(), objetivo: "call_setting" as const, texto, fecha }));
+  filas.splice(i, fin - i);
+  await db
+    .update(cerebros)
+    .set({ instrucciones: filas.join("\n").trimEnd(), correcciones: [...(cer.correcciones ?? []), ...nuevas] })
+    .where(eq(cerebros.tenantId, tenantId));
 }

@@ -141,10 +141,12 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   // Objetivo de esta conversacion: el elegido en el simulador o el de la cuenta. Solo le
   // llegan las correcciones de ese objetivo, para que no mezcle call setting y closing.
   const objetivoConv = await objetivoParaConversacion(tenantId, conversation.metadata);
+  const { leerCerebro, bloqueInstruccionesObjetivo } = await import("@/lib/cerebro");
+  const instruccionesObjetivo = bloqueInstruccionesObjetivo(await leerCerebro(tenantId), objetivoConv.objetivo);
   const [contexto, equipo, conocimiento, idioma, leadMagnet, variante] = await Promise.all([
     renderContexto(contact.id, tenantId),
     puedeAsignar ? renderTeamBlock(tenantId, contact.ownerId) : Promise.resolve(""),
-    bloqueConocimiento(tenantId),
+    bloqueConocimiento(tenantId, objetivoConv.objetivo),
     bloqueIdiomaDeCuenta(tenantId),
     bloqueLeadMagnet(tenantId, contact.id),
     bloqueVarianteDeConversacion(tenantId, conversation.id, conversation.varianteId).catch((err) => {
@@ -159,7 +161,7 @@ export async function runAgentForConversation(conversationId: string): Promise<R
   const llmMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
     {
       role: "system",
-      content: filtrarCorrecciones(renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }), objetivoConv.objetivo) + objetivoConv.bloque + idioma + conocimiento + variante + contexto + leadMagnet.bloque + equipo,
+      content: filtrarCorrecciones(renderSystemPrompt(config.systemPrompt, { channel: conversation.provider === "simulador" ? "simulador" : channel }), objetivoConv.objetivo) + instruccionesObjetivo + objetivoConv.bloque + idioma + conocimiento + variante + contexto + leadMagnet.bloque + equipo,
     },
     ...collapsed,
   ];

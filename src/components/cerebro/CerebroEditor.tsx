@@ -33,6 +33,7 @@ interface Documento {
   caracteres: number;
   activo: boolean;
   uso?: string;
+  objetivo?: "call_setting" | "closing" | null;
   createdAt: string;
 }
 
@@ -48,6 +49,9 @@ interface Datos {
   esOriginal: boolean;
   instrucciones: string;
   instruccionesActuales: string;
+  instruccionesSetting: string;
+  instruccionesClosing: string;
+  correcciones: Array<{ id: string; objetivo: "call_setting" | "closing"; texto: string; fecha: string }>;
   negocio: string;
   actualizado: string | null;
   documentos: Documento[];
@@ -106,6 +110,9 @@ function Paso({ hecho, numero, titulo }: { hecho: boolean; numero: number; titul
 export function CerebroEditor() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [instrucciones, setInstrucciones] = useState("");
+  const [instrSetting, setInstrSetting] = useState("");
+  const [instrClosing, setInstrClosing] = useState("");
+  const [pestana, setPestana] = useState<"general" | "setting" | "closing" | "aprendido">("general");
   const [negocio, setNegocio] = useState("");
   const [objetivo, setObjetivo] = useState<Objetivo>("call_setting");
   const [enlaceSetting, setEnlaceSetting] = useState("");
@@ -125,6 +132,8 @@ export function CerebroEditor() {
     const d: Datos = await r.json();
     setDatos(d);
     setInstrucciones(d.instrucciones || d.instruccionesActuales);
+    setInstrSetting(d.instruccionesSetting ?? "");
+    setInstrClosing(d.instruccionesClosing ?? "");
     setNegocio(d.negocio);
     setObjetivo(d.objetivo);
     setEnlaceSetting(d.enlaceSetting);
@@ -139,6 +148,8 @@ export function CerebroEditor() {
   const cambios =
     datos !== null &&
     (instrucciones !== (datos.instrucciones || datos.instruccionesActuales) ||
+      instrSetting !== (datos.instruccionesSetting ?? "") ||
+      instrClosing !== (datos.instruccionesClosing ?? "") ||
       negocio !== datos.negocio ||
       objetivo !== datos.objetivo ||
       enlaceSetting !== datos.enlaceSetting ||
@@ -150,7 +161,16 @@ export function CerebroEditor() {
     const r = await fetch("/api/cerebro", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ instrucciones, negocio, objetivo, enlaceSetting, enlaceClosing, reglasObjetivo: reglas }),
+      body: JSON.stringify({
+        instrucciones,
+        negocio,
+        objetivo,
+        enlaceSetting,
+        enlaceClosing,
+        reglasObjetivo: reglas,
+        instruccionesSetting: instrSetting,
+        instruccionesClosing: instrClosing,
+      }),
     });
     setGuardando(false);
     const body = await r.json().catch(() => ({}));
@@ -185,6 +205,24 @@ export function CerebroEditor() {
             body: JSON.stringify({ activo: !doc.activo }),
           });
     if (!r.ok) return toast.error("No se pudo cambiar el documento");
+    void cargar();
+  }
+
+  async function borrarCorreccion(id: string) {
+    if (!confirm("¿Borrar esta corrección? La IA dejará de tenerla en cuenta.")) return;
+    const r = await fetch("/api/cerebro", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ borrarCorreccion: id }) });
+    if (!r.ok) return toast.error("No se pudo borrar");
+    void cargar();
+  }
+
+  async function objetivoDoc(doc: Documento, valor: string) {
+    const r = await fetch(`/api/cerebro/documentos/${doc.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ objetivo: valor === "todo" ? null : valor }),
+    });
+    if (!r.ok) return toast.error("No se pudo cambiar");
+    toast.success("Guardado");
     void cargar();
   }
 
@@ -335,15 +373,95 @@ export function CerebroEditor() {
             ))}
           </div>
         )}
-        <Textarea
-          value={instrucciones}
-          onChange={(e) => setInstrucciones(e.target.value)}
-          readOnly={!editable}
-          rows={12}
-          maxLength={datos.limite}
-          placeholder="Ejemplo: Eres Laura, del equipo de... Tu objetivo es agendar una llamada..."
-          className="min-h-[260px] font-mono text-[13px] leading-relaxed"
-        />
+        <div className="flex flex-wrap gap-1 rounded-lg border bg-muted/40 p-1">
+          {(
+            [
+              ["general", "General (siempre)"],
+              ["setting", "Call setting"],
+              ["closing", "Closing"],
+              ["aprendido", `Aprendido en el simulador (${datos.correcciones?.length ?? 0})`],
+            ] as const
+          ).map(([v, t]) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setPestana(v)}
+              className={cn(
+                "cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium",
+                pestana === v ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {pestana === "general" && "Cómo hablas, tus frases y lo que no puede hacer nunca. La IA lo lee en todas las conversaciones."}
+          {pestana === "setting" && "Paso a paso para llevar la conversación a la llamada de conocimiento. Solo lo lee cuando el objetivo es call setting."}
+          {pestana === "closing" && "Paso a paso para llevar la conversación a la llamada de venta (cualificación por chat). Solo lo lee cuando el objetivo es closing."}
+          {pestana === "aprendido" && "Lo que has corregido en el simulador. Cada corrección solo le llega a las conversaciones de su objetivo."}
+        </p>
+        {pestana === "general" && (
+          <Textarea
+            value={instrucciones}
+            onChange={(e) => setInstrucciones(e.target.value)}
+            readOnly={!editable}
+            rows={12}
+            maxLength={datos.limite}
+            placeholder="Ejemplo: Eres Laura, del equipo de... Hablas cercano..."
+            className="min-h-[260px] font-mono text-[13px] leading-relaxed"
+          />
+        )}
+        {pestana === "setting" && (
+          <Textarea
+            value={instrSetting}
+            onChange={(e) => setInstrSetting(e.target.value)}
+            readOnly={!editable}
+            rows={12}
+            maxLength={datos.limite}
+            placeholder="Cómo conectas, cuándo propones la llamada, tus frases para proponerla, cómo agendas..."
+            className="min-h-[260px] font-mono text-[13px] leading-relaxed"
+          />
+        )}
+        {pestana === "closing" && (
+          <Textarea
+            value={instrClosing}
+            onChange={(e) => setInstrClosing(e.target.value)}
+            readOnly={!editable}
+            rows={12}
+            maxLength={datos.limite}
+            placeholder="Cualificación por chat: situación, objetivo con cifra y plazo, obstáculo, importancia, si está dispuesta a invertir..."
+            className="min-h-[260px] font-mono text-[13px] leading-relaxed"
+          />
+        )}
+        {pestana === "aprendido" && (
+          <div className="space-y-4">
+            {(["call_setting", "closing"] as const).map((o) => {
+              const lista = (datos.correcciones ?? []).filter((c) => c.objetivo === o);
+              return (
+                <div key={o} className="space-y-2">
+                  <p className="text-sm font-medium">{o === "closing" ? "Closing" : "Call setting"} · {lista.length}</p>
+                  {lista.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Todavía no hay. Se guardan desde el simulador con «Guardar en el cerebro».</p>
+                  ) : (
+                    <div className="divide-y rounded-xl border">
+                      {lista.map((c) => (
+                        <div key={c.id} className="flex items-start gap-2 px-3 py-2 text-[13px]">
+                          <p className="flex-1 whitespace-pre-line">{c.texto.replace(/^- /, "")}</p>
+                          {editable && (
+                            <Button size="sm" variant="ghost" className="cursor-pointer text-destructive" onClick={() => void borrarCorreccion(c.id)} aria-label="Borrar corrección">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
         {editable && (
           <AnalisisEstilo
             documentos={datos.documentos.filter((d) => d.uso === "estilo")}
@@ -434,11 +552,21 @@ export function CerebroEditor() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm truncate">{d.nombre}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    {d.caracteres.toLocaleString("es")} caracteres · {d.activo ? "la IA lo usa" : "en pausa"}
+                    {d.caracteres.toLocaleString("es")} caracteres · {d.activo ? (d.objetivo === "closing" ? "solo en closing" : d.objetivo === "call_setting" ? "solo en call setting" : "la IA lo usa siempre") : "en pausa"}
                   </p>
                 </div>
                 {editable && (
                   <>
+                    <select
+                      value={d.objetivo ?? "todo"}
+                      onChange={(e) => void objetivoDoc(d, e.target.value)}
+                      className="rounded-md border bg-background px-2 py-1 text-xs"
+                      aria-label={`Para qué es ${d.nombre}`}
+                    >
+                      <option value="todo">Para todo</option>
+                      <option value="call_setting">Solo call setting</option>
+                      <option value="closing">Solo closing</option>
+                    </select>
                     <Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => cambiarDoc(d, "activar")}>
                       {d.activo ? "Pausar" : "Usar"}
                     </Button>
