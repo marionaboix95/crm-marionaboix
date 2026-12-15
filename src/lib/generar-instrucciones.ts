@@ -28,7 +28,7 @@ export async function generarInstrucciones(tenantId: string, objetivo: "call_set
     getOpenRouterClient().chat.completions.create({
       model: modelo,
       temperature: 0.3,
-      max_tokens: 3500,
+      max_completion_tokens: 8000,
       messages: [
         {
           role: "system",
@@ -39,6 +39,8 @@ export async function generarInstrucciones(tenantId: string, objetivo: "call_set
             "- Básate SOBRE TODO en los documentos y casos reales: saca el paso a paso que siguen, en qué orden, qué preguntan y cómo proponen y agendan la llamada.\n" +
             "- Copia literalmente, entre «», las frases que funcionan en los casos reales (son su forma de hablar), sin datos personales de nadie.\n" +
             "- Mantén TODO lo que ya está en «INSTRUCCIONES ACTUALES» y en «CORRECCIONES»: no lo contradigas ni lo borres; intégralo.\n" +
+            "- NO repitas lo de «CÓMO HABLA» (tono, signos, frases generales): eso ya lo tiene. Aquí va solo el paso a paso de la conversación hasta agendar esta llamada: cómo abrir, qué preguntar y en qué orden, cómo reaccionar, cuándo y cómo proponer la llamada, cómo agendar, qué hacer si pone pegas o deja de contestar.\n" +
+            "- Respeta las reglas de CÓMO HABLA en los ejemplos (por ejemplo, sin ¿ ni ¡ si así lo dice).\n" +
             "- Nada de lo que es de la otra llamada: " +
             (objetivo === "call_setting"
               ? "en call setting no se cualifica la inversión ni se habla de dinero."
@@ -58,6 +60,7 @@ export async function generarInstrucciones(tenantId: string, objetivo: "call_set
       ],
     })
   );
+  if (r.choices[0]?.finish_reason === "length") console.warn("[cerebro] generar: respuesta cortada por longitud");
   const texto = (r.choices[0]?.message?.content ?? "").trim().slice(0, 38_000);
   return { texto, documentos: docs.length };
 }
