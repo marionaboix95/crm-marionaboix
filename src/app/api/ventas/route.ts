@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireMember } from "@/lib/api-auth";
-import { canAccessContactId } from "@/lib/team";
+import { canAccessContactId, visibleOwnerId } from "@/lib/team";
 import { listarVentas, ventaManual, ventasSinAsignar } from "@/lib/ventas";
 import { aCentimos } from "@/lib/ventas-reglas";
 
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   if (Number.isNaN(desde.getTime()) || Number.isNaN(hasta.getTime())) return NextResponse.json({ error: "Fechas invalidas" }, { status: 400 });
   const tenantId = auth.member.tenantId;
   return NextResponse.json({
-    ventas: await listarVentas(tenantId, desde, hasta),
+    ventas: await listarVentas(tenantId, desde, hasta, visibleOwnerId(auth.member)),
     sinAsignar: auth.member.role === "admin" ? await ventasSinAsignar(tenantId) : [],
   });
 }

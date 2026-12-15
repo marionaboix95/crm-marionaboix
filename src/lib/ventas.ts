@@ -166,7 +166,8 @@ export async function ventaManual(
   return nueva.id;
 }
 
-export async function listarVentas(tenantId: string, desde: Date, hasta: Date) {
+/** `ownerId`: si viene (asesor), solo las ventas unidas a contactos suyos. */
+export async function listarVentas(tenantId: string, desde: Date, hasta: Date, ownerId?: string) {
   return db
     .select({
       id: ventas.id,
@@ -185,7 +186,12 @@ export async function listarVentas(tenantId: string, desde: Date, hasta: Date) {
     })
     .from(ventas)
     .leftJoin(contacts, eq(ventas.contactId, contacts.id))
-    .where(and(eq(ventas.tenantId, tenantId), gte(ventas.pagadoAt, desde), lt(ventas.pagadoAt, hasta)))
+    .where(and(
+      eq(ventas.tenantId, tenantId),
+      gte(ventas.pagadoAt, desde),
+      lt(ventas.pagadoAt, hasta),
+      ownerId ? and(eq(contacts.ownerId, ownerId), eq(contacts.tenantId, tenantId)) : undefined
+    ))
     .orderBy(desc(ventas.pagadoAt))
     .limit(500);
 }

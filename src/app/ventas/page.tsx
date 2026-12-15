@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getCurrentMember } from "@/lib/team";
+import { getCurrentMember, visibleOwnerId } from "@/lib/team";
 import { listarVentas, tieneUrlVentas, ventasSinAsignar } from "@/lib/ventas";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { VentasPanel } from "@/components/ventas/VentasPanel";
@@ -14,7 +14,7 @@ export default async function VentasPage() {
   const desde = new Date(hasta.getTime() - 90 * 86_400_000);
   const esAdmin = member.role === "admin";
   const [lista, sinAsignar, conectada] = await Promise.all([
-    listarVentas(member.tenantId, desde, hasta),
+    listarVentas(member.tenantId, desde, hasta, visibleOwnerId(member)),
     esAdmin ? ventasSinAsignar(member.tenantId) : Promise.resolve([]),
     tieneUrlVentas(member.tenantId),
   ]);
