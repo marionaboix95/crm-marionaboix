@@ -38,7 +38,7 @@ export async function generarInstrucciones(tenantId: string, objetivo: "call_set
             "Reglas:\n" +
             "- Básate SOBRE TODO en los documentos y casos reales: saca el paso a paso que siguen, en qué orden, qué preguntan y cómo proponen y agendan la llamada.\n" +
             "- Copia literalmente, entre «», las frases que funcionan en los casos reales (son su forma de hablar), sin datos personales de nadie.\n" +
-            "- Mantén TODO lo que ya está en «INSTRUCCIONES ACTUALES» y en «CORRECCIONES»: no lo contradigas ni lo borres; intégralo.\n" +
+            "- Todas las reglas de «INSTRUCCIONES ACTUALES» y de «CORRECCIONES» tienen que seguir en tu texto (con sus frases literales): no las contradigas ni las quites; intégralas donde toquen.\n" +
             "- NO repitas lo de «CÓMO HABLA» (tono, signos, frases generales): eso ya lo tiene. Aquí va solo el paso a paso de la conversación hasta agendar esta llamada: cómo abrir, qué preguntar y en qué orden, cómo reaccionar, cuándo y cómo proponer la llamada, cómo agendar, qué hacer si pone pegas o deja de contestar.\n" +
             "- Respeta las reglas de CÓMO HABLA en los ejemplos (por ejemplo, sin ¿ ni ¡ si así lo dice).\n" +
             "- Nada de lo que es de la otra llamada: " +
@@ -64,4 +64,35 @@ export async function generarInstrucciones(tenantId: string, objetivo: "call_set
   if (r.choices[0]?.finish_reason === "length") console.warn("[cerebro] generar: respuesta cortada por longitud");
   const texto = (r.choices[0]?.message?.content ?? "").trim().slice(0, 38_000);
   return { texto, documentos: docs.length, fin: r.choices[0]?.finish_reason ?? null, tokens: r.usage ?? null };
+}
+
+/**
+ * Cambia unas instrucciones con una indicacion de la duena (escrita o dictada): aplica el
+ * cambio y deja TODO lo demas igual. Devuelve el texto completo nuevo (propuesta).
+ */
+export async function ajustarInstrucciones(tenantId: string, texto: string, indicacion: string, parte: string): Promise<string> {
+  const modelo = await modeloDeCuenta(tenantId);
+  const r = await conReintento(() =>
+    getOpenRouterClient().chat.completions.create({
+      model: modelo,
+      temperature: 0.2,
+      max_completion_tokens: 12000,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Editas las instrucciones de un setter de Instagram. Te dan el texto actual y lo que la dueña quiere añadir o cambiar. " +
+            "Devuelve el TEXTO COMPLETO actualizado: aplica el cambio en el sitio que le toca (o en un apartado nuevo si no encaja en ninguno) " +
+            "y deja todo lo demás EXACTAMENTE igual, palabra por palabra, sin resumir, sin reordenar y sin quitar nada. " +
+            "Si el cambio contradice algo, cambia solo esa parte. Escribe el cambio con el mismo formato (títulos en mayúsculas, listas con «- »). " +
+            "Devuelve solo el texto, sin comentarios.",
+        },
+        {
+          role: "user",
+          content: `PARTE: ${parte}\n\nTEXTO ACTUAL:\n${texto || "(vacío)"}\n\nLO QUE QUIERE AÑADIR O CAMBIAR:\n${indicacion}`,
+        },
+      ],
+    })
+  );
+  return (r.choices[0]?.message?.content ?? "").trim().slice(0, 39_000);
 }

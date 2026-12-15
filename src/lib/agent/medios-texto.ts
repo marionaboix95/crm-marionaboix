@@ -26,6 +26,7 @@ export function formatoAudio(mime: string | null, url: string): string {
   if (pista.includes("wav")) return "wav";
   if (pista.includes("ogg") || pista.includes("opus")) return "ogg";
   if (pista.includes("aac")) return "aac";
+  if (pista.includes("webm")) return "webm"; // grabaciones del navegador (Chrome)
   return "m4a"; // las notas de voz de Instagram llegan como mp4/aac
 }
 

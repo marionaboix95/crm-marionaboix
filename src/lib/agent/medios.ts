@@ -69,3 +69,23 @@ async function interpretar(tipo: TipoMedio, url: string, mime: string | null): P
   });
   return r.choices[0]?.message?.content?.trim() ?? "";
 }
+
+/** Transcribe un audio grabado en el panel (indicaciones de la duena para el cerebro). */
+export async function transcribirAudio(buffer: Buffer, mime: string): Promise<string> {
+  if (buffer.byteLength > MAX_BYTES) throw new Error("audio demasiado largo");
+  const { getOpenRouterClient } = await import("./openrouter");
+  const r = await getOpenRouterClient().chat.completions.create({
+    model: MODELO(),
+    max_completion_tokens: 1500,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Transcribe literalmente este audio en el idioma en que se habla. Devuelve solo la transcripcion, sin comentarios." },
+          { type: "input_audio", input_audio: { data: buffer.toString("base64"), format: formatoAudio(mime, "") } },
+        ] as never,
+      },
+    ],
+  });
+  return r.choices[0]?.message?.content?.trim() ?? "";
+}

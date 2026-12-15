@@ -25,6 +25,7 @@ import { Seguimientos } from "./Seguimientos";
 import { IdiomaIA } from "./IdiomaIA";
 import { EnlacesExtra } from "./EnlacesExtra";
 import { Automatico } from "./Automatico";
+import { AjustarInstrucciones } from "./AjustarInstrucciones";
 import { Input } from "@/components/ui/input";
 
 interface Documento {
@@ -115,6 +116,7 @@ export function CerebroEditor() {
   const [instrClosing, setInstrClosing] = useState("");
   const [pestana, setPestana] = useState<"general" | "setting" | "closing" | "aprendido">("general");
   const [generando, setGenerando] = useState<"call_setting" | "closing" | null>(null);
+  const [propuesta, setPropuesta] = useState<{ obj: "call_setting" | "closing"; texto: string; docs: number } | null>(null);
   const [negocio, setNegocio] = useState("");
   const [objetivo, setObjetivo] = useState<Objetivo>("call_setting");
   const [enlaceSetting, setEnlaceSetting] = useState("");
@@ -219,9 +221,8 @@ export function CerebroEditor() {
       const r = await fetch("/api/cerebro/generar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ objetivo: obj }) });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) return toast.error(b.error ?? "No se pudo leer");
-      if (obj === "closing") setInstrClosing(b.texto);
-      else setInstrSetting(b.texto);
-      toast.success(`Propuesta hecha con ${b.documentos} documento${b.documentos === 1 ? "" : "s"}. Revísala y pulsa Guardar.`);
+      setPropuesta({ obj, texto: b.texto, docs: b.documentos });
+      toast.success("Propuesta lista: elige si sustituye a lo que tienes o se añade al final.");
     } finally {
       setGenerando(null);
     }
@@ -485,6 +486,58 @@ export function CerebroEditor() {
             maxLength={datos.limite}
             placeholder="Cualificación por chat: situación, objetivo con cifra y plazo, obstáculo, importancia, si está dispuesta a invertir..."
             className="min-h-[260px] font-mono text-[13px] leading-relaxed"
+          />
+        )}
+        {propuesta && ((propuesta.obj === "call_setting" && pestana === "setting") || (propuesta.obj === "closing" && pestana === "closing")) && (
+          <div className="space-y-2 rounded-xl border-2 border-primary/50 p-3">
+            <p className="text-sm font-medium">✨ Propuesta desde tus {propuesta.docs} documentos (todavía no está puesta)</p>
+            <Textarea
+              value={propuesta.texto}
+              onChange={(e) => setPropuesta({ ...propuesta, texto: e.target.value })}
+              rows={10}
+              className="font-mono text-[12px] leading-relaxed"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                className="cursor-pointer"
+                onClick={() => {
+                  const actual = propuesta.obj === "closing" ? instrClosing : instrSetting;
+                  const junto = actual.trim() ? `${propuesta.texto.trim()}\n\nLO QUE YA TENÍA (manda si algo choca)\n${actual.trim()}` : propuesta.texto;
+                  if (propuesta.obj === "closing") setInstrClosing(junto);
+                  else setInstrSetting(junto);
+                  setPropuesta(null);
+                  toast.success("Juntado: la propuesta y lo que ya tenías. Revísalo y pulsa Guardar.");
+                }}
+              >
+                Juntar con lo que ya tengo
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                onClick={() => {
+                  if (!confirm("¿Sustituir tus instrucciones actuales por la propuesta? Lo de antes se pierde si guardas.")) return;
+                  if (propuesta.obj === "closing") setInstrClosing(propuesta.texto);
+                  else setInstrSetting(propuesta.texto);
+                  setPropuesta(null);
+                  toast.success("Sustituido. Revísalo y pulsa Guardar.");
+                }}
+              >
+                Sustituir lo que tengo
+              </Button>
+              <Button size="sm" variant="ghost" className="cursor-pointer" onClick={() => setPropuesta(null)}>
+                Descartar
+              </Button>
+            </div>
+          </div>
+        )}
+        {editable && pestana !== "aprendido" && (
+          <AjustarInstrucciones
+            key={pestana}
+            parte={pestana === "setting" ? "call_setting" : pestana === "closing" ? "closing" : "general"}
+            texto={pestana === "setting" ? instrSetting : pestana === "closing" ? instrClosing : instrucciones}
+            onNuevo={(t) => (pestana === "setting" ? setInstrSetting(t) : pestana === "closing" ? setInstrClosing(t) : setInstrucciones(t))}
           />
         )}
         {pestana === "aprendido" && (
