@@ -21,3 +21,15 @@ describe("comentario a mensaje privado", () => {
     expect(dentroDePlazo("2026-12-01T12:00:00Z", ahora)).toBe(false);
   });
 });
+
+describe("enlace del documento de una palabra clave", () => {
+  it("solo acepta https sin espacios y de largo razonable", async () => {
+    const { enlaceDocumentoValido } = await import("../src/lib/comentarios-reglas");
+    expect(enlaceDocumentoValido(" https://drive.google.com/x ")).toBe("https://drive.google.com/x");
+    expect(enlaceDocumentoValido("http://ejemplo.com")).toBeNull();
+    expect(enlaceDocumentoValido("javascript:alert(1)")).toBeNull();
+    expect(enlaceDocumentoValido("https://a.com/x y")).toBeNull();
+    expect(enlaceDocumentoValido("https://a.com/\u0000")).toBeNull();
+    expect(enlaceDocumentoValido("https://a.com/" + "x".repeat(600))).toBeNull();
+  });
+});

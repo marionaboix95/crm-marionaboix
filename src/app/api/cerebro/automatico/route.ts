@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { cerebros, comentariosRespondidos } from "@/db/schema";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { requireAdmin, requireMember } from "@/lib/api-auth";
-import { MENSAJE_POR_DEFECTO, limitePalabras, reglasDesdeAntiguas, type ReglaComentario } from "@/lib/comentarios-reglas";
+import { MENSAJE_POR_DEFECTO, enlaceDocumentoValido, limitePalabras, reglasDesdeAntiguas, type ReglaComentario } from "@/lib/comentarios-reglas";
 import { planDeCuenta } from "@/lib/limites";
 
 export const dynamic = "force-dynamic";
@@ -72,9 +72,11 @@ export async function PUT(request: NextRequest) {
       const palabra = typeof b.regla.palabra === "string" ? b.regla.palabra.trim().toUpperCase().slice(0, 40) : "";
       if (!palabra) return NextResponse.json({ error: "Escribe la palabra clave" }, { status: 400 });
       const mensaje = typeof b.regla.mensaje === "string" ? b.regla.mensaje.trim().slice(0, 900) : "";
-      const url = typeof b.regla.documentoUrl === "string" ? b.regla.documentoUrl.trim() : "";
-      if (url && !/^https?:\/\/\S+$/i.test(url)) return NextResponse.json({ error: "El enlace del documento tiene que empezar por https://" }, { status: 400 });
-      const id = typeof b.regla.id === "string" && b.regla.id ? b.regla.id : crypto.randomUUID();
+      const crudo = typeof b.regla.documentoUrl === "string" ? b.regla.documentoUrl.trim() : "";
+      const url = crudo ? enlaceDocumentoValido(crudo) : "";
+      if (url === null) return NextResponse.json({ error: "El enlace del documento tiene que empezar por https:// (máximo 500 caracteres)" }, { status: 400 });
+      // Solo se respeta un id que ya existe en la cuenta; cualquier otro es una regla nueva.
+      const id = typeof b.regla.id === "string" && reglas.some((r) => r.id === b.regla!.id) ? b.regla.id : crypto.randomUUID();
       const otra = reglas.find((r) => r.palabra === palabra && r.id !== id);
       if (otra) return NextResponse.json({ error: `La palabra ${palabra} ya está creada` }, { status: 400 });
       const existe = reglas.some((r) => r.id === id);

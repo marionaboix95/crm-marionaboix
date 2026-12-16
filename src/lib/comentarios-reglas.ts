@@ -41,6 +41,20 @@ export interface ReglaComentario {
   documentoUrl: string | null;
 }
 
+/**
+ * Enlace del documento que se manda por privado a quien comenta: solo https, sin espacios
+ * ni caracteres de control y de largo razonable. Devuelve el enlace limpio o null si no vale.
+ */
+export function enlaceDocumentoValido(url: string): string | null {
+  const u = url.trim();
+  if (!u || u.length > 500 || !/^https:\/\/[^\s\u0000-\u001f\u007f]+$/i.test(u)) return null;
+  try {
+    return new URL(u).protocol === "https:" ? u : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Cuantas palabras clave de comentario incluye cada plan. */
 export const LIMITE_PALABRAS: Record<string, number> = { inicio: 3, basico: 10, pro: 25, premium: 50, interno: 100 };
 export const limitePalabras = (plan: string | null | undefined) => LIMITE_PALABRAS[plan ?? ""] ?? 3;
