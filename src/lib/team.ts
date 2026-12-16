@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { contacts, teamMembers, tenantMembers, tenants } from "@/db/schema";
 import { and, asc, eq, type SQL } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { ID_MIEMBRO_LOCAL, modoLocal } from "@/lib/modo-local";
 import { COOKIE_DISPOSITIVO } from "@/lib/dispositivo";
@@ -158,7 +159,10 @@ async function resolverCuenta(
  * alguien que quedo fuera (desactivado, o se colo por un signup abierto). Se lo
  * trata como no autorizado.
  */
-export async function getCurrentMember(): Promise<TeamMember | null> {
+// Una sola consulta por carga de pagina aunque la llamen varios componentes.
+export const getCurrentMember = cache(leerMiembroActual);
+
+async function leerMiembroActual(): Promise<TeamMember | null> {
   // Modo local: no hay sesion que leer. El administrador de mentira lo crea
   // `npm run local` por el mismo camino que el primer admin de una instancia real (el
   // disparador sobre auth.users), asi que se lee de la base como cualquier otro.

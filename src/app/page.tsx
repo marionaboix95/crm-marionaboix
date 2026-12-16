@@ -46,27 +46,71 @@ export default async function DashboardPage({
   // Un asesor ve solo sus contactos y lo que cuelga de ellos; el admin ve todo.
   const soloMios = ownerFilter(member);
 
-  const todosContactos = await db.select().from(contacts).where(soloMios);
-  const dosLlamadas = await veLasDosLlamadas(member.tenantId, member.esSuperadmin);
+  // Todo lo que necesita el panel se pide a la vez: una consulta detras de otra
+  // sumaba el viaje a la base de cada una y el panel tardaba en abrir.
   const sp = await searchParams;
-  const filtro = dosLlamadas ? filtroLlamadaDe(sp.llamada) : "todas";
   const diasRes = (DIAS_RESULTADOS as readonly number[]).includes(Number(sp.dias)) ? (Number(sp.dias) as DiasResultados) : 30;
   const tipoRes: TipoEmbudo = TIPOS_EMBUDO.some((t) => t.id === sp.tipo) ? (sp.tipo as TipoEmbudo) : "todos";
-  const todosDeals = await db
-    .select({
-      id: deals.id,
-      value: deals.value,
-      stageId: deals.stageId,
-      contactId: deals.contactId,
-    })
-    .from(deals)
-    .innerJoin(contacts, eq(deals.contactId, contacts.id))
-    .where(soloMios);
-  const stages = await db
-    .select()
-    .from(pipelineStages)
-    .where(eq(pipelineStages.tenantId, member.tenantId))
-    .orderBy(asc(pipelineStages.order));
+  const vistaRes: VistaLlamada = VISTAS_LLAMADA.some((v) => v.id === sp.vista) ? (sp.vista as VistaLlamada) : "todo";
+  const { hace7, inicioMes } = fechasDashboard();
+
+  const [
+    todosContactos,
+    dosLlamadas,
+    todosDeals,
+    stages,
+    activas,
+    todasCitas,
+    contactos7d,
+    recentActivities,
+    informe,
+    resultados,
+    variantes,
+  ] = await Promise.all([
+    db.select().from(contacts).where(soloMios),
+    veLasDosLlamadas(member.tenantId, member.esSuperadmin),
+    db
+      .select({
+        id: deals.id,
+        value: deals.value,
+        stageId: deals.stageId,
+        contactId: deals.contactId,
+      })
+      .from(deals)
+      .innerJoin(contacts, eq(deals.contactId, contacts.id))
+      .where(soloMios),
+    db
+      .select()
+      .from(pipelineStages)
+      .where(eq(pipelineStages.tenantId, member.tenantId))
+      .orderBy(asc(pipelineStages.order)),
+    db
+      .select({ contactId: conversations.contactId })
+      .from(conversations)
+      .where(and(eq(conversations.tenantId, member.tenantId), gte(conversations.lastInboundAt, hace7))),
+    db
+      .select({ contactId: citas.contactId, inicio: citas.inicio })
+      .from(citas)
+      .where(and(eq(citas.tenantId, member.tenantId), ne(citas.estado, "cancelada"))),
+    serieContactos(member, 7),
+    db
+      .select({
+        id: activities.id,
+        type: activities.type,
+        description: activities.description,
+        contactName: contacts.name,
+        createdAt: activities.createdAt,
+      })
+      .from(activities)
+      .innerJoin(contacts, eq(activities.contactId, contacts.id))
+      .where(soloMios)
+      .orderBy(desc(activities.createdAt))
+      .limit(5),
+    informeSemanal(member.tenantId),
+    calcularResultados(member, diasRes, tipoRes, vistaRes),
+    listarVariantes(member.tenantId),
+  ]);
+  const filtro = dosLlamadas ? filtroLlamadaDe(sp.llamada) : "todas";
 
   // Camino de cada contacto (planes con las dos llamadas): sale de la etapa en la que esta
   // su operacion. Si alguna esta en una etapa de closing, va a closing.
@@ -83,15 +127,6 @@ export default async function DashboardPage({
   // Metricas de setting (no de ventas): lo que importa a quien usa Settervia es cuanta
   // gente esta hablando con su setter y cuantas llamadas salen de ahi.
   const misContactos = new Set(allContacts.map((c) => c.id));
-  const { hace7, inicioMes } = fechasDashboard();
-  const activas = await db
-    .select({ contactId: conversations.contactId })
-    .from(conversations)
-    .where(and(eq(conversations.tenantId, member.tenantId), gte(conversations.lastInboundAt, hace7)));
-  const todasCitas = await db
-    .select({ contactId: citas.contactId, inicio: citas.inicio })
-    .from(citas)
-    .where(and(eq(citas.tenantId, member.tenantId), ne(citas.estado, "cancelada")));
   const citasMias = todasCitas.filter((c) => c.contactId && misContactos.has(c.contactId));
   const conCita = new Set(citasMias.map((c) => c.contactId));
 
@@ -120,29 +155,8 @@ export default async function DashboardPage({
       color: stage.color,
     }));
 
-  const contactos7d = await serieContactos(member, 7);
-
-  const recentActivities = await db
-    .select({
-      id: activities.id,
-      type: activities.type,
-      description: activities.description,
-      contactName: contacts.name,
-      createdAt: activities.createdAt,
-    })
-    .from(activities)
-    .innerJoin(contacts, eq(activities.contactId, contacts.id))
-    .where(soloMios)
-    .orderBy(desc(activities.createdAt))
-    .limit(5);
-
   const isFirstRun = allContacts.length === 0 && allDeals.length === 0;
 
-  const [informe, resultados, variantes] = await Promise.all([
-    informeSemanal(member.tenantId),
-    calcularResultados(member, diasRes, tipoRes, VISTAS_LLAMADA.some((v) => v.id === sp.vista) ? (sp.vista as VistaLlamada) : "todo"),
-    listarVariantes(member.tenantId),
-  ]);
   const nombresVariantes = Object.fromEntries(variantes.map((v) => [v.id, v.nombre]));
 
   return (
