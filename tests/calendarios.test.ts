@@ -4,6 +4,7 @@ import {
   citaDeEventoGoogle,
   crearState,
   credencialesApp,
+  decisionBorradoGhl,
   firmaCalendlyValida,
   leerAvisoCalendly,
   leerState,
@@ -145,5 +146,19 @@ describe("eventos de Google Calendar", () => {
     expect(citaDeEventoGoogle({ id: "g1", status: "cancelled" })?.estado).toBe("cancelada");
     const rechazada = evento({ attendees: [{ email: "yo@x.com", self: true }, { email: "l@x.com", responseStatus: "declined" }] });
     expect(citaDeEventoGoogle(rechazada)?.estado).toBe("cancelada");
+  });
+});
+
+describe("aviso de borrado de GoHighLevel (sin firma)", () => {
+  it("no cancela si la cita sigue viva en GHL", () => {
+    expect(decisionBorradoGhl(200, { appointment: { id: "a", appointmentStatus: "confirmed" } })).toBe("ignorar");
+  });
+  it("cancela si GHL ya no la tiene o figura cancelada", () => {
+    expect(decisionBorradoGhl(404, {})).toBe("cancelar");
+    expect(decisionBorradoGhl(400, {})).toBe("cancelar");
+    expect(decisionBorradoGhl(200, { appointment: { appointmentStatus: "cancelled" } })).toBe("cancelar");
+  });
+  it("reintenta si GHL no puede contestar", () => {
+    for (const st of [401, 403, 429, 500, 503]) expect(decisionBorradoGhl(st, {})).toBe("reintentar");
   });
 });

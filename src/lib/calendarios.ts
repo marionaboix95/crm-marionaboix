@@ -10,6 +10,7 @@ import {
   PROVEEDORES,
   citaDeEventoGoogle,
   credencialesApp,
+  decisionBorradoGhl,
   type Proveedor,
 } from "@/lib/calendarios-reglas";
 
@@ -337,7 +338,16 @@ export async function procesarAvisoGhl(cuerpo: unknown): Promise<{ ok: boolean; 
     .limit(1);
   if (!con) return { ok: true, motivo: "subcuenta no conectada" };
 
+  // No se fia del cuerpo: se lee la cita y el contacto con el token de esa subcuenta.
+  const token = await tokenVigente(con);
+  const cabeceras = { Authorization: `Bearer ${token}`, Version: "2021-04-15", Accept: "application/json" };
+
   if (tipo === "AppointmentDelete") {
+    // El aviso no va firmado: solo se cancela si GHL confirma que la cita ya no esta viva.
+    const rb = await pedir(`${GHL_API}/calendars/events/appointments/${encodeURIComponent(citaId)}`, { headers: cabeceras });
+    const decision = decisionBorradoGhl(rb.status, rb.json);
+    if (decision === "ignorar") return { ok: true, motivo: "la cita sigue en GoHighLevel" };
+    if (decision === "reintentar") return { ok: false, motivo: `no se pudo comprobar la cita (${rb.status})` };
     await registrarCita(
       con.tenantId,
       { externalId: citaId, inicio: new Date(0), fin: null, estado: "cancelada", calendario: "", titulo: "", nombre: "", email: "", telefono: "", instagram: "", ghlContactId: "" },
@@ -346,9 +356,6 @@ export async function procesarAvisoGhl(cuerpo: unknown): Promise<{ ok: boolean; 
     return { ok: true };
   }
 
-  // No se fia del cuerpo: se lee la cita y el contacto con el token de esa subcuenta.
-  const token = await tokenVigente(con);
-  const cabeceras = { Authorization: `Bearer ${token}`, Version: "2021-04-15", Accept: "application/json" };
   const rc = await pedir(`${GHL_API}/calendars/events/appointments/${encodeURIComponent(citaId)}`, { headers: cabeceras });
   if (!rc.ok) return { ok: false, motivo: `no se pudo leer la cita (${rc.status})` };
   const appt = ((rc.json.appointment ?? rc.json.event ?? rc.json) as Datos) ?? {};

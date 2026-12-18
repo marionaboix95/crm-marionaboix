@@ -215,3 +215,23 @@ export function citaDeEventoGoogle(evento: unknown): CitaExterna | null {
     ref: buscarRef(evento.description) || buscarRef(evento.location),
   };
 }
+
+/**
+ * Aviso AppointmentDelete de GoHighLevel: el aviso no va firmado, asi que no basta el
+ * cuerpo para cancelar (cualquiera con el locationId y el id de una cita podria
+ * cancelarla). Se relee la cita con el token de la subcuenta y se decide:
+ * - "cancelar": GHL ya no la tiene (4xx que no sea de permisos o de limite) o figura cancelada.
+ * - "ignorar": la cita sigue viva en GHL; el aviso es falso o ya no aplica.
+ * - "reintentar": GHL no ha podido contestar (5xx, 401, 403, 429): se responde error y reintenta.
+ */
+export function decisionBorradoGhl(status: number, cuerpo: Record<string, unknown>): "cancelar" | "ignorar" | "reintentar" {
+  if (status >= 200 && status < 300) {
+    const appt = (cuerpo.appointment ?? cuerpo.event ?? cuerpo) as Record<string, unknown>;
+    const estado = String(appt?.appointmentStatus ?? appt?.status ?? appt?.appoinmentStatus ?? "").toLowerCase();
+    if (appt?.deleted === true || /cancel|invalid|delet/.test(estado)) return "cancelar";
+    return "ignorar";
+  }
+  if (status === 401 || status === 403 || status === 429 || status >= 500 || status === 0) return "reintentar";
+  if (status >= 400) return "cancelar";
+  return "reintentar";
+}
