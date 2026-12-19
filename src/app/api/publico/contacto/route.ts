@@ -24,6 +24,13 @@ export function OPTIONS() {
 const recientes = new Map<string, number[]>();
 function demasiadas(ip: string): boolean {
   const ahora = Date.now();
+  // Ruta publica: sin esta poda el mapa crece con cada IP distinta y nunca se vacia.
+  if (recientes.size > 2000) {
+    for (const [clave, tiempos] of recientes) {
+      if (!tiempos.some((t) => ahora - t < 3600_000)) recientes.delete(clave);
+    }
+    if (recientes.size > 2000) recientes.clear();
+  }
   const lista = (recientes.get(ip) ?? []).filter((t) => ahora - t < 3600_000);
   lista.push(ahora);
   recientes.set(ip, lista);
