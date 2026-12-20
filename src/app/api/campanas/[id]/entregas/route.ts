@@ -28,7 +28,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     })
     .from(entregasLead)
     .leftJoin(contacts, eq(contacts.id, entregasLead.contactId))
-    .where(and(eq(entregasLead.campanaId, id), eq(entregasLead.tenantId, auth.member.tenantId)))
+    .where(
+      and(
+        eq(entregasLead.campanaId, id),
+        eq(entregasLead.tenantId, auth.member.tenantId),
+        // Un asesor solo ve las entregas de sus contactos: el correo y el telefono de
+        // los contactos ajenos no le corresponden (igual que en /ventas).
+        auth.member.role === "admin" ? undefined : eq(contacts.ownerId, auth.member.id),
+      ),
+    )
     .orderBy(desc(entregasLead.createdAt))
     .limit(50);
   return NextResponse.json({ entregas: filas });
