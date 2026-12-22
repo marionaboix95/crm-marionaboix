@@ -8,6 +8,7 @@ import { setDealStage } from "@/lib/deals/stage";
 import { emitContactCreated } from "@/lib/contacts/events";
 import { getConfig } from "@/lib/config";
 import type { CitaGhl } from "@/lib/citas-ghl";
+import { citasVisibles, type TeamMember } from "@/lib/team";
 import { completarDatosContacto, contactoPorRef } from "@/lib/contacto-ref";
 export { leerCitaGhl } from "@/lib/citas-ghl";
 
@@ -45,7 +46,8 @@ export async function cuentaDeSecretoGhl(secreto: string): Promise<string | null
   return t?.id ?? null;
 }
 
-export async function citasEntre(tenantId: string, desde: Date, hasta: Date) {
+/** Citas visibles para el miembro (el asesor, solo las de sus contactos) entre dos fechas. */
+export async function citasEntre(member: TeamMember, desde: Date, hasta: Date) {
   return db
     .select({
       id: citas.id,
@@ -61,7 +63,7 @@ export async function citasEntre(tenantId: string, desde: Date, hasta: Date) {
     })
     .from(citas)
     .leftJoin(contacts, eq(citas.contactId, contacts.id))
-    .where(and(eq(citas.tenantId, tenantId), gte(citas.inicio, desde), lt(citas.inicio, hasta)))
+    .where(and(citasVisibles(member), gte(citas.inicio, desde), lt(citas.inicio, hasta)))
     .orderBy(citas.inicio);
 }
 

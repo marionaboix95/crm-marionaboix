@@ -3,11 +3,12 @@ import { db } from "@/db";
 import { citas, contacts } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { requireMember } from "@/lib/api-auth";
+import { canAccessContactId } from "@/lib/team";
 import { citasEntre } from "@/lib/citas";
 
 export const dynamic = "force-dynamic";
 
-/** Citas de la cuenta activa entre `desde` y `hasta` (ISO). */
+/** Citas de la cuenta activa entre `desde` y `hasta` (ISO); el asesor, solo las de sus contactos. */
 export async function GET(request: NextRequest) {
   const auth = await requireMember();
   if ("response" in auth) return auth.response;
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
   if (hasta.getTime() - desde.getTime() > 62 * 86_400_000) {
     return NextResponse.json({ error: "Rango demasiado grande" }, { status: 400 });
   }
-  return NextResponse.json({ citas: await citasEntre(auth.member.tenantId, desde, hasta) });
+  return NextResponse.json({ citas: await citasEntre(auth.member, desde, hasta) });
 }
 
 /** Apuntar una cita a mano: { titulo, inicio, minutos, contactId?, notas? }. */
@@ -37,7 +38,10 @@ export async function POST(request: NextRequest) {
   if (typeof b?.contactId === "string" && b.contactId) {
     const [c] = await db.select({ id: contacts.id }).from(contacts)
       .where(and(eq(contacts.id, b.contactId), eq(contacts.tenantId, auth.member.tenantId))).limit(1);
-    if (!c) return NextResponse.json({ error: "Contacto no encontrado" }, { status: 404 });
+    // Un asesor solo apunta citas a sus contactos (lo ajeno, 404).
+    if (!c || !(await canAccessContactId(auth.member, c.id))) {
+      return NextResponse.json({ error: "Contacto no encontrado" }, { status: 404 });
+    }
     contactId = c.id;
   }
   const [cita] = await db

@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { db } from "@/db";
 import { automationRuns, automations, contacts } from "@/db/schema";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import {
   MAX_EVENT_DEPTH,
   TRIGGERS,
@@ -488,7 +488,11 @@ export interface AutomationRunItem {
   processedAt: Date | null;
 }
 
-export async function listRuns(tenantId: string, opts?: { limit?: number; key?: string }): Promise<AutomationRunItem[]> {
+/** Historial de la cuenta. Con `ownerId` (asesor), solo lo de sus contactos o sin contacto. */
+export async function listRuns(
+  tenantId: string,
+  opts?: { limit?: number; key?: string; ownerId?: string }
+): Promise<AutomationRunItem[]> {
   const base = db
     .select({
       id: automationRuns.id,
@@ -515,7 +519,8 @@ export async function listRuns(tenantId: string, opts?: { limit?: number; key?: 
     .where(
       and(
         eq(automationRuns.tenantId, tenantId),
-        opts?.key ? eq(automationRuns.automationKey, opts.key) : undefined
+        opts?.key ? eq(automationRuns.automationKey, opts.key) : undefined,
+        opts?.ownerId ? or(isNull(automationRuns.contactId), eq(contacts.ownerId, opts.ownerId)) : undefined
       )
     )
     .orderBy(desc(automationRuns.createdAt))

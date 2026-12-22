@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/db";
-import { contacts, teamMembers, tenantMembers, tenants } from "@/db/schema";
-import { and, asc, eq, type SQL } from "drizzle-orm";
+import { citas, contacts, teamMembers, tenantMembers, tenants } from "@/db/schema";
+import { and, asc, eq, isNull, or, type SQL } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
@@ -271,6 +271,17 @@ export function ownerFilter(member: TeamMember): SQL {
   const deLaCuenta = eq(contacts.tenantId, member.tenantId);
   if (member.role === "admin") return deLaCuenta;
   return and(deLaCuenta, eq(contacts.ownerId, member.id))!;
+}
+
+/**
+ * Citas que puede ver el miembro (la consulta debe hacer leftJoin con `contacts`):
+ * el admin, todas las de su cuenta; el asesor, las de sus contactos y las que no
+ * cuelgan de ningun contacto (como en PATCH /api/citas/[id]).
+ */
+export function citasVisibles(member: TeamMember): SQL {
+  const deLaCuenta = eq(citas.tenantId, member.tenantId);
+  if (member.role === "admin") return deLaCuenta;
+  return and(deLaCuenta, or(isNull(citas.contactId), eq(contacts.ownerId, member.id)))!;
 }
 
 /**

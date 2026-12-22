@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { canAccessContact, ownerFilter, visibleOwnerId } from "@/lib/team";
+import { canAccessContact, citasVisibles, ownerFilter, visibleOwnerId } from "@/lib/team";
 import type { TeamMember } from "@/lib/team";
 
 /**
@@ -73,5 +73,27 @@ describe("visibilidad por rol", () => {
     const raro = { ...miembro("asesor"), role: "lo-que-sea" } as unknown as TeamMember;
     expect(enSql(raro).sql).toContain("owner_id");
     expect(visibleOwnerId(raro)).toBe(raro.id);
+  });
+});
+
+describe("citas visibles", () => {
+  const citasSql = (m: TeamMember) => new PgDialect().sqlToQuery(citasVisibles(m));
+
+  it("el admin ve las citas de su cuenta y de ninguna otra", () => {
+    const { sql, params } = citasSql(miembro("admin"));
+    expect(sql).toContain("tenant_id");
+    expect(params).toContain(CUENTA_A);
+    expect(params).not.toContain(CUENTA_B);
+    expect(sql).not.toContain("owner_id");
+  });
+
+  it("el asesor ve solo las citas de sus contactos o sin contacto", () => {
+    const m = miembro("asesor");
+    const { sql, params } = citasSql(m);
+    expect(sql).toContain("tenant_id");
+    expect(sql).toContain("owner_id");
+    expect(sql).toContain("is null");
+    expect(params).toContain(CUENTA_A);
+    expect(params).toContain(m.id);
   });
 });
