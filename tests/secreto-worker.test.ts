@@ -62,3 +62,23 @@ describe("secreto de las rutas internas", () => {
     expect(autorizadoPorSecreto(peticion({ authorization: "Bearer " }))).toBe(false);
   });
 });
+
+describe("nadie compara el secreto a mano", () => {
+  it("ninguna ruta usa === contra AGENT_WORKER_SECRET (filtra por tiempo)", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const malos: string[] = [];
+    const recorrer = (dir: string) => {
+      for (const n of readdirSync(dir)) {
+        const p = join(dir, n);
+        if (statSync(p).isDirectory()) recorrer(p);
+        else if (/\.tsx?$/.test(n)) {
+          const s = readFileSync(p, "utf8");
+          if (/(bearer|secret[oa]?)\s*===?\s*(secret[oa]?|bearer)\b/i.test(s)) malos.push(p);
+        }
+      }
+    };
+    recorrer(join(process.cwd(), "src"));
+    expect(malos).toEqual([]);
+  });
+});

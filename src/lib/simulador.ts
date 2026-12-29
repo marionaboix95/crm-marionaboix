@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { contacts, conversations, deals, messages, pipelineStages } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/api-auth";
+import { autorizadoPorSecreto } from "@/lib/secreto-worker";
 import { listMembers } from "@/lib/team";
 import { ingestMessage, linkExtraIdentity, upsertConversation } from "@/lib/channels/ingest";
 import { resolveDefaultTenantId } from "@/lib/tenants";
@@ -31,9 +32,9 @@ export const PROVEEDOR_SIMULADOR = "simulador";
 export async function autorizarSimulador(
   request: NextRequest
 ): Promise<{ member: TeamMember } | { response: NextResponse }> {
-  const secreto = process.env.AGENT_WORKER_SECRET;
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (secreto && bearer === secreto) {
+  // Comparacion en tiempo constante (src/lib/secreto-worker.ts). Sin la variable no se
+  // intenta, para no llenar el log en cada uso normal del simulador con sesion.
+  if (process.env.AGENT_WORKER_SECRET && autorizadoPorSecreto(request)) {
     // Con el secreto del worker se simula en la cuenta original, como su primer admin.
     const cuenta = await resolveDefaultTenantId();
     const admin = cuenta

@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   const { data: sesion } = await supabase.auth.getUser();
   const email = sesion?.user?.email;
   if (!email) return NextResponse.json({ error: "Tu sesion ha caducado. Vuelve a iniciar sesion." }, { status: 401 });
-  if (!actual || !nueva) return NextResponse.json({ error: "Faltan datos." }, { status: 400 });
+  if (typeof actual !== "string" || typeof nueva !== "string" || !actual || !nueva) return NextResponse.json({ error: "Faltan datos." }, { status: 400 });
 
   const problema = validarClave(nueva, email);
   if (problema) return NextResponse.json({ error: problema }, { status: 400 });

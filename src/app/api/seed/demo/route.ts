@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentMember } from "@/lib/team";
 import { resolveDefaultTenantId } from "@/lib/tenants";
 import { cargarDatosDemo } from "@/lib/seed-demo";
+import { autorizadoPorSecreto } from "@/lib/secreto-worker";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,9 +13,8 @@ export const maxDuration = 60;
  * Idempotente: una segunda llamada no duplica nada.
  */
 export async function POST(request: NextRequest) {
-  const secreto = process.env.AGENT_WORKER_SECRET;
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  const porSecreto = Boolean(secreto) && bearer === secreto;
+  // Comparacion en tiempo constante (src/lib/secreto-worker.ts).
+  const porSecreto = Boolean(process.env.AGENT_WORKER_SECRET) && autorizadoPorSecreto(request);
 
   // Con secreto: la cuenta original. Con sesion: la cuenta activa de quien la pide.
   let tenantId: string | null = null;
