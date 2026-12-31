@@ -17,8 +17,17 @@ export async function POST(request: NextRequest) {
   const usuario = await getUsuarioSesion();
   if (!usuario) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
+  // Solo para quien tiene una contrasena temporal pendiente. Sin esto, cualquier sesion
+  // (robada, o abierta en un ordenador ajeno) cambiaba la contrasena sin saber la actual,
+  // saltandose la comprobacion de /api/seguridad/clave. Ese es el camino normal.
+  if (!usuario.debeCambiarClave) {
+    return NextResponse.json(
+      { error: "Para cambiar tu contrasena ve a Mi cuenta (te pedira la actual)." },
+      { status: 403 }
+    );
+  }
+
   if (
-    usuario.debeCambiarClave &&
     usuario.claveTemporalCaduca &&
     usuario.claveTemporalCaduca.getTime() < Date.now()
   ) {
